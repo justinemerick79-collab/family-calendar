@@ -1,0 +1,131 @@
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { logger, setGlobalOptions } from 'firebase-functions';
+import { defineString } from 'firebase-functions/params';
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/https';
+import { GoogleAuth } from 'google-auth-library';
+import { draftProblem, fromGoogle, toGoogle, type GoogleEvent } from './google.js';
+import type { SaveRequest } from './types.js';
+
+initializeApp();
+
+const calendarId = defineString('CALENDAR_ID');
+const serviceAccount = defineString('CALENDAR_SERVICE_ACCOUNT');
+
+setGlobalOptions({ region: 'us-central1', maxInstances: 3, serviceAccount });
+
+// Runs as the function's own service account, so there is no key file to store or leak.
+const google = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/calendar.events'] });
+
+/** Refuses anyone not listed in config/access. Call first in every function. */
+async function requireFamily(request: CallableRequest) {
+  const token = request.auth?.token;
+  if (!token?.email || !token.email_verified) {
+    throw new HttpsError('unauthenticated', 'Please sign in with Google.');
+  }
+  const access = await getFirestore().doc('config/access').get();
+  const emails: unknown = access.get('emails');
+  if (!Array.isArray(emails) || !emails.includes(token.email.toLowerCase())) {
+    throw new HttpsError('permission-denied', 'This account is not on the family list.');
+  }
+}
+
+const isId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{5,1024}$/.test(value);
+
+function statusOf(error: unknown): number | undefined {
+  const e = error as { status?: number; response?: { status?: number } };
+  return e.response?.status ?? e.status;
+}
+
+/** One Google Calendar call on the family calendar. `path` starts at /events. */
+async function calendar<T>(
+  path: string,
+  options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; params?: Record<string, unknown>; data?: unknown } = {},
+): Promise<T> {
+  const { data } = await google.request<T>({
+    url: `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId.value())}${path}`,
+    ...options,
+  });
+  return data;
+}
+
+/** Turns a Google failure into a message a person can act on. */
+function calendarError(error: unknown): HttpsError {
+  const status = statusOf(error);
+  if (status === 404 || status === 410) return new HttpsError('not-found', 'That event no longer exists.');
+  logger.error('Calendar request failed', error);
+  if (status === 403) return new HttpsError('failed-precondition', 'Google Calendar did not allow that change.');
+  if (status === 400) return new HttpsError('invalid-argument', 'Google Calendar did not accept that event.');
+  return new HttpsError('unavailable', 'Google Calendar did not answer. Try again.');
+}
+
+/** Every event, with repeats expanded, that touches the given time range. */
+export const listEvents = onCall(async (request) => {
+  await requireFamily(request);
+  const { from, to } = (request.data ?? {}) as { from?: string; to?: string };
+  const span = Date.parse(to ?? '') - Date.parse(from ?? '');
+  if (!(span > 0 && span <= 100 * 86_400_000)) throw new HttpsError('invalid-argument', 'The date range is not valid.');
+  try {
+    const items: GoogleEvent[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = await calendar<{ items?: GoogleEvent[]; nextPageToken?: string }>('/events', {
+        params: { timeMin: from, timeMax: to, singleEvents: true, orderBy: 'startTime', maxResults: 2500, pageToken },
+      });
+      items.push(...(page.items ?? []));
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+    return { events: items.map(fromGoogle) };
+  } catch (error) {
+    throw calendarError(error);
+  }
+});
+
+/** One event as stored. For a repeating event this is the series, with its rule and first date. */
+export const getEvent = onCall(async (request) => {
+  await requireFamily(request);
+  const id: unknown = request.data?.id;
+  if (!isId(id)) throw new HttpsError('invalid-argument', 'The event id is not valid.');
+  try {
+    return { event: fromGoogle(await calendar<GoogleEvent>(`/events/${id}`)) };
+  } catch (error) {
+    throw calendarError(error);
+  }
+});
+
+export const saveEvent = onCall(async (request) => {
+  await requireFamily(request);
+  const { id, isNew, draft } = (request.data ?? {}) as SaveRequest;
+  if (!isId(id)) throw new HttpsError('invalid-argument', 'The event id is not valid.');
+  const problem = draftProblem(draft);
+  if (problem) throw new HttpsError('invalid-argument', problem);
+  const patch = () => calendar(`/events/${id}`, { method: 'PATCH', data: toGoogle(draft, false) });
+  try {
+    if (!isNew) await patch();
+    else {
+      try {
+        await calendar('/events', { method: 'POST', data: { id, ...toGoogle(draft, true) } });
+      } catch (error) {
+        // An earlier try of this same save got through: bring that event up to date instead of adding another.
+        if (statusOf(error) !== 409) throw error;
+        await patch();
+      }
+    }
+    return { ok: true };
+  } catch (error) {
+    throw calendarError(error);
+  }
+});
+
+/** An occurrence's id removes that occurrence; a series id removes the whole series. */
+export const deleteEvent = onCall(async (request) => {
+  await requireFamily(request);
+  const id: unknown = request.data?.id;
+  if (!isId(id)) throw new HttpsError('invalid-argument', 'The event id is not valid.');
+  try {
+    await calendar(`/events/${id}`, { method: 'DELETE' });
+  } catch (error) {
+    if (![404, 410].includes(statusOf(error) ?? 0)) throw calendarError(error);
+  }
+  return { ok: true };
+});

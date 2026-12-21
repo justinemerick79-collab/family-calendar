@@ -1,0 +1,196 @@
+import { useState } from 'react';
+import type { CalEvent, Repeat } from '../functions/src/types';
+import type { Backend } from './backend';
+import { colorOf, type Category } from './categories';
+import { eventDays, format, formatTime, formFromEvent, formProblem, moveStart, newForm, toDraft, toSeriesForm, toTime, type Day, type EventForm } from './dates';
+import { DateField, TimeField } from './Pickers';
+import { Sheet } from './Sheet';
+
+interface Props {
+  backend: Backend;
+  categories: Category[];
+  /** null = add a new event on `day`. */
+  event: CalEvent | null;
+  day: Day;
+  onClose: () => void;
+  onChanged: () => void;
+}
+
+const REPEATS: [Exclude<Repeat, 'custom'>, string][] = [
+  ['none', 'Never'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly'],
+];
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+// Google event ids allow 0-9 and a-v; hex digits fit.
+const newId = () => crypto.randomUUID().replaceAll('-', '');
+
+type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
+
+export function EventSheet({ backend, categories, event, day, onClose, onChanged }: Props) {
+  const [step, setStep] = useState<Step>(event ? 'details' : 'form');
+  const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date())));
+  // Set when the whole series is being edited.
+  const [series, setSeries] = useState<CalEvent | null>(null);
+  const [id] = useState(() => event?.id ?? newId());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try {
+      await work();
+    } catch (e) {
+      setError(messageOf(e));
+    }
+    setBusy(false);
+  }
+
+  const editSeries = () =>
+    run(async () => {
+      const found = await backend.getEvent(event!.seriesId!);
+      setSeries(found);
+      setForm({ ...formFromEvent(event!), repeat: found.repeat });
+      setStep('form');
+    });
+
+  const save = () =>
+    run(async () => {
+      const problem = formProblem(form);
+      if (problem) throw new Error(problem);
+      const draft = toDraft(series ? toSeriesForm(form, event!, series) : form, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      // Send the repeat rule only when it must change: a new rule replaces the old one.
+      const moved = series && form.startDay !== formFromEvent(event!).startDay;
+      if (event && !moved && form.repeat === (series ?? event).repeat) delete draft.repeat;
+      await backend.saveEvent({ id: series?.id ?? id, isNew: !event, draft });
+      onChanged();
+    });
+
+  const remove = (target: string) =>
+    run(async () => {
+      await backend.deleteEvent(target);
+      onChanged();
+    });
+
+  const alert = error && <p className="banner" role="alert">{error}</p>;
+
+  if (step === 'form') {
+    return (
+      <Sheet
+        title={!event ? 'New event' : series ? 'Edit whole series' : 'Edit event'}
+        onClose={onClose}
+        action={<button className="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>}
+      >
+        {alert}
+        <FormFields form={form} setForm={setForm} categories={categories} isSeries={Boolean(series)} isOccurrence={Boolean(event?.seriesId && !series)} />
+      </Sheet>
+    );
+  }
+
+  const which = step === 'edit-which' || step === 'delete-which';
+  const deleting = step === 'delete-which';
+  const category = categories.find((c) => c.colorId === event!.colorId)?.name;
+  return (
+    <Sheet title={event!.title} onClose={onClose}>
+      {alert}
+      <p className="detail"><b>{whenText(event!)}</b></p>
+      {category && <p className="detail"><i style={{ background: colorOf(event!.colorId).fill }} />{category}</p>}
+      {event!.location && <p className="detail">{event!.location}</p>}
+      {event!.notes && <p className="detail notes">{event!.notes}</p>}
+      {event!.seriesId && <p className="quiet">Repeats</p>}
+      {!which && (
+        <div className="row">
+          <button className="primary" onClick={() => setStep(event!.seriesId ? 'edit-which' : 'form')}>Edit</button>
+          <button className="danger" onClick={() => setStep('delete-which')}>Delete</button>
+        </div>
+      )}
+      {which && (
+        <div className="row" role="group" aria-label={deleting ? 'Confirm delete' : 'What to edit'}>
+          {event!.seriesId ? (
+            <>
+              <button className={deleting ? 'danger' : 'primary'} disabled={busy} onClick={() => (deleting ? remove(event!.id) : setStep('form'))}>
+                {deleting ? 'Delete just this one' : 'Just this one'}
+              </button>
+              <button className={deleting ? 'danger' : 'primary'} disabled={busy} onClick={() => (deleting ? remove(event!.seriesId!) : editSeries())}>
+                {deleting ? 'Delete whole series, past and future' : 'Whole series'}
+              </button>
+            </>
+          ) : (
+            <button className="danger" disabled={busy} onClick={() => remove(event!.id)}>Yes, delete it</button>
+          )}
+          <button disabled={busy} onClick={() => setStep('details')}>{deleting ? 'Keep it' : 'Back'}</button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function whenText(event: CalEvent) {
+  const { first, last } = eventDays(event);
+  const dayText = (d: Day) => format(d, { weekday: 'long', month: 'long', day: 'numeric' });
+  const days = first === last ? dayText(first) : `${dayText(first)} to ${dayText(last)}`;
+  if (event.allDay) return `${days}, all day`;
+  return `${days}, ${formatTime(toTime(new Date(event.start)))} – ${formatTime(toTime(new Date(event.end)))}`;
+}
+
+function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
+  form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; isSeries: boolean; isOccurrence: boolean;
+}) {
+  const set = (change: Partial<EventForm>) => setForm({ ...form, ...change });
+  // Moving a pattern such as "every Tuesday and Thursday" to another day would break it.
+  const fixedDay = form.repeat === 'custom';
+  // An event colored in Google Calendar keeps its color even if that color has no name here.
+  const unnamed = form.colorId && !categories.some((c) => c.colorId === form.colorId);
+  const choices = [{ colorId: null, name: 'None' }, ...categories, ...(unnamed ? [{ colorId: form.colorId, name: colorOf(form.colorId).label }] : [])];
+  return (
+    <div className="form">
+      <div>
+        <label className="field">Title
+          <input value={form.title} maxLength={300} enterKeyHint="done" onChange={(e) => set({ title: e.target.value })} />
+        </label>
+        <div className="field" role="group" aria-label="Category">Category
+          <div className="options">
+            {choices.map((c) => (
+              <button key={c.colorId ?? 'none'} aria-pressed={form.colorId === c.colorId} onClick={() => set({ colorId: c.colorId })}>
+                <i style={{ background: colorOf(c.colorId).fill }} />{c.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="field">Location
+          <input value={form.location} maxLength={1000} onChange={(e) => set({ location: e.target.value })} />
+        </label>
+        <label className="field">Notes
+          <textarea rows={3} value={form.notes} maxLength={8000} onChange={(e) => set({ notes: e.target.value })} />
+        </label>
+      </div>
+      <div>
+        <div className="field"><button className="toggle" role="switch" aria-checked={form.allDay} onClick={() => set({ allDay: !form.allDay })}>All day<b>{form.allDay ? 'Yes' : 'No'}</b></button></div>
+        <div className="field" role="group" aria-label="Starts">Starts
+          <div className="when-row">
+            <DateField label="Start date" value={form.startDay} disabled={fixedDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} />
+            {!form.allDay && <TimeField label="Start time" value={form.startTime} onChange={(t) => setForm(moveStart(form, form.startDay, t))} />}
+          </div>
+        </div>
+        <div className="field" role="group" aria-label="Ends">Ends
+          <div className="when-row">
+            <DateField label="End date" value={form.endDay} disabled={fixedDay} onChange={(endDay) => set({ endDay })} />
+            {!form.allDay && <TimeField label="End time" value={form.endTime} onChange={(endTime) => set({ endTime })} />}
+          </div>
+        </div>
+        {!isOccurrence && (
+          <div className="field" role="group" aria-label="Repeats">Repeats
+            {fixedDay ? (
+              <p className="quiet">This event has its own repeat pattern. Change its days or pattern in Google Calendar.</p>
+            ) : (
+              <div className="options">
+                {REPEATS.filter(([value]) => !(isSeries && value === 'none')).map(([value, label]) => (
+                  <button key={value} aria-pressed={form.repeat === value} onClick={() => set({ repeat: value })}>{label}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

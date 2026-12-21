@@ -1,0 +1,140 @@
+import type { CalEvent, EventDraft, Repeat } from '../functions/src/types';
+
+/** Days are 'YYYY-MM-DD' strings in this device's time zone. */
+export type Day = string;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export const toDay = (d: Date): Day => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const toTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+export function toDate(day: Day, time = '00:00'): Date {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const [h, min] = time.split(':').map(Number) as [number, number];
+  return new Date(y, m - 1, d, h, min);
+}
+
+export function addDays(day: Day, n: number): Day {
+  const d = toDate(day);
+  d.setDate(d.getDate() + n);
+  return toDay(d);
+}
+
+/** First day of the month `n` months away. */
+export function addMonths(day: Day, n: number): Day {
+  const d = toDate(day);
+  return toDay(new Date(d.getFullYear(), d.getMonth() + n, 1));
+}
+
+/** Whole days between two days; rounding absorbs the hour gained or lost at a clock change. */
+export const daysBetween = (a: Day, b: Day) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
+
+/** Weeks start on Sunday. */
+export const startOfWeek = (day: Day): Day => addDays(day, -toDate(day).getDay());
+
+export const daysFrom = (first: Day, count: number): Day[] => Array.from({ length: count }, (_, i) => addDays(first, i));
+
+/** The whole weeks that cover a month. */
+export function monthDays(day: Day): Day[] {
+  const first = startOfWeek(addMonths(day, 0));
+  const last = addDays(addMonths(day, 1), -1);
+  return daysFrom(first, Math.ceil((daysBetween(first, last) + 1) / 7) * 7);
+}
+
+export const format = (day: Day, options: Intl.DateTimeFormatOptions) => toDate(day).toLocaleDateString('en-US', options);
+
+export function formatTime(time: string): string {
+  const [h, m] = time.split(':').map(Number) as [number, number];
+  return `${h % 12 || 12}${m ? `:${pad(m)}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** First and last day an event covers. One that ends at midnight does not count on the next day. */
+export function eventDays(event: CalEvent): { first: Day; last: Day } {
+  if (event.allDay) return { first: event.start, last: addDays(event.end, -1) };
+  const start = new Date(event.start);
+  const end = new Date(event.end);
+  return { first: toDay(start), last: toDay(end > start ? new Date(end.getTime() - 1) : end) };
+}
+
+/** Events on a day: all-day first, then by start time. */
+export function eventsOn(events: CalEvent[], day: Day): CalEvent[] {
+  return events
+    .filter((e) => {
+      const { first, last } = eventDays(e);
+      return first <= day && day <= last;
+    })
+    .sort((a, b) => Number(b.allDay) - Number(a.allDay) || Date.parse(a.start) - Date.parse(b.start) || a.title.localeCompare(b.title));
+}
+
+/** What the event form edits. End dates here are inclusive, as people say them. */
+export interface EventForm {
+  title: string;
+  allDay: boolean;
+  startDay: Day;
+  startTime: string;
+  endDay: Day;
+  endTime: string;
+  location: string;
+  notes: string;
+  colorId: string | null;
+  repeat: Repeat;
+}
+
+export function newForm(day: Day, now: Date): EventForm {
+  // Next full hour, but never past 10 PM so the default end stays on the same day.
+  const hour = Math.min(now.getHours() + 1, 22);
+  return {
+    title: '', allDay: false, startDay: day, startTime: `${pad(hour)}:00`, endDay: day, endTime: `${pad(hour + 1)}:00`,
+    location: '', notes: '', colorId: null, repeat: 'none',
+  };
+}
+
+export function formFromEvent(event: CalEvent): EventForm {
+  const common = {
+    title: event.title, location: event.location, notes: event.notes,
+    colorId: event.colorId ?? null, repeat: event.repeat, allDay: event.allDay,
+  };
+  if (event.allDay) {
+    return { ...common, startDay: event.start, endDay: addDays(event.end, -1), startTime: '09:00', endTime: '10:00' };
+  }
+  const start = new Date(event.start);
+  const end = new Date(event.end);
+  return { ...common, startDay: toDay(start), startTime: toTime(start), endDay: toDay(end), endTime: toTime(end) };
+}
+
+/** Changing the start keeps the event's length. */
+export function moveStart(form: EventForm, startDay: Day, startTime: string): EventForm {
+  const length = toDate(form.endDay, form.endTime).getTime() - toDate(form.startDay, form.startTime).getTime();
+  const end = new Date(toDate(startDay, startTime).getTime() + length);
+  return form.allDay
+    ? { ...form, startDay, startTime, endDay: addDays(startDay, daysBetween(form.startDay, form.endDay)) }
+    : { ...form, startDay, startTime, endDay: toDay(end), endTime: toTime(end) };
+}
+
+export function formProblem(form: EventForm): string | null {
+  if (!form.title.trim()) return 'Give the event a title.';
+  const backwards = form.allDay
+    ? form.endDay < form.startDay
+    : toDate(form.endDay, form.endTime) <= toDate(form.startDay, form.startTime);
+  return backwards ? 'The event must end after it starts.' : null;
+}
+
+export function toDraft(form: EventForm, timeZone: string): EventDraft {
+  return {
+    title: form.title.trim(), location: form.location.trim(), notes: form.notes.trim(),
+    colorId: form.colorId, allDay: form.allDay, timeZone,
+    start: form.allDay ? form.startDay : toDate(form.startDay, form.startTime).toISOString(),
+    end: form.allDay ? addDays(form.endDay, 1) : toDate(form.endDay, form.endTime).toISOString(),
+    ...(form.repeat !== 'custom' && { repeat: form.repeat }),
+  };
+}
+
+/**
+ * The form shows the occurrence that was tapped, but a series is stored at its first date.
+ * Move the first date by as many days as the person moved the tapped one.
+ */
+export function toSeriesForm(form: EventForm, tapped: CalEvent, series: CalEvent): EventForm {
+  const moved = daysBetween(formFromEvent(tapped).startDay, form.startDay);
+  const startDay = addDays(formFromEvent(series).startDay, moved);
+  return { ...form, startDay, endDay: addDays(startDay, daysBetween(form.startDay, form.endDay)) };
+}

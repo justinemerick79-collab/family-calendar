@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The family's two accounts are listed (lower case) in config/access { emails: [...] }.
+    // That document is edited only in the Firebase console. The Cloud Function reads the same list.
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in
+          get(/databases/$(database)/documents/config/access).data.emails;
+    }
+
+    match /settings/{id} {
+      allow read, write: if isFamily();
+    }
+
+    // Everything else, including config/access, is closed by default.
+  }
+}

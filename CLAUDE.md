@@ -1,0 +1,72 @@
+# CLAUDE.md
+
+Family wall calendar: a web app shown full-screen on a wall touchscreen and used from two phones.
+Decisions below were made by the owner (2026-12-21). Do not change one without asking.
+
+## Hardware
+- Wall: Raspberry Pi 5, Chromium kiosk mode, 34" ultrawide, 3440x1440 landscape, 10-point touch. The screen is dim and glossy.
+- Phones: the owner and their wife.
+
+## Layout
+- Two regions: calendar left (about 2560px), sidebar right (about 880px). The split is one setting:
+  `--sidebar-width` at the top of `src/styles.css`.
+- Big touch targets, text readable across a room, high contrast. Phones collapse to one column.
+
+## Data
+- **Google Calendar is the source of truth** for events: one shared family calendar, read and written through the
+  Google Calendar API. Never build our own event storage. A temporary on-device copy of the last loaded events,
+  for showing during a wifi drop, is allowed (phase 2).
+- Firebase: Hosting, Auth (Google sign-in, two accounts only), Firestore for everything that is not an event.
+- **Calendar access** goes through Cloud Functions running as the app's own service account, which the calendar is
+  shared with. No key file: the function uses its runtime identity. Accepted trade-offs: events made in the app
+  show the app as creator, and the app cannot send guest invitations.
+- **Who may use it:** the Firestore document `config/access` `{ emails: [...] }` (lower case), edited only in the console.
+  `firestore.rules#isFamily` and `functions/src/index.ts#requireFamily` both read it. Every function calls
+  `requireFamily` first. Never commit the emails.
+- Project `family-calendar-23f1b` (Firestore `nam5`), live at https://family-calendar-23f1b.web.app. The function runs as the
+  project's built-in `firebase-adminsdk-fbsvc` account (`CALENDAR_SERVICE_ACCOUNT` in `functions/.env`), the one the owner
+  supplied. It has wider rights than the `calendar-app` account in SETUP.md; swapping means sharing the calendar with the new one.
+- `CALENDAR_ID` in `functions/.env` picks the calendar. Use the **test calendar** until the owner approves phase 1.
+
+## Features decided
+- Color per **category**, saved as the event's Google color (up to 11). Names are editable; start with School, Work,
+  Medical, Social, Home.
+- Repeats: create daily, weekly, monthly or yearly; edit or delete "just this one" or the "whole series". Other patterns
+  are displayed but managed in Google Calendar.
+- The wall gets a touch keyboard built into the app. Phones use their own.
+
+Assumptions shown to the owner and not corrected: weeks start on Sunday; 12-hour times; the wall stays signed in as one
+of the two accounts, with no PIN; until phase 3 the sidebar shows a clock and today's events.
+
+## Phases: stop for the owner to test after each
+0. Setup: done and tested by the owner, 2026-12-21. (See SETUP.md.)
+1. Calendar: month and week views; add, edit and delete events by touch. Built 2026-12-21, waiting for the owner's test.
+2. Wall mode: stays signed in, checks for changes about once a minute, midnight rollover, reloads on a new version,
+   recovers from wifi drops (event editing pauses offline), Pi kiosk setup script.
+3. Sidebar: grocery list, notes, chore checklist (one-time, daily, weekly), synced live.
+
+## Stack and commands
+React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `functions/`, region `us-central1`.
+
+```bash
+npm run dev                         # local app
+npm run build                       # type check and build to dist/
+npm test                            # calendar and date logic
+npm run test:rules                  # Firestore rules, in the emulator (needs Java)
+npm --prefix functions run build    # type check and compile functions
+npm run build && firebase deploy    # deploys hosting, functions and rules
+```
+
+## How it fits together
+- `functions/src/index.ts`: callables `listEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
+  from Google's format; `types.ts` is shared with the app.
+- `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail).
+  The demo is not in the production build.
+- Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
+  It turns on the touch keyboard and the large date and time pickers.
+- Google stores all-day end dates as the day after; forms use the last day. Only `src/dates.ts` converts.
+- Editing a whole series moves its first date by as many days as the tapped occurrence moved (`toSeriesForm`). The repeat
+  rule is sent only when it must change, so patterns the app does not understand are never overwritten.
+- New events get their id in the browser, so retrying a save cannot create a duplicate.
+- Dialog actions sit at the top, so nothing moves under a finger when the wall keyboard opens or closes.
