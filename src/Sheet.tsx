@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 /** Moves the focus into a dialog. Nothing behind it can be tapped or reached with Tab until it closes. */
@@ -20,9 +20,15 @@ export function useDialog(panel: RefObject<HTMLElement | null>) {
 export function Sheet({ title, onClose, action, children }: { title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   useDialog(panel);
+  const closeOnEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    // React sends keys on to the sheet that opened this one, which must stay open.
+    e.stopPropagation();
+    onClose();
+  };
   return createPortal(
     <div className="overlay">
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={closeOnEscape}>
         <header>
           <button onClick={onClose}>Close</button>
           <h2>{title}</h2>

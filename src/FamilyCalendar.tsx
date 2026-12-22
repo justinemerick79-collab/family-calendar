@@ -8,17 +8,21 @@ import { EventSheet } from './EventSheet';
 import { MoonIcon, SettingsIcon, SunIcon, TimerIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
+import { PeopleContext } from './People';
 import { SettingsSheet } from './SettingsSheet';
-import type { ListName } from './lists';
+import type { ListName, Person } from './lists';
 import { LISTS, Sidebar } from './Sidebar';
 import { useLook } from './theme';
 import { Timer } from './Timer';
+import { useList } from './useList';
 import { useOnline } from './useOnline';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
 type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent } | { kind: 'new'; day: Day } | { kind: 'settings' };
+
+const NOBODY: Person[] = [];
 
 export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [now, setNow] = useState(() => new Date());
@@ -32,6 +36,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [list, setList] = useState<ListName>('grocery');
   // Phones show one part at a time; bigger screens show the calendar and the sidebar together.
   const [section, setSection] = useState<'calendar' | 'lists'>('calendar');
+  const { items: people = NOBODY } = useList(backend, 'people');
   const online = useOnline();
   const { look, choice, choose, toggle } = useLook(now);
   const anchor = picked ?? today;
@@ -62,7 +67,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const views = { days, events: shown.events ?? [], today, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   return (
-    <>
+    <PeopleContext value={people}>
       <div className="layout" data-section={section}>
         <main className="calendar">
           <header className="toolbar">
@@ -132,7 +137,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       )}
       {open?.kind === 'settings' && <SettingsSheet backend={backend} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
-    </>
+    </PeopleContext>
   );
 }
 

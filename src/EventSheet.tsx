@@ -3,6 +3,7 @@ import type { CalEvent, Repeat } from '../functions/src/types';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
 import { eventDays, format, formatTime, formFromEvent, formProblem, moveStart, newForm, toDraft, toSeriesForm, toTime, type Day, type EventForm } from './dates';
+import { PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
 import { Sheet } from './Sheet';
 
@@ -50,7 +51,8 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
     run(async () => {
       const found = await backend.getEvent(event!.seriesId!);
       setSeries(found);
-      setForm({ ...formFromEvent(event!), repeat: found.repeat });
+      // The tapped date can have other people than its series.
+      setForm({ ...formFromEvent(event!), people: found.people ?? [], repeat: found.repeat });
       setStep('form');
     });
 
@@ -95,6 +97,7 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
       {alert}
       <p className="detail"><b>{whenText(event!)}</b></p>
       {category && <p className="detail"><i style={{ background: colorOf(event!.colorId).dot }} />{category}</p>}
+      <PeopleNames ids={event!.people} />
       {event!.location && <p className="detail">{event!.location}</p>}
       {event!.notes && <p className="detail notes">{event!.notes}</p>}
       {event!.seriesId && <p className="quiet">Repeats</p>}
@@ -157,6 +160,7 @@ function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
             ))}
           </div>
         </div>
+        <Who value={form.people} onChange={(people) => set({ people })} />
         <label className="field">Location
           <input value={form.location} maxLength={1000} onChange={(e) => set({ location: e.target.value })} />
         </label>

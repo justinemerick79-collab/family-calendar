@@ -18,9 +18,9 @@ function put(id: string, title: string, day: Day, from: string | null, to: strin
 
 const today = toDay(new Date());
 const week = startOfWeek(today);
-put('practice', 'Soccer practice', addDays(week, -26), '16:30', '18:00', { colorId: '9', repeat: 'weekly', location: 'Field 3' });
+put('practice', 'Soccer practice', addDays(week, -26), '16:30', '18:00', { colorId: '9', repeat: 'weekly', location: 'Field 3', people: ['alex'] });
 put('trash', 'Trash and recycling out', addDays(week, -24), '19:00', '19:15', { colorId: '10', repeat: 'custom' });
-put('dentist', 'Dentist', today, '09:30', '10:15', { colorId: '11', location: '120 Main St', notes: 'Bring the insurance card.' });
+put('dentist', 'Dentist', today, '09:30', '10:15', { colorId: '11', location: '120 Main St', notes: 'Bring the insurance card.', people: ['alex', 'sam'] });
 put('lunch', 'Lunch with Sam', today, '12:00', '13:00', { colorId: '3' });
 put('report', 'Quarterly report due to the whole team', today, '15:00', '15:30', { colorId: '6' });
 put('call', 'Call the plumber', today, '16:00', '16:15');
@@ -49,8 +49,8 @@ function occurrences(event: CalEvent, from: number, to: number): CalEvent[] {
 }
 
 const toEvent = (id: string, draft: EventDraft, old?: CalEvent): CalEvent => {
-  const { colorId, repeat, ...rest } = draft;
-  return { id, ...rest, ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
+  const { colorId, repeat, people = old?.people ?? [], ...rest } = draft;
+  return { id, ...rest, people, ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
 };
 const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
 const failIfAsked = () => {
@@ -65,6 +65,10 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'c1', text: 'Feed the cat', who: 'Alex', repeat: 'daily', doneOn: addDays(today, -1), createdAt: 1 },
     { id: 'c2', text: 'Water the plants', who: '', repeat: 'weekly', doneOn: today, createdAt: 2 },
     { id: 'c3', text: 'Fix the gate latch', who: 'Sam', repeat: 'once', doneOn: null, createdAt: 3 },
+  ],
+  people: [
+    { id: 'sam', name: 'Sam', kind: 'adult', color: 5, removed: false, createdAt: 1 },
+    { id: 'alex', name: 'Alex', kind: 'child', color: 3, removed: false, createdAt: 2 },
   ],
   notes: [{ id: 'n1', text: 'Wifi for guests is on the fridge.\nSpare key: ask next door.', updatedAt: 1 }],
 };

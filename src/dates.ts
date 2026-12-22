@@ -77,6 +77,8 @@ export interface EventForm {
   location: string;
   notes: string;
   colorId: string | null;
+  /** Empty = the whole family. */
+  people: string[];
   repeat: Repeat;
 }
 
@@ -85,14 +87,14 @@ export function newForm(day: Day, now: Date): EventForm {
   const hour = Math.min(now.getHours() + 1, 22);
   return {
     title: '', allDay: false, startDay: day, startTime: `${pad(hour)}:00`, endDay: day, endTime: `${pad(hour + 1)}:00`,
-    location: '', notes: '', colorId: null, repeat: 'none',
+    location: '', notes: '', colorId: null, people: [], repeat: 'none',
   };
 }
 
 export function formFromEvent(event: CalEvent): EventForm {
   const common = {
     title: event.title, location: event.location, notes: event.notes,
-    colorId: event.colorId ?? null, repeat: event.repeat, allDay: event.allDay,
+    colorId: event.colorId ?? null, people: event.people ?? [], repeat: event.repeat, allDay: event.allDay,
   };
   if (event.allDay) {
     return { ...common, startDay: event.start, endDay: addDays(event.end, -1), startTime: '09:00', endTime: '10:00' };
@@ -122,7 +124,7 @@ export function formProblem(form: EventForm): string | null {
 export function toDraft(form: EventForm, timeZone: string): EventDraft {
   return {
     title: form.title.trim(), location: form.location.trim(), notes: form.notes.trim(),
-    colorId: form.colorId, allDay: form.allDay, timeZone,
+    colorId: form.colorId, people: form.people, allDay: form.allDay, timeZone,
     start: form.allDay ? form.startDay : toDate(form.startDay, form.startTime).toISOString(),
     end: form.allDay ? addDays(form.endDay, 1) : toDate(form.endDay, form.endTime).toISOString(),
     ...(form.repeat !== 'custom' && { repeat: form.repeat }),

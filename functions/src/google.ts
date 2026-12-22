@@ -72,7 +72,7 @@ export function toGoogle(draft: EventDraft, isNew: boolean) {
     end: time(draft.end),
     ...(draft.colorId ? { colorId: draft.colorId } : !isNew && { colorId: null }),
     // Empty text, not a removed field, so that one date can be for the whole family in a series that is not.
-    ...(draft.people && { extendedProperties: { shared: { people: draft.people.join(',') } } }),
+    ...(draft.people && !(isNew && draft.people.length === 0) && { extendedProperties: { shared: { people: draft.people.join(',') } } }),
     ...(draft.repeat === 'none' && !isNew && { recurrence: [] }),
     ...(draft.repeat && draft.repeat !== 'none' && { recurrence: [`RRULE:FREQ=${draft.repeat.toUpperCase()}`] }),
   };

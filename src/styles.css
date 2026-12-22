@@ -49,6 +49,10 @@
   --cat-11: #feaba8; --cat-11-ink: #3f1919; --cat-11-dot: #d24c50;
   --cat-none: #cbd8f2; --cat-none-ink: #22262f; --cat-none-dot: #71809f;
 
+  /* Badges are the same in both looks. The letters are white, with 4.5:1 or more. */
+  --person-1: #c04442; --person-2: #a56205; --person-3: #2e8216; --person-4: #0f8076;
+  --person-5: #0378b0; --person-6: #5b68d0; --person-7: #8b57be; --person-8: #b54481;
+
   color-scheme: light;
   font: 28px/1.35 Figtree, system-ui, sans-serif;
   background: var(--bg);
@@ -147,16 +151,31 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 .cell.today { background: var(--today); }
 .day-number { min-height: 0; min-width: 1.5em; height: 1.4rem; line-height: 1.4rem; padding: 0 0.4rem; background: none; font-size: 1.15rem; font-weight: 750; border-radius: 8px; }
 .today .day-number { min-width: 1.4rem; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
-.chips { display: grid; gap: 0.1rem; margin-top: 0.05rem; }
+.chips { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; gap: 0.1rem; margin-top: 0.05rem; }
 .more { color: var(--quiet); font-size: 0.85rem; font-weight: 700; padding-left: 0.5rem; line-height: 1.3rem; }
 .dots { display: none; }
 
 .chip { display: block; width: 100%; min-height: var(--touch); padding: 0.5rem 0.7rem; text-align: left; border-radius: 12px; overflow-wrap: anywhere; }
 .chip .when { font-weight: 550; }
-.chip:not(.compact) span { display: block; }
+.chip:not(.compact) > span { display: block; }
 .chip:not(.compact) .what { font-size: 1.15em; line-height: 1.2; }
 .chip .where { font-weight: 450; }
-.chip.compact { min-height: 0; height: 1.3rem; line-height: 1.3rem; padding: 0 0.4rem; border-radius: 6px; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip.compact { display: flex; align-items: center; gap: 0.25rem; min-height: 0; height: 1.3rem; line-height: 1.3rem; padding: 0 0.4rem; border-radius: 6px; font-size: 0.88rem; }
+.line { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Who: always round and always with a letter, so that it does not look like a category. */
+.badge { display: inline-grid; place-content: center; flex: none; min-width: 1.6em; height: 1.6em; padding: 0 0.3em; border-radius: 0.8em; box-shadow: 0 0 0 2px var(--panel); color: #fff; font-size: 0.8em; font-weight: 750; line-height: 1; }
+button > .badge, .names .badge { margin-right: 0.5em; }
+.chip .badges { display: flex; align-items: center; gap: 0.3em; }
+.chip:not(.compact) > .badges { display: flex; float: right; margin: 0.1em 0 0 0.4em; }
+.compact .badge { height: 1.35em; min-width: 1.35em; }
+.names { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* In a narrow cell the title matters more than the time. Screen readers still get the time. */
+@container (max-width: 11rem) {
+  .compact:has(.badges) .when { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 
 /* Week */
 .week { height: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

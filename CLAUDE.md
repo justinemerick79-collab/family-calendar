@@ -90,6 +90,11 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Dialog actions sit at the top, so nothing moves under a finger when the wall keyboard opens or closes.
 - Lists live in Firestore: `grocery`, `chores`, `notes`. Changes made offline are kept on the device and sent later, so never
   wait for a list write to finish before updating the screen. Event changes are disabled offline.
+- People live in Firestore `people` and use the list code. An event holds only their IDs, in Google's hidden
+  `extendedProperties.shared.people`; none means the whole family. A save without `people` leaves them alone. A removed person is
+  only marked, so old events keep the badge. Tested 2026-12-22: the field survives edits in Google Calendar, but "All events" with a
+  new time resets a date that had other people.
+- The timer (`src/Timer.tsx`) belongs to one device and is kept in its local storage. It holds back automatic updates.
 - A chore stores only `doneOn`; daily and weekly ones reset by comparing days (`isChoreDone`), with no scheduled job.
 - `public/sw.js` lets the app open with no connection (network first, saved copy as the fallback). `useAutoUpdate` reloads when a
   new version is published, only after a minute without touches and with no dialog open. The preview pane cannot load service

@@ -8,6 +8,7 @@ Change both looks together. Never write a color in JSX.
 | Token | Use for | Do not use for |
 |---|---|---|
 | `--bg` | The wall behind everything | |
+| `--person-1` to `--person-8` | Person badges, always round with a white letter | Same in both looks |
 | `--panel` | Sidebar, sheets, keyboard, phone bar | |
 | `--cell`, `--outside`, `--today` | A day, a day of another month, today | Other highlights |
 | `--raised` | A button that is not pressed | Cards |

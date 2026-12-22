@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
+import { FamilySettings } from './People';
 import { Sheet } from './Sheet';
 import type { LookChoice } from './theme';
 import { isWall, setWall } from './wall';
@@ -33,6 +34,7 @@ export function SettingsSheet({ backend, categories, look, onLook, onClose }: Pr
   return (
     <Sheet title="Settings" onClose={onClose} action={<button className="primary" onClick={save}>Save</button>}>
       {error && <p className="banner" role="alert">{error}</p>}
+      <FamilySettings backend={backend} />
       <h3>Categories</h3>
       <p className="quiet">Name the colors you use. A color with no name is not offered when you add an event.</p>
       <div className="category-names">

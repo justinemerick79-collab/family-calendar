@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { draftProblem, fromGoogle, readRepeat, toGoogle } from '../functions/src/google';
 import type { CalEvent } from '../functions/src/types';
 import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, toDraft, toSeriesForm } from '../src/dates';
-import { isChoreDone, type Chore } from '../src/lists';
+import { badgeText } from '../src/badges';
+import { isChoreDone, type Chore, type Person } from '../src/lists';
 
 // Run with TZ=America/Los_Angeles (see package.json) so clock changes are covered.
 const timed = (start: string, end: string, more: Partial<CalEvent> = {}): CalEvent => ({
@@ -89,6 +90,12 @@ test('Google events are read, and bad drafts refused', () => {
   expect(draftProblem(undefined)).toMatch(/missing/);
 });
 
+test('a badge has the fewest letters that nobody else has', () => {
+  const people = ['Alex', 'Anna', 'sam', 'Alan'].map((name, i): Person => ({ id: name, name, kind: 'child', color: 1, removed: i === 3, createdAt: i }));
+  expect(people.slice(0, 3).map((p) => badgeText(p, people))).toEqual(['Al', 'An', 'S']);
+  expect(badgeText(people[0]!, people.map((p) => ({ ...p, removed: false })))).toBe('Ale');
+});
+
 test('people travel as IDs in a hidden field, and are never lost by accident', () => {
   const draft = toDraft({ ...newForm('2026-12-21', new Date(2026, 11, 21, 9)), title: 'x' }, 'UTC');
   const read = (shared?: Record<string, string>) =>
@@ -96,7 +103,8 @@ test('people travel as IDs in a hidden field, and are never lost by accident', (
   expect(toGoogle({ ...draft, people: ['p1', 'p2'] }, true).extendedProperties).toEqual({ shared: { people: 'p1,p2' } });
   expect(toGoogle({ ...draft, people: [] }, false).extendedProperties).toEqual({ shared: { people: '' } });
   // An older copy of the app sends no people, so the event keeps the ones that it has.
-  expect(toGoogle(draft, false)).not.toHaveProperty('extendedProperties');
+  expect(toGoogle({ ...draft, people: undefined }, false)).not.toHaveProperty('extendedProperties');
+  expect(toGoogle(draft, true)).not.toHaveProperty('extendedProperties');
   expect(read({ people: 'p1,p2', other: 'x' })).toEqual(['p1', 'p2']);
   expect([read(), read({ people: '' })]).toEqual([undefined, undefined]);
   expect(draftProblem({ ...draft, people: ['p1'] })).toBeNull();

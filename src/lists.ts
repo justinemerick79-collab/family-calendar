@@ -5,7 +5,10 @@ export interface Note { id: string; text: string; updatedAt: number }
 export type ChoreRepeat = 'once' | 'daily' | 'weekly';
 export interface Chore { id: string; text: string; who: string; repeat: ChoreRepeat; doneOn: Day | null; createdAt: number }
 
-export interface Lists { grocery: Grocery; notes: Note; chores: Chore }
+/** `removed` keeps the name and badge for old events. `color` is 1 to 8, see --person-N in styles.css. */
+export interface Person { id: string; name: string; kind: 'adult' | 'child'; color: number; removed: boolean; createdAt: number }
+
+export interface Lists { grocery: Grocery; notes: Note; chores: Chore; people: Person }
 export type ListName = keyof Lists;
 
 /** Only the day it was done is stored, so repeating chores reset by themselves: each midnight, or each Sunday. */
