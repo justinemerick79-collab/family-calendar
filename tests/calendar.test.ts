@@ -89,6 +89,21 @@ test('Google events are read, and bad drafts refused', () => {
   expect(draftProblem(undefined)).toMatch(/missing/);
 });
 
+test('people travel as IDs in a hidden field, and are never lost by accident', () => {
+  const draft = toDraft({ ...newForm('2026-12-21', new Date(2026, 11, 21, 9)), title: 'x' }, 'UTC');
+  const read = (shared?: Record<string, string>) =>
+    fromGoogle({ id: 'abcde', start: { date: '2026-12-25' }, end: { date: '2026-12-26' }, ...(shared && { extendedProperties: { shared } }) }).people;
+  expect(toGoogle({ ...draft, people: ['p1', 'p2'] }, true).extendedProperties).toEqual({ shared: { people: 'p1,p2' } });
+  expect(toGoogle({ ...draft, people: [] }, false).extendedProperties).toEqual({ shared: { people: '' } });
+  // An older copy of the app sends no people, so the event keeps the ones that it has.
+  expect(toGoogle(draft, false)).not.toHaveProperty('extendedProperties');
+  expect(read({ people: 'p1,p2', other: 'x' })).toEqual(['p1', 'p2']);
+  expect([read(), read({ people: '' })]).toEqual([undefined, undefined]);
+  expect(draftProblem({ ...draft, people: ['p1'] })).toBeNull();
+  expect(draftProblem({ ...draft, people: ['a,b'] })).toMatch(/not valid/);
+  expect(draftProblem({ ...draft, people: Array(40).fill('x'.repeat(36)) })).toMatch(/Too many/);
+});
+
 test('repeating chores reset by themselves', () => {
   const chore = (repeat: Chore['repeat'], doneOn: string | null): Chore => ({ id: 'c', text: 'x', who: '', repeat, doneOn, createdAt: 0 });
   expect(isChoreDone(chore('daily', '2026-12-20'), '2026-12-21')).toBe(false);

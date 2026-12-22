@@ -112,7 +112,7 @@ export function Keyboard() {
         {key('space', () => edit(' '), { className: 'space' })}
         {field instanceof HTMLTextAreaElement && key('⏎', () => edit('\n'), { name: 'New line', className: 'wide' })}
         {field instanceof HTMLInputElement && field.form && key('Add', () => field.form?.requestSubmit(), { className: 'wide' })}
-        {key('Done', () => field.blur(), { className: 'wide primary' })}
+        {key('Hide ▼', () => field.blur(), { name: 'Hide keyboard', className: 'wide primary' })}
       </div>
     </div>
   );

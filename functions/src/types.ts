@@ -18,6 +18,8 @@ export interface CalEvent {
   notes: string;
   /** Google event color '1'-'11'; absent = the calendar's own color. */
   colorId?: string;
+  /** IDs of family members; absent = the whole family. */
+  people?: string[];
   repeat: Repeat;
 }
 
@@ -30,6 +32,8 @@ export interface EventDraft {
   location: string;
   notes: string;
   colorId: string | null;
+  /** Empty = the whole family. Leave out to keep the event's people: an older copy of the app does not send them. */
+  people?: string[];
   /** Leave out to keep the event's repeat rule as it is. */
   repeat?: 'none' | SimpleRepeat;
 }

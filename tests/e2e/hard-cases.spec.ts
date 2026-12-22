@@ -64,6 +64,9 @@ test('types with the wall keyboard', full, async ({ app, page }) => {
   if (!app.isWall) return expect(keyboard).toHaveCount(0);
   for (const key of ['q', 'w', 'e']) await keyboard.getByRole('button', { name: key, exact: true, includeHidden: true }).or(keyboard.getByRole('button', { name: key.toUpperCase(), exact: true })).first().click();
   await expect(app.sheet().getByLabel('Title')).toHaveValue(/^qwe$/i);
+  await keyboard.getByRole('button', { name: 'Hide keyboard' }).click();
+  await expect(keyboard).toHaveCount(0);
+  await expect(app.sheet().getByLabel('Title')).toHaveValue(/^qwe$/i);
 });
 
 for (const look of ['light', 'dark'] as const) test(`has no accessibility failures in the ${look} look`, full, async ({ app, page }) => {
@@ -83,6 +86,11 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   await page.getByRole('button', { name: 'Settings' }).click();
   await check('settings');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Timer' }).click();
+  await check('timer choices');
+  await app.sheet().getByRole('button', { name: 'Start 15 minutes' }).click();
+  await check('timer');
+  await app.sheet().getByRole('button', { name: 'Make small' }).click();
   for (const list of ['Groceries', 'Chores', 'Notes'] as const) {
     await app.openList(list);
     await check(list);

@@ -12,6 +12,8 @@ export interface GoogleEvent {
   location?: string;
   description?: string;
   colorId?: string;
+  /** Hidden fields that Google keeps with the event. Ours holds only IDs, never a name. */
+  extendedProperties?: { shared?: Record<string, string> };
   start: GoogleTime;
   end: GoogleTime;
   recurrence?: string[];
@@ -38,6 +40,7 @@ export function readRepeat(recurrence: string[] | undefined, startDate: string):
 }
 
 export function fromGoogle(event: GoogleEvent): CalEvent {
+  const people = event.extendedProperties?.shared?.people?.split(',').filter(Boolean) ?? [];
   const start = event.start.date ?? event.start.dateTime ?? '';
   return {
     id: event.id,
@@ -50,6 +53,7 @@ export function fromGoogle(event: GoogleEvent): CalEvent {
     location: event.location ?? '',
     notes: event.description ?? '',
     ...(event.colorId && { colorId: event.colorId }),
+    ...(people.length > 0 && { people }),
     repeat: readRepeat(event.recurrence, start.slice(0, 10)),
   };
 }
@@ -67,6 +71,8 @@ export function toGoogle(draft: EventDraft, isNew: boolean) {
     start: time(draft.start),
     end: time(draft.end),
     ...(draft.colorId ? { colorId: draft.colorId } : !isNew && { colorId: null }),
+    // Empty text, not a removed field, so that one date can be for the whole family in a series that is not.
+    ...(draft.people && { extendedProperties: { shared: { people: draft.people.join(',') } } }),
     ...(draft.repeat === 'none' && !isNew && { recurrence: [] }),
     ...(draft.repeat && draft.repeat !== 'none' && { recurrence: [`RRULE:FREQ=${draft.repeat.toUpperCase()}`] }),
   };
@@ -87,6 +93,12 @@ export function draftProblem(draft: EventDraft | undefined): string | null {
   const length = Date.parse(draft.end) - Date.parse(draft.start);
   if (length < 0 || (draft.allDay && length === 0)) return 'The event must end after it starts.';
   if (draft.colorId !== null && !/^([1-9]|1[01])$/.test(String(draft.colorId))) return 'The category color is not valid.';
+  if (draft.people !== undefined) {
+    const { people } = draft;
+    if (!Array.isArray(people) || !people.every((id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id))) return 'The people are not valid.';
+    // Google cuts a longer text and gives no error.
+    if (people.join(',').length > 1024) return 'Too many people on one event.';
+  }
   if (draft.repeat !== undefined && !['none', 'daily', 'weekly', 'monthly', 'yearly'].includes(draft.repeat)) {
     return 'The repeat setting is not valid.';
   }

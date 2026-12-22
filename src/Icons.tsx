@@ -16,6 +16,12 @@ export const MoonIcon = () => (
     <path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2Z" />
   </Icon>
 );
+export const TimerIcon = () => (
+  <Icon>
+    <circle cx="12" cy="13.5" r="7.5" />
+    <path d="M9.5 2.5h5M12 13.5V9M18 6.5l1.2-1.2" />
+  </Icon>
+);
 export const SettingsIcon = () => (
   <Icon>
     <path d="M3.5 8h8M17.5 8h3M3.5 16h3M12.5 16h8" />

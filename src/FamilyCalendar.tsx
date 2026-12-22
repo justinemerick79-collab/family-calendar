@@ -5,13 +5,14 @@ import { DEFAULT_CATEGORIES } from './categories';
 import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { EventSheet } from './EventSheet';
-import { MoonIcon, SettingsIcon, SunIcon } from './Icons';
+import { MoonIcon, SettingsIcon, SunIcon, TimerIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { SettingsSheet } from './SettingsSheet';
 import type { ListName } from './lists';
 import { LISTS, Sidebar } from './Sidebar';
 import { useLook } from './theme';
+import { Timer } from './Timer';
 import { useOnline } from './useOnline';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
@@ -26,6 +27,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   // null = follow today, so the calendar moves on by itself at midnight.
   const [picked, setPicked] = useState<Day | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
+  const [timerOpen, setTimerOpen] = useState(false);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [list, setList] = useState<ListName>('grocery');
   // Phones show one part at a time; bigger screens show the calendar and the sidebar together.
@@ -76,6 +78,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             </div>
             <div className="group">
               <button className="primary" disabled={!online} onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
+              <button className="icon" onClick={() => setTimerOpen(true)} aria-label="Timer"><TimerIcon /></button>
               <button className="icon look-button" onClick={toggle} aria-label={look === 'dark' ? 'Use light look' : 'Use dark look'}>{look === 'dark' ? <SunIcon /> : <MoonIcon />}</button>
               <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings"><SettingsIcon /></button>
             </div>
@@ -96,6 +99,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           </div>
         </main>
         <Sidebar backend={backend} now={now} events={todays.events} onEvent={views.onEvent} list={list} onList={setList} />
+        <Timer open={timerOpen} onOpen={setTimerOpen} />
         <nav className="phone-nav" aria-label="Sections">
           <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}>Calendar</button>
           {LISTS.map(([name, label]) => (
