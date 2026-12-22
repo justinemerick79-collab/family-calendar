@@ -1,6 +1,6 @@
 // Shared with the app (src/ imports these types and helpers). Keep this file free of imports.
 
-export type SimpleRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly';
+type SimpleRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly';
 /** 'custom' = a pattern the app shows but does not change. */
 export type Repeat = 'none' | SimpleRepeat | 'custom';
 

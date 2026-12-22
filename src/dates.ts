@@ -27,7 +27,7 @@ export function addMonths(day: Day, n: number): Day {
 }
 
 /** Whole days between two days; rounding absorbs the hour gained or lost at a clock change. */
-export const daysBetween = (a: Day, b: Day) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
+const daysBetween = (a: Day, b: Day) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
 
 /** Weeks start on Sunday. */
 export const startOfWeek = (day: Day): Day => addDays(day, -toDate(day).getDay());

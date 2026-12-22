@@ -1,0 +1,85 @@
+import AxeBuilder from '@axe-core/playwright';
+import { BUILT } from '../../playwright.config';
+import { expect, test } from './app';
+
+const full = { tag: '@full' };
+
+test('keeps the form when a save fails', full, async ({ app, page }) => {
+  await app.open('&fail');
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await app.sheet().getByLabel('Title').fill('Piano lesson');
+  await app.sheet().getByRole('button', { name: 'Save' }).click();
+  await expect(app.sheet().getByRole('alert')).toContainText('Google Calendar did not answer');
+  await expect(app.sheet().getByLabel('Title')).toHaveValue('Piano lesson');
+});
+
+test('locks events and keeps lists working with no connection', full, async ({ app, page, context }) => {
+  await app.open();
+  await context.setOffline(true);
+  await expect(page.getByRole('status')).toContainText('Offline');
+  await expect(page.getByRole('button', { name: '+ Add', exact: true })).toBeDisabled();
+  await app.openList('Groceries');
+  await page.getByRole('checkbox', { name: 'Milk' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Milk' })).toBeChecked();
+  await context.setOffline(false);
+  await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('the built app opens with no connection', full, async ({ page, context }) => {
+  await page.goto(BUILT);
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => {
+    const names = await caches.keys();
+    return (await Promise.all(names.map(async (n) => (await (await caches.open(n)).keys()).length))).reduce((a, b) => a + b, 0);
+  })).toBeGreaterThan(2);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+});
+
+test('shows an all-day event on each of its days', full, async ({ app }) => {
+  await app.open();
+  await app.day('Friday, January 15').click();
+  await expect(app.sheet().getByRole('button', { name: /All day Grandma visits/ })).toBeVisible();
+});
+
+test('locks the days of a repeat pattern that the app does not understand', full, async ({ app }) => {
+  await app.open();
+  await app.day('Thursday, January 14').click();
+  await app.sheet().getByRole('button', { name: /Trash and recycling/ }).click();
+  await app.sheet().getByRole('button', { name: 'Edit' }).click();
+  await app.sheet().getByRole('button', { name: 'Whole series' }).click();
+  await expect(app.sheet()).toContainText('own repeat pattern');
+  await expect(app.sheet().getByLabel('Start date')).toBeDisabled();
+});
+
+test('types with the wall keyboard', full, async ({ app, page }) => {
+  await app.open();
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await app.sheet().getByLabel('Title').click();
+  const keyboard = page.locator('.keyboard');
+  if (!app.isWall) return expect(keyboard).toHaveCount(0);
+  for (const key of ['q', 'w', 'e']) await keyboard.getByRole('button', { name: key, exact: true, includeHidden: true }).or(keyboard.getByRole('button', { name: key.toUpperCase(), exact: true })).first().click();
+  await expect(app.sheet().getByLabel('Title')).toHaveValue(/^qwe$/i);
+});
+
+test('has no accessibility failures', full, async ({ app, page }) => {
+  await app.open();
+  const check = async (screen: string) => {
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`), screen).toEqual([]);
+  };
+  await check('month');
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  await check('week');
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await check('event form');
+  await app.sheet().getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await check('settings');
+  await app.sheet().getByRole('button', { name: 'Close' }).click();
+  for (const list of ['Groceries', 'Chores', 'Notes'] as const) {
+    await app.openList(list);
+    await check(list);
+  }
+});

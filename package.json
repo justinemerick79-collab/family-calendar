@@ -7,7 +7,10 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "test:rules": "firebase emulators:exec --only firestore --project demo-family-calendar \"vitest run tests/rules.test.ts\"",
-    "test": "TZ=America/Los_Angeles vitest run tests/calendar.test.ts"
+    "test": "TZ=America/Los_Angeles vitest run tests/calendar.test.ts",
+    "test:e2e": "playwright test",
+    "qa": "node scripts/qa.mjs",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -15,11 +18,14 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "knip": "^6.57.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

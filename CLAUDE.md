@@ -39,6 +39,17 @@ Assumptions shown to the owner and not corrected: weeks start on Sunday; 12-hour
 of the two accounts, with no PIN; the sidebar shows a clock, today's
 remaining events and one list at a time.
 
+- **Look (2026-12-22):** soft but bright colors. Light by day, dark at night, with a Light / Dark / Auto control on the
+  touchscreen. It must not look "AI generated". Not built yet: spec 001 in the private repo. The direction is not picked yet.
+
+## How we work
+Notes -> `/intake` (spec, owner approves) -> build, with `/calendar-design` for screens -> `/code-health` -> `/qa` -> commit.
+`/competitor-teardown` supplies ideas. Text follows `.claude/writing-standard.md`.
+- **This repo is public.** Family names, places, routines, requests, specs and research go in the private repo
+  `../family-calendar-product`, never here. This includes commit messages, which the QA script does not read.
+- **No commit without a QA pass** for the exact staged code. `npm install` turns the git hook on. Stage, run `npm run qa`, then commit
+  in a separate step. Never skip the hook. A deploy needs `npm run qa -- --full` on the committed code.
+
 ## Phases: stop for the owner to test after each
 The owner has no wall screen or Raspberry Pi yet. Order changed 2026-12-21: **finish the web app first, the wall hardware last.**
 0. Setup: done and tested by the owner, 2026-12-21. (See SETUP.md.)
@@ -55,8 +66,10 @@ npm run dev                         # local app
 npm run build                       # type check and build to dist/
 npm test                            # calendar and date logic
 npm run test:rules                  # Firestore rules, in the emulator (needs Java)
+npm run test:e2e                    # browser tests with the demo data, wall and phone (needs Chrome)
+npm run qa                          # the checks that the staged files need; --full for all, --level to see the level
 npm --prefix functions run build    # type check and compile functions
-npm run build && firebase deploy    # deploys hosting, functions and rules
+npm run build && firebase deploy    # deploys hosting, functions and rules; refused without a full QA pass
 ```
 
 ## How it fits together
