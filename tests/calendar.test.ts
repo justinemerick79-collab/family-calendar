@@ -212,5 +212,7 @@ test('a new goal does not change the weeks before it', () => {
   expect(rewardOwed(records, goals, 'alex', '2026-12-28')).toBeNull();
   const given = { ...star('2026-12-28', { state: 'rewarded' }), id: rewardId('alex', '2026-12-21') };
   expect(rewardOwed([...records, given], goals, 'alex', '2026-12-21')).toBeNull();
+  // With no reward there is nothing to give.
+  expect(rewardOwed(records, [{ ...goal('2026-12-14', 1), reward: '' }], 'alex', '2026-12-21')).toBeNull();
   expect(rewardOwed(records, [goal('2026-12-14', 1, true)], 'alex', '2026-12-21')).toBeNull();
 });

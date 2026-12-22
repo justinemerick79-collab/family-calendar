@@ -99,8 +99,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   from chore, person and date, so two devices cannot count it twice. Nothing is reset by a scheduled job. A one-time chore also keeps
   `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
 - Stars: all sums are in `src/stars.ts` (pure), counted from `choreLog` and never saved as a total. A check saves its stars, so changing a
-  chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` holds from
-  that week on, until a newer one. The wall hides the parent's buttons; that is not a lock.
+  chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly
+  reward and its price in stars, from that week on, until a newer one. On screen it is always "reward", never "goal"; it can be empty. The wall hides the parent's buttons; that is not a lock.
 - The week for chores and stars starts on **Monday**. The calendar starts on Sunday.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
   server can have the new page without its files. `tests/hosting.test.ts` checks this.

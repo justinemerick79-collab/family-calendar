@@ -102,7 +102,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
         const record = rewardRecord(p, goal, lastWeek, today);
         return (
           <div key={p.id} className="reward-line">
-            <p>{p.name} reached {starCount(goal.stars)} last week: {goal.reward}</p>
+            <p>{p.name} earned a reward last week: {goal.reward}</p>
             {!isWall() && <button onClick={() => { run(backend.saveRecord(record, false)); setUndo({ label: 'Reward given.', back: () => backend.removeRecord(record, false) }); }}>Reward given</button>}
           </div>
         );

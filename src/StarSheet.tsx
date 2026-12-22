@@ -8,21 +8,24 @@ import { goalFor, goalId, rewardId, rewardOwed, starLines, starsByDay, weekTotal
 import { isWall } from './wall';
 
 export const starCount = (n: number) => `${n} star${n === 1 ? '' : 's'}`;
-const progress = (total: number, goal: Goal | undefined) => (goal?.stars ? `${total} of ${goal.stars}` : String(total));
+const progress = (total: number, goal: Goal | undefined) => (goal?.stars ? `${total} of ${starCount(goal.stars)}` : starCount(total));
+
+function Progress({ total, goal }: { total: number; goal: Goal | undefined }) {
+  const reached = goal !== undefined && goal.stars > 0 && total >= goal.stars;
+  const label = goal?.reward ? (reached ? `Earned: ${goal.reward}` : `${goal.reward}: `) : reached ? 'All stars earned' : '';
+  // A new key starts the short growth again.
+  return <><StarIcon />{label && <span>{label}</span>}<b key={total}>{progress(total, goal)}</b></>;
+}
 
 /** The row under a child's name. It opens the sheet. */
 export function StarRow({ child, records, goals, today, onOpen }: { child: Person; records: ChoreRecord[]; goals: Goal[]; today: Day; onOpen: () => void }) {
   const week = choreWeek(today);
   const goal = goalFor(goals, child.id, week);
   if (goal?.paused) return isWall() ? null : <button className="star-row" onClick={onOpen}>Stars are paused</button>;
-  const total = weekTotal(records, child.id, week);
-  const owed = rewardOwed(records, goals, child.id, week);
   return (
     <button className="star-row" onClick={onOpen}>
       <span className="sr-only">Stars: </span>
-      {/* A new key starts the short growth again. */}
-      <b key={total}><StarIcon />{progress(total, goal)}</b>
-      {goal && goal.stars > 0 && <span>{owed ? `Goal reached: ${goal.reward}` : goal.reward}</span>}
+      <Progress total={weekTotal(records, child.id, week)} goal={goal} />
     </button>
   );
 }
@@ -59,7 +62,7 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
     <Sheet title={`${child.name}: stars`} onClose={onClose}>
       {goal?.paused ? <p>Stars are paused. Chores still work.</p> : (
         <>
-          <p className="star-total"><StarIcon />{progress(total, goal)}{goal && goal.stars > 0 && <span>{total >= goal.stars ? `Goal reached: ${goal.reward}` : goal.reward}</span>}</p>
+          <p className="star-total"><Progress total={total} goal={goal} /></p>
           {parent && canGive && (
             <div className="row">
               <button aria-pressed={Boolean(given)} onClick={() => (given ? onRemove(given) : onRecord(rewardRecord(child, goal!, week, today)))}>Reward given</button>
@@ -86,10 +89,10 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
           <p className="quiet">Last week: {progress(weekTotal(records, child.id, lastWeek), goalFor(goals, child.id, lastWeek))}</p>
         </>
       )}
-      {parent && !goal?.paused && next && next.stars > 0 && <p className="quiet">From Monday: {starCount(next.stars)}, {next.reward}</p>}
+      {parent && !goal?.paused && next && next.stars > 0 && <p className="quiet">From Monday: {next.reward && `${next.reward}, `}{starCount(next.stars)}</p>}
       {parent && (
         <div className="row">
-          {!goal?.paused && <button aria-expanded={open === 'goal'} onClick={() => setOpen(open === 'goal' ? null : 'goal')}>Set goal</button>}
+          {!goal?.paused && <button aria-expanded={open === 'goal'} onClick={() => setOpen(open === 'goal' ? null : 'goal')}>{goal?.stars ? 'Change reward' : 'Set reward'}</button>}
           {!goal?.paused && <button aria-expanded={open === 'bonus'} onClick={() => setOpen(open === 'bonus' ? null : 'bonus')}>Add bonus star</button>}
           <button onClick={() => { pause(!goal?.paused); setOpen(null); }}>{goal?.paused ? 'Start stars again' : 'Pause stars'}</button>
         </div>
@@ -123,25 +126,25 @@ const bringIntoView = (form: HTMLElement | null) => form?.scrollIntoView({ block
 function GoalForm({ goal, onSave }: { goal: Goal | undefined; onSave: (stars: number, reward: string, from: 'now' | 'monday') => void }) {
   const [stars, setStars] = useState(goal?.stars ?? 10);
   const [reward, setReward] = useState(goal?.reward ?? '');
-  // A goal must not move away from a child in the middle of a week, unless it was a mistake.
+  // The price must not move away from a child in the middle of a week, unless it was a mistake.
   const [from, setFrom] = useState<'now' | 'monday'>(goal ? 'monday' : 'now');
   return (
     <div className="star-form" ref={bringIntoView}>
-      <div className="field" role="group" aria-label="How many stars">How many stars
+      <label className="field">Reward (can be empty)<input value={reward} maxLength={60} onChange={(e) => setReward(e.target.value)} /></label>
+      <div className="field" role="group" aria-label="Stars needed">Stars needed
         <div className="stepper">
           <button className="icon" aria-label="One star less" disabled={stars === 1} onClick={() => setStars(stars - 1)}>−</button>
           <output>{stars}</output>
           <button className="icon" aria-label="One star more" disabled={stars === 99} onClick={() => setStars(stars + 1)}>+</button>
         </div>
       </div>
-      <label className="field">Reward<input value={reward} maxLength={60} onChange={(e) => setReward(e.target.value)} /></label>
       {goal && (
         <div className="options" role="group" aria-label="Start">
           <button aria-pressed={from === 'monday'} onClick={() => setFrom('monday')}>From Monday</button>
           <button aria-pressed={from === 'now'} onClick={() => setFrom('now')}>This week</button>
         </div>
       )}
-      <div className="row"><button className="primary" disabled={!reward.trim()} onClick={() => onSave(stars, reward.trim(), from)}>Save goal</button></div>
+      <div className="row"><button className="primary" onClick={() => onSave(stars, reward.trim(), from)}>Save reward</button></div>
     </div>
   );
 }

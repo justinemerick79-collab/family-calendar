@@ -14,15 +14,15 @@ const nextMonday = async (app: App) => {
   await app.page.clock.runFor(6000);
 };
 
-test('a check adds its stars at once, reaches the goal, and a second tap takes them back', async ({ app }) => {
+test('a check adds its stars at once, earns the reward, and a second tap takes them back', async ({ app }) => {
   await start(app);
-  await expect(row(app)).toContainText('3 of 5');
+  await expect(row(app)).toContainText('Pick the movie: 3 of 5 stars');
   await box(app, 'Alex', 'library').click();
   await expect(row(app)).toContainText('5 of 5');
-  await expect(row(app)).toContainText('Goal reached: Pick the movie');
+  await expect(row(app)).toContainText('Earned: Pick the movie');
   await box(app, 'Alex', 'library').click();
   await expect(row(app)).toContainText('3 of 5');
-  await expect(row(app)).not.toContainText('Goal reached');
+  await expect(row(app)).not.toContainText('Earned');
 });
 
 test('adults have no stars, and "Anyone" gives them to the child who did it', async ({ app }) => {
@@ -44,7 +44,7 @@ test('the week shows each day and what each star was for', async ({ app }) => {
   await expect(app.sheet()).toContainText('Last week: 0');
 });
 
-test('a parent changes the goal, adds and removes stars on a phone, and the wall offers none of it', async ({ app, page }) => {
+test('a parent changes the reward, adds and removes stars on a phone, and the wall offers none of it', async ({ app, page }) => {
   await start(app);
   await row(app).click();
   const buttons = app.sheet().getByRole('button');
@@ -59,27 +59,27 @@ test('a parent changes the goal, adds and removes stars on a phone, and the wall
   await press(app, 'Remove Shared a toy');
   await expect(app.sheet()).toContainText('3 of 5');
 
-  await press(app, 'Set goal');
-  await expect(app.sheet().getByRole('button', { name: 'Save goal' })).toBeInViewport({ ratio: 1 });
+  await press(app, 'Change reward');
+  await expect(app.sheet().getByRole('button', { name: 'Save reward' })).toBeInViewport({ ratio: 1 });
   await press(app, 'One star more');
   await app.sheet().getByLabel('Reward').fill('Ice cream');
-  await press(app, 'Save goal');
+  await press(app, 'Save reward');
   await expect(app.sheet()).toContainText('3 of 5');
-  await expect(app.sheet()).toContainText('From Monday: 6 stars, Ice cream');
+  await expect(app.sheet()).toContainText('From Monday: Ice cream, 6 stars');
   await press(app, 'Close');
   await nextMonday(app);
   await expect(row(app)).toContainText('0 of 6');
   await expect(page.getByText('last week')).toHaveCount(0);
 });
 
-test('a goal can be corrected for this week, and stars can be paused', async ({ app }) => {
+test('a reward can be corrected for this week, and stars can be paused', async ({ app }) => {
   await start(app);
   await row(app).click();
   if (app.isWall) return;
-  await press(app, 'Set goal');
+  await press(app, 'Change reward');
   await press(app, 'This week');
   await press(app, 'One star less');
-  await press(app, 'Save goal');
+  await press(app, 'Save reward');
   await expect(app.sheet()).toContainText('3 of 4');
   await press(app, 'Pause stars');
   await press(app, 'Close');
@@ -89,12 +89,28 @@ test('a goal can be corrected for this week, and stars can be paused', async ({ 
   await expect(app.sheet()).toContainText('3 of 4');
 });
 
+test('the reward can be empty, to only count stars', async ({ app, page }) => {
+  await start(app);
+  if (app.isWall) return;
+  await row(app).click();
+  await press(app, 'Change reward');
+  await app.sheet().getByLabel('Reward').fill('');
+  await press(app, 'This week');
+  await press(app, 'Save reward');
+  await press(app, 'Close');
+  await expect(row(app)).toHaveText('Stars: 3 of 5 stars');
+  await box(app, 'Alex', 'library').click();
+  await expect(row(app)).toContainText('All stars earned');
+  await nextMonday(app);
+  await expect(page.getByText('last week')).toHaveCount(0);
+});
+
 test('a reward from last week is not forgotten', async ({ app, page }) => {
   await start(app);
   await box(app, 'Alex', 'library').click();
   await nextMonday(app);
   await expect(row(app)).toContainText('0 of 5');
-  const line = page.getByText('Alex reached 5 stars last week: Pick the movie');
+  const line = page.getByText('Alex earned a reward last week: Pick the movie');
   await expect(line).toBeVisible();
   const give = page.getByRole('button', { name: 'Reward given' });
   if (app.isWall) return expect(give).toHaveCount(0);

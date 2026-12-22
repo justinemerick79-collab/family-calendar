@@ -216,14 +216,14 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .chore-line { padding: 0.5rem 0.9rem; text-align: left; overflow-wrap: anywhere; }
 .chore-line small { display: block; color: var(--quiet); }
 .star { flex: none; width: 1.15em; height: 1.15em; color: var(--star); }
-.star-row { width: 100%; display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.3rem; text-align: left; }
-.star-row b, .star-total { display: flex; align-items: center; gap: 0.35em; font-variant-numeric: tabular-nums; }
-.star-row b { flex: none; font-size: 1.15em; transform-origin: left; animation: grow 0.4s ease-out; }
+.star-row { width: 100%; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; text-align: left; }
+.star-row b, .star-total b { flex: none; font-variant-numeric: tabular-nums; }
+.star-row b { font-size: 1.1em; transform-origin: left; animation: grow 0.4s ease-out; }
 .star-row span:not(.sr-only) { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
 @keyframes grow { 40% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .star-row b { animation: none; } }
-.star-total { flex-wrap: wrap; font-size: 2rem; font-weight: 750; }
-.star-total span { font-size: 1.2rem; font-weight: 550; overflow-wrap: anywhere; }
+.star-total { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.4em; font-size: 1.5rem; }
+.star-total span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
 .star-week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
 .star-week li { display: grid; justify-items: center; padding: 0.4rem 0; border-radius: 12px; background: var(--outside); }
 .star-week li.today { background: var(--today); }
