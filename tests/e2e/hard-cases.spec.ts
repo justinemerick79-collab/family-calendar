@@ -43,7 +43,7 @@ test('the built app opens with no connection', full, async ({ page, context }) =
 test('shows an all-day event on each of its days', full, async ({ app }) => {
   await app.open();
   await app.day('Friday, January 15').click();
-  await expect(app.sheet().getByRole('button', { name: /All day Grandma visits/ })).toBeVisible();
+  await expect(app.sheet().getByRole('button', { name: /Grandma visits All day/ })).toBeVisible();
 });
 
 test('locks the days of a repeat pattern that the app does not understand', full, async ({ app }) => {

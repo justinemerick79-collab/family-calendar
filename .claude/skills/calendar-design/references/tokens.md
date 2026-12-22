@@ -7,9 +7,10 @@ Change both looks together. Never write a color in JSX.
 
 | Token | Use for | Do not use for |
 |---|---|---|
-| `--bg` | The wall behind everything | |
+| `--bg` | The sheet behind everything | |
+| `--rail` | The navigation | Anything else |
 | `--person-1` to `--person-8` | Person badges, always round with a white letter | Same in both looks |
-| `--panel` | Sidebar, sheets, keyboard, phone bar | |
+| `--panel` | Sidebar, sheets, keyboard | |
 | `--cell`, `--outside`, `--today` | A day, a day of another month, today | Other highlights |
 | `--raised` | A button that is not pressed | Cards |
 | `--field`, `--edge` | A field, and the border of a field or box (3:1 or more) | Decoration |
@@ -20,7 +21,9 @@ Change both looks together. Never write a color in JSX.
 | `--danger`, `--on-danger`, `--warning` | Delete; the banner | |
 | `--note` | A note | |
 
-The owner declined "Soft tints" (its dots were too weak) and "Color dots".
+The owner declined an early "Soft tints" because its dots were too weak. The fills are soft now, but the dots stay strong: do not soften them.
+
+A person's chores use three tints of their badge color, made in `.chore-group` with `color-mix`. No other place mixes its own tints, except a past event.
 
 ## Category colors
 
@@ -33,8 +36,8 @@ So an event looks a little softer here than in Google Calendar, but it stays the
 | OKLCH hue | 22 | 5 | 58 | 92 | 168 | 145 | 232 | 266 | 288 | 322 | none |
 
 - Each color has three shades: `--cat-N` (fill), `--cat-N-ink` (words on the fill) and `--cat-N-dot` (a small shape, stronger).
-  `colorOf` in `src/categories.ts` gives them. OKLCH lightness and chroma: light fill .82 .13, words .27 .06, dot about .6 .17;
-  dark fill and dot .76 .12, words .22 .05.
+  `colorOf` in `src/categories.ts` gives them. OKLCH lightness and chroma: light fill .885 .075, words .29 .06, dot .6 .17;
+  dark fill .41 .075, words .95 .025, dot .76 .12. Words on a fill have 7:1 or more.
 - A test checks that each dot has 3:1 contrast in both looks.
 - All fills in one theme have the same lightness, so no category looks more important than another one.
 - An event with no category uses the gray with a slight blue tint.
@@ -47,10 +50,10 @@ Sizes use `rem`. One `rem` is 28 px on the wall, 18 px on a laptop and 17 px on 
 
 | Role | Size | Weight |
 |---|---|---|
-| Clock (wall) | 5.6 | 700 |
+| Clock (wall) | 5.6 | 650 |
 | Month or week title | 2.1 (phone 1.6) | 700 |
 | Date in the sidebar | 1.5 | 400 |
-| Event on a card, list item | 1.15 | 600 |
+| Event on a card, list item | 1.12 | 650, with the time at 500 |
 | Body, buttons, forms | 1 | 600 for buttons |
 | Event line in a month | 0.88 | 600 |
 | Smallest text | 0.85. On the wall never below 24 px, on a phone never below 13 px | |
@@ -61,7 +64,7 @@ Sizes use `rem`. One `rem` is 28 px on the wall, 18 px on a laptop and 17 px on 
 ## Space, shape and motion
 
 - **Space:** steps of 4 px. Related things are close. Groups are two times as far apart. Use `--gap`.
-- **Radius:** month line 6 px, button and field 12 px, day 14 px, sheet 22 px. Smaller things have a smaller radius.
+- **Radius:** buttons are fully round, a field 14 px, an event card 16 px, a chore 20 px, a person's column 24 px, a sheet 28 px. A month line is 0.65rem. Days have lines and no radius.
 - **Shadow:** none on the page. One soft shadow under a sheet in the light theme only.
 - **Motion:** 120 to 180 ms, only as an answer to a touch.
 

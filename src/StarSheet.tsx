@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { choreWeek, type ChoreRecord } from './chores';
 import { addDays, format, type Day } from './dates';
 import { StarIcon } from './Icons';
@@ -22,10 +22,12 @@ export function StarRow({ child, records, goals, today, onOpen }: { child: Perso
   const week = choreWeek(today);
   const goal = goalFor(goals, child.id, week);
   if (goal?.paused) return isWall() ? null : <button className="star-row" onClick={onOpen}>Stars are paused</button>;
+  const total = weekTotal(records, child.id, week);
+  const done = goal?.stars ? Math.min(100, (100 * total) / goal.stars) : 0;
   return (
-    <button className="star-row" onClick={onOpen}>
+    <button className="star-row meter" style={{ '--done': `${done}%` } as CSSProperties} onClick={onOpen}>
       <span className="sr-only">Stars: </span>
-      <Progress total={weekTotal(records, child.id, week)} goal={goal} />
+      <Progress total={total} goal={goal} />
     </button>
   );
 }

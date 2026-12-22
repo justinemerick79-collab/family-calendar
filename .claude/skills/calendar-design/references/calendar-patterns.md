@@ -17,6 +17,8 @@ The parts are in `src/`. Change the part, and do not make a second one.
 - Show as many lines as fit, then **"+3 more"**. Never cut a line in half and never scroll inside a day.
 - `useChipsThatFit` calculates the number from the line height. If you change `.chip.compact`, change that function too.
 - One line has the time, then the title. The title is cut with "…". Full words are one tap away.
+- **An event of several days is one bar.** It says its name on its first day and again in a new week. If the bar moves to another line, it says its name there.
+- Past days have quiet numbers.
 - A phone shows dots, four maximum. The dots need 3:1 contrast.
 - Days of other months are quiet but readable.
 
@@ -28,10 +30,10 @@ The parts are in `src/`. Change the part, and do not make a second one.
 
 ## Events (`EventChip.tsx`)
 
-- Order: time, title, place. "All day" replaces the time.
-- **All-day and multi-day events come first** in a day. Today each day repeats the title. One bar across the days is better in a month, but it needs a spec: it changes how lines fit.
-- A past event of today can become quiet. It does not disappear from the month.
-- A person's name is part of the title until the family asks for people as a feature.
+- A card: title, then the time range, then the place. "All day" replaces the time. A month line keeps the time first, because the start is what a person scans for.
+- Badges sit at the right.
+- **All-day and multi-day events come first** in a day. A month joins them in one bar; the week repeats the card.
+- A past event is quiet and still readable. It leaves the sidebar, but not the month or week.
 
 ## Now and next
 
@@ -48,10 +50,17 @@ The parts are in `src/`. Change the part, and do not make a second one.
 - If a save fails, keep all that the person typed.
 - No event changes with no connection. The button says "Offline", and lists still work.
 
+## Navigation (`FamilyCalendar.tsx`)
+
+- The rail has the places at the top and the tools (Timer, look, Settings) at the bottom. On a phone it is the bottom bar, and the tools are next to "+ Add".
+- A list from the rail takes the place of the calendar. The clock and "Today" stay. The sidebar also has the lists, for a quick look.
+- The wall goes back to the calendar after 3 minutes without a touch, but never while a form or the keyboard is open.
+
 ## Lists
 
 - One tap checks an item. A checked item goes to the bottom, with a line through it. "Clear checked" removes it.
 - After an add, the field is empty and ready for the next item.
+- Each person has a tinted group with their badge, name and a pill such as "1 of 3" that fills. In the large area the groups stand side by side.
 - Chores are grouped by person, children first. Late ones come first with the word "Overdue"; ones for later in the day come last. A checked chore keeps its place. A finished group folds to one line after 5 seconds. A second tap takes back a check, so only "Skip" and "Remove" have an Undo bar. "Who did it?" is one tap, with no confirm button. Weekly stars for children are approved (private spec 005). Never rank the children.
 
 ## Empty, loading and error

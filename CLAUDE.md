@@ -8,8 +8,8 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 - Phones: the owner and their wife.
 
 ## Layout
-- Two regions: calendar left (about 2560px), sidebar right (about 880px). The split is one setting:
-  `--sidebar-width` at the top of `src/styles.css`.
+- Rail (148px), calendar (about 2412px), sidebar (880px). The widths are `--rail-width` and `--sidebar-width` in `src/styles.css`.
+  The rail opens a list in the large area; the clock and today's events always stay. Rail added 2026-12-22 with the redesign.
 - Big touch targets, text readable across a room, high contrast. Phones collapse to one column.
 
 ## Data
@@ -40,7 +40,8 @@ of the two accounts, with no PIN; the sidebar shows a clock, today's
 remaining events and one list at a time.
 
 - **Look (2026-12-22):** soft but bright colors. Light by day, dark at night, with a Light / Dark / Auto control on the
-  touchscreen. It must not look "AI generated". The owner picked "Bright stickers". On the wall, Auto is light from 7 AM and dark
+  touchscreen. It must not look "AI generated". The owner first picked "Bright stickers", then
+  asked for a calmer redesign the same day: "Calm sheet", in the design skill. On the wall, Auto is light from 7 AM and dark
   from 7 PM; other devices follow their own setting.
 
 ## How we work

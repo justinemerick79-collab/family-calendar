@@ -50,7 +50,7 @@ test('a fixed choice stays, also after a reload, and the first paint is right', 
   await page.route('**/src/main.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.reload();
   await expect(html(app)).toHaveAttribute('data-theme', 'dark');
-  await expect(html(app)).toHaveCSS('background-color', 'rgb(22, 29, 44)');
+  await expect(html(app)).toHaveCSS('background-color', 'rgb(27, 36, 54)');
 });
 
 test('the first paint is dark on a wall in Auto at night', async ({ app, page }) => {

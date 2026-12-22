@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState, type CSSProperties } from 'react';
 import type { Backend } from './backend';
 import { ANYONE, checksOf, choreWeek, inOrder, isFinished, isLater, PARTS, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
 import { ChoreSheet, scheduleOf } from './ChoreSheet';
@@ -107,7 +107,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
           </div>
         );
       })}
-      {items && records && goalList.items && shown.map(({ person, turns }) => {
+      <div className="chore-groups">{items && records && goalList.items && shown.map(({ person, turns }) => {
         const key = person?.id ?? ANYONE;
         const name = person?.name ?? 'Anyone';
         const done = turns.filter((t) => t.done).length;
@@ -117,11 +117,11 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
         const later = turns.filter((t) => isLater(t, now));
         const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} stars={hasStars(person) ? t.chore.stars : 1} onTap={() => tap(t)} onEdit={() => setEditing({ chore: t.chore, turn: t })} />)}</ul>;
         return (
-          <div key={key} className="chore-group" role="group" aria-label={name}>
+          <div key={key} className="chore-group" role="group" aria-label={name} style={person ? { '--own': `var(--person-${person.color})` } as CSSProperties : undefined}>
             {present.length > 0 && (
               <h3>
                 {person && <Badge person={person} />}
-                {canFold ? <button aria-expanded={!folded} onClick={() => setOpened(folded ? key : null)}>{name}: all done<small aria-hidden="true">{folded ? '▼' : '▲'}</small></button> : <><span>{name}</span> <small>{turns.length ? `${done} of ${turns.length}` : 'No chores today'}</small></>}
+                {canFold ? <button aria-expanded={!folded} onClick={() => setOpened(folded ? key : null)}>{name}: all done<small aria-hidden="true">{folded ? '▼' : '▲'}</small></button> : <><span>{name}</span> {turns.length ? <small className="meter" style={{ '--done': `${(100 * done) / turns.length}%` } as CSSProperties}>{done} of {turns.length}</small> : <small>No chores today</small>}</>}
               </h3>
             )}
             {person?.kind === 'child' && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
@@ -133,7 +133,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
             )}
           </div>
         );
-      })}
+      })}</div>
       {items && records && (shown.length === 0 || chores.length === 0) && <p className="quiet">{chores.length ? 'No chores today.' : 'No chores yet.'}</p>}
       {undo && <div className="undo" role="status">{undo.label} <button onClick={() => { run(undo.back()); setUndo(null); }}>Undo</button></div>}
 

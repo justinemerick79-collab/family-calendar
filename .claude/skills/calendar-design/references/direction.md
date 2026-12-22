@@ -1,10 +1,24 @@
 # Direction
 
-## The choice (owner, 2026-12-22): "Bright stickers"
+## The choice (owner, 2026-12-22): "Calm sheet"
 
-Events look like bright stickers on a calm sheet: a flat, bright fill with dark words of the same hue. Days are separate white
-shapes on a pale blue wall. Today has a soft yellow sheet and one blue circle. At night the wall is deep blue, and the stickers
-are a little calmer. The font is Figtree: open shapes, friendly, and clear from a distance.
+The owner asked for a calmer redesign that learns from the best products. This replaces "Bright stickers".
+The research is in the private repo: `research/skylight-design.md`.
+**We take the patterns, not the picture.** Never copy its icons, words, colors, typefaces or exact screens.
+
+One white sheet with thin lines. The events are the only shapes on it: soft fills, dark words of the same hue, round ends.
+What is over steps back. Today has a soft yellow sheet and one blue circle. A pale blue rail holds the places to go.
+At night the sheet is deep blue. The font stays Figtree, for titles too: a second font costs download size, and serif titles
+would make this look like a product that we learned from.
+
+| Pattern | Why it works |
+|---|---|
+| Rail with an icon above a word | A person finds each place without reading a menu |
+| Lines between days, not boxes | Fewer shapes, so the events stand out |
+| Title first, then the time range | "What" is the first question |
+| Past days and events are quiet | The eye goes to what is next |
+| One bar for an event of several days | One thing looks like one thing |
+| One tinted column for each person's chores | A child finds their own column by color, letter and name |
 
 ## The brief (owner, 2026-12-22)
 
@@ -17,8 +31,8 @@ are a little calmer. The font is Figtree: open shapes, friendly, and clear from 
 A kitchen wall: a paper calendar, magnets, a marker, a school schedule under a clip, light that changes through the day.
 Take the shape, order and calm from that world. **Do not draw it.** No fake paper, wood, pins or handwriting.
 
-What only this app has: the family's own words, in five to eleven colors that they named, around one bright "today".
-That is the decoration. The controls stay quiet so that the week can be loud.
+What only this app has: the family's own words, in five to eleven colors that they named, around one clear "today".
+That is the decoration. The controls and the lines stay quiet.
 
 ## Signs of generic design
 
@@ -28,7 +42,7 @@ Refuse these. Each one is a default that appears in any product.
 |---|---|
 | Purple or blue gradient, glow, glass, blur | Flat color from the tokens |
 | Near-black with one bright accent (the first look of this app) | A tinted dark that belongs to the light theme |
-| Cream background, serif titles, clay accent | Bright stickers |
+| Cream background, serif titles, clay accent | White sheet, Figtree, blue for today |
 | Each thing in the same rounded card with the same soft shadow | A card only for something that a person can open. Space and alignment do the rest |
 | A colored bar on the left edge of each card | The full, flat fill |
 | Small labels in capital letters with wide spacing above titles | No label, or sentence case |

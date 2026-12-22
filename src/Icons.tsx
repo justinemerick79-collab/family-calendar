@@ -34,3 +34,25 @@ export const StarIcon = () => (
     <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8Z" />
   </svg>
 );
+export const CalendarIcon = () => (
+  <Icon>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+    <path d="M3.5 10h17M8 2.8v4M16 2.8v4" />
+  </Icon>
+);
+export const ChoresIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="8.7" />
+    <path d="M8 12.4l2.7 2.7 5.4-5.9" />
+  </Icon>
+);
+export const GroceriesIcon = () => (
+  <Icon>
+    <path d="M4 9.5h16l-1.6 9a2.4 2.4 0 0 1-2.4 2H8a2.4 2.4 0 0 1-2.4-2ZM8 9.5l3-6M16 9.5l-3-6" />
+  </Icon>
+);
+export const NotesIcon = () => (
+  <Icon>
+    <path d="M5.5 3.5h13a1.5 1.5 0 0 1 1.5 1.5v9.5l-6 6H5.5A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5ZM20 14.5h-6v6M8 8.5h8M8 12.5h4" />
+  </Icon>
+);

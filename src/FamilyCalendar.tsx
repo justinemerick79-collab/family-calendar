@@ -5,17 +5,19 @@ import { DEFAULT_CATEGORIES } from './categories';
 import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { EventSheet } from './EventSheet';
-import { MoonIcon, SettingsIcon, SunIcon, TimerIcon } from './Icons';
+import { CalendarIcon, ChoresIcon, GroceriesIcon, MoonIcon, NotesIcon, SettingsIcon, SunIcon, TimerIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { PeopleContext } from './People';
 import { SettingsSheet } from './SettingsSheet';
 import type { ListName, Person } from './lists';
+import { SharedList } from './SharedList';
 import { LISTS, Sidebar } from './Sidebar';
 import { useLook } from './theme';
 import { Timer } from './Timer';
 import { useList } from './useList';
 import { useOnline } from './useOnline';
+import { useWide } from './useWide';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
@@ -23,6 +25,9 @@ import { WeekView } from './WeekView';
 type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent } | { kind: 'new'; day: Day } | { kind: 'settings' };
 
 const NOBODY: Person[] = [];
+const LIST_ICONS = { grocery: GroceriesIcon, chores: ChoresIcon, notes: NotesIcon };
+/** The wall goes back to the calendar after this long without a touch. */
+const BACK_MS = 3 * 60_000;
 
 export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [now, setNow] = useState(() => new Date());
@@ -34,10 +39,11 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [timerOpen, setTimerOpen] = useState(false);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [list, setList] = useState<ListName>('grocery');
-  // Phones show one part at a time; bigger screens show the calendar and the sidebar together.
+  // Phones show one part at a time. Bigger screens always show the sidebar, next to the calendar or one large list.
   const [section, setSection] = useState<'calendar' | 'lists'>('calendar');
   const { items: people = NOBODY } = useList(backend, 'people');
   const online = useOnline();
+  const large = useWide() && section === 'lists';
   const { look, choice, choose, toggle } = useLook(now);
   const anchor = picked ?? today;
 
@@ -45,6 +51,22 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     const timer = setInterval(() => setNow(new Date()), 5000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!large || !isWall()) return;
+    let id = 0;
+    // Never while someone writes: an open form or a half-typed line would be lost.
+    const back = () => (document.querySelector('[role=dialog], .keyboard') ? again() : setSection('calendar'));
+    const again = () => {
+      clearTimeout(id);
+      id = window.setTimeout(back, BACK_MS);
+    };
+    again();
+    addEventListener('pointerdown', again);
+    return () => {
+      clearTimeout(id);
+      removeEventListener('pointerdown', again);
+    };
+  }, [large]);
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
   const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(startOfWeek(anchor), 7)), [view, anchor]);
@@ -64,12 +86,35 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     void todays.refresh();
   };
 
-  const views = { days, events: shown.events ?? [], today, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
+  const views = { days, events: shown.events ?? [], today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   return (
     <PeopleContext value={people}>
       <div className="layout" data-section={section}>
-        <main className="calendar">
+        <nav className="rail" aria-label="Sections">
+          <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
+          {LISTS.map(([name, label]) => {
+            const ListIcon = LIST_ICONS[name as keyof typeof LIST_ICONS];
+            return (
+              <button
+                key={name}
+                aria-pressed={section === 'lists' && list === name}
+                onClick={() => {
+                  setSection('lists');
+                  setList(name);
+                }}
+              >
+                <ListIcon />{label}
+              </button>
+            );
+          })}
+          <div className="rail-tools">
+            <button onClick={() => setTimerOpen(true)}><TimerIcon />Timer</button>
+            <button onClick={toggle} aria-label={look === 'dark' ? 'Use light look' : 'Use dark look'}>{look === 'dark' ? <><SunIcon />Light</> : <><MoonIcon />Dark</>}</button>
+            <button onClick={() => setOpen({ kind: 'settings' })}><SettingsIcon />Settings</button>
+          </div>
+        </nav>
+        {large ? <main className="calendar board"><h1>{LISTS.find(([name]) => name === list)![1]}</h1><SharedList backend={backend} now={now} list={list} /></main> : <main className="calendar">
           <header className="toolbar">
             <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : weekTitle(days)}</h1>
             <div className="group">
@@ -77,14 +122,15 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               <button onClick={() => setPicked(null)}>Today</button>
               <button className="icon" onClick={() => move(1)} aria-label={`Next ${view}`}>›</button>
             </div>
-            <div className="group" role="group" aria-label="View">
+            <div className="group segmented" role="group" aria-label="View">
               <button aria-pressed={view === 'month'} onClick={() => show('month')}>Month</button>
               <button aria-pressed={view === 'week'} onClick={() => show('week')}>Week</button>
             </div>
             <div className="group">
               <button className="primary" disabled={!online} onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
+            </div>
+            <div className="group phone-tools">
               <button className="icon" onClick={() => setTimerOpen(true)} aria-label="Timer"><TimerIcon /></button>
-              <button className="icon look-button" onClick={toggle} aria-label={look === 'dark' ? 'Use light look' : 'Use dark look'}>{look === 'dark' ? <SunIcon /> : <MoonIcon />}</button>
               <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings"><SettingsIcon /></button>
             </div>
           </header>
@@ -102,27 +148,12 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           <div className="view" {...swipe} aria-busy={!shown.events}>
             {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} />}
           </div>
-        </main>
-        <Sidebar backend={backend} now={now} events={todays.events} onEvent={views.onEvent} list={list} onList={setList} />
+        </main>}
+        <Sidebar backend={backend} now={now} events={todays.events} onEvent={views.onEvent} list={list} onList={setList} showList={!large} />
         <Timer open={timerOpen} onOpen={setTimerOpen} />
-        <nav className="phone-nav" aria-label="Sections">
-          <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}>Calendar</button>
-          {LISTS.map(([name, label]) => (
-            <button
-              key={name}
-              aria-pressed={section === 'lists' && list === name}
-              onClick={() => {
-                setSection('lists');
-                setList(name);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
       </div>
       {open?.kind === 'day' && (
-        <DaySheet online={online} day={open.day} events={shown.events ?? []} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
+        <DaySheet online={online} now={now} day={open.day} events={shown.events ?? []} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
       )}
       {(open?.kind === 'event' || open?.kind === 'new') && (
         <EventSheet

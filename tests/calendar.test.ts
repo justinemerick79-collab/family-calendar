@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { draftProblem, fromGoogle, readRepeat, toGoogle } from '../functions/src/google';
 import type { CalEvent } from '../functions/src/types';
-import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, toDraft, toSeriesForm } from '../src/dates';
+import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, timeRange, toDraft, toSeriesForm } from '../src/dates';
 import { badgeText } from '../src/badges';
 import { choreWeek, checksOf, EVERY_DAY, inOrder, isFinished, isLater, readChore, recordId, turnFor, type Chore, type ChoreRecord } from '../src/chores';
 import type { Person } from '../src/lists';
@@ -215,4 +215,12 @@ test('a new goal does not change the weeks before it', () => {
   // With no reward there is nothing to give.
   expect(rewardOwed(records, [{ ...goal('2026-12-14', 1), reward: '' }], 'alex', '2026-12-21')).toBeNull();
   expect(rewardOwed(records, [goal('2026-12-14', 1, true)], 'alex', '2026-12-21')).toBeNull();
+});
+
+test('a time range says AM or PM once only when that is clear', () => {
+  const range = (start: string, end: string) => timeRange({ allDay: false, start: new Date(start).toISOString(), end: new Date(end).toISOString() } as CalEvent);
+  expect(range('2026-12-22T09:30', '2026-12-22T10:15')).toBe('9:30 – 10:15 AM');
+  expect(range('2026-12-22T11:00', '2026-12-22T13:00')).toBe('11 AM – 1 PM');
+  expect(range('2026-12-22T09:00', '2026-12-23T10:00')).toBe('9 AM – 10 AM');
+  expect(range('2026-12-22T16:00', '2026-12-22T16:00')).toBe('4 PM');
 });

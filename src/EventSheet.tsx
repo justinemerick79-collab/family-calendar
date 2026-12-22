@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { CalEvent, Repeat } from '../functions/src/types';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
-import { eventDays, format, formatTime, formFromEvent, formProblem, moveStart, newForm, toDraft, toSeriesForm, toTime, type Day, type EventForm } from './dates';
+import { eventDays, format, formFromEvent, formProblem, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
 import { PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
 import { Sheet } from './Sheet';
@@ -133,7 +133,7 @@ function whenText(event: CalEvent) {
   const dayText = (d: Day) => format(d, { weekday: 'long', month: 'long', day: 'numeric' });
   const days = first === last ? dayText(first) : `${dayText(first)} to ${dayText(last)}`;
   if (event.allDay) return `${days}, all day`;
-  return `${days}, ${formatTime(toTime(new Date(event.start)))} – ${formatTime(toTime(new Date(event.end)))}`;
+  return `${days}, ${timeRange(event)}`;
 }
 
 function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {

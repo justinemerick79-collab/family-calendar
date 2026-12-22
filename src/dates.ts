@@ -66,6 +66,18 @@ export function eventsOn(events: CalEvent[], day: Day): CalEvent[] {
     .sort((a, b) => Number(b.allDay) - Number(a.allDay) || Date.parse(a.start) - Date.parse(b.start) || a.title.localeCompare(b.title));
 }
 
+export const isPast = (event: CalEvent, now: Date) => (event.allDay ? eventDays(event).last < toDay(now) : new Date(event.end) <= now);
+
+/** "9:30 – 10:15 AM", or "11 AM – 1 PM" across noon. */
+export function timeRange(event: CalEvent): string {
+  if (event.allDay) return 'All day';
+  const [start, end] = [event.start, event.end].map((t) => formatTime(toTime(new Date(t)))) as [string, string];
+  if (start === end) return start;
+  // From 12 hours on, "9 – 10 AM" would look like one hour.
+  const short = Date.parse(event.end) - Date.parse(event.start) < 12 * 3_600_000;
+  return `${short && start.slice(-2) === end.slice(-2) ? start.slice(0, -3) : start} – ${end}`;
+}
+
 /** What the event form edits. End dates here are inclusive, as people say them. */
 export interface EventForm {
   title: string;
