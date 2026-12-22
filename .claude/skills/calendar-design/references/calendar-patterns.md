@@ -52,7 +52,7 @@ The parts are in `src/`. Change the part, and do not make a second one.
 
 - One tap checks an item. A checked item goes to the bottom, with a line through it. "Clear checked" removes it.
 - After an add, the field is empty and ready for the next item.
-- Chores are grouped by person, children first. Late ones come first with the word "Overdue"; ones for later in the day come last. A checked chore keeps its place. A finished group folds to one line when the Undo bar is gone. Weekly stars for children are approved (private spec 005). Never rank the children.
+- Chores are grouped by person, children first. Late ones come first with the word "Overdue"; ones for later in the day come last. A checked chore keeps its place. A finished group folds to one line after 5 seconds. A second tap takes back a check, so only "Skip" and "Remove" have an Undo bar. "Who did it?" is one tap, with no confirm button. Weekly stars for children are approved (private spec 005). Never rank the children.
 
 ## Empty, loading and error
 

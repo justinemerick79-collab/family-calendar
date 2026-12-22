@@ -16,14 +16,14 @@ const add = async (app: App, text: string, fill: () => Promise<void>) => {
 };
 const press = (app: App, name: string) => app.sheet().getByRole('button', { name, exact: true }).click();
 
-test('two people on one chore each have their own check, and Undo opens it again', async ({ app }) => {
+test('two people on one chore each have their own check, and a second tap opens it again', async ({ app }) => {
   await start(app);
   await box(app, 'Alex', 'Set the table').click();
   await expect(box(app, 'Alex', 'Set the table')).toBeChecked();
   await expect(box(app, 'Sam', 'Set the table')).not.toBeChecked();
-  await undo(app).click();
-  await expect(box(app, 'Alex', 'Set the table')).not.toBeChecked();
   await expect(undo(app)).toHaveCount(0);
+  await box(app, 'Alex', 'Set the table').click();
+  await expect(box(app, 'Alex', 'Set the table')).not.toBeChecked();
 });
 
 test('a late chore is marked until it is done', async ({ app, page }) => {
@@ -44,9 +44,8 @@ test('a late chore is marked until it is done', async ({ app, page }) => {
 test('a chore for anyone asks who did it', async ({ app }) => {
   await start(app);
   await box(app, 'Anyone', 'Water the plants').click();
-  await expect(app.sheet().getByRole('button', { name: 'Done' })).toBeDisabled();
   await press(app, 'Alex');
-  await press(app, 'Done');
+  await expect(app.sheet()).toBeHidden();
   await expect(box(app, 'Anyone', 'Water the plants')).toBeChecked();
   await expect(box(app, 'Anyone', 'Water the plants')).toContainText('Alex');
 });
@@ -87,7 +86,7 @@ test('a chore can be skipped or removed, with Undo', async ({ app }) => {
   await expect(app.sheet().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('evening chores wait under Later today, and a finished group folds after Undo is gone', async ({ app, page }) => {
+test('evening chores wait under Later today, and a finished group folds after a moment', async ({ app, page }) => {
   await start(app);
   await expect(group(app, 'Sam').getByRole('heading', { name: 'Later today' })).toBeVisible();
   await box(app, 'Sam', 'gate').click();
@@ -127,7 +126,8 @@ test('chores work with no connection', async ({ app, context }) => {
 
 test('Undo is in sight without a scroll', async ({ app }) => {
   await start(app);
-  await box(app, 'Alex', 'Feed the cat').click();
+  await group(app, 'Alex').getByRole('button', { name: 'Edit Feed the cat' }).click();
+  await press(app, 'Skip this time');
   await expect(undo(app)).toBeVisible();
   // The middle and the lower edge of the button must not be under the bottom bar or off the screen.
   expect(await undo(app).evaluate((el) => {

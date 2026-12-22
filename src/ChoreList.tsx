@@ -9,6 +9,7 @@ import { Sheet } from './Sheet';
 import { useList } from './useList';
 
 const UNDO_MS = 5000;
+const SETTLE_MS = 5000;
 const OPEN_MS = 30_000;
 
 export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
@@ -28,6 +29,13 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
     return () => clearTimeout(id);
   }, [undo]);
 
+  // The time of the last check. A group waits a moment before it folds, so that a wrong tap is easy to take back.
+  const [checkedAt, setCheckedAt] = useState(0);
+  useEffect(() => {
+    if (!checkedAt) return;
+    const id = setTimeout(() => setCheckedAt(0), SETTLE_MS);
+    return () => clearTimeout(id);
+  }, [checkedAt]);
   // A finished group that someone opened closes by itself, because the wall has no one to tidy it.
   useEffect(() => {
     if (!opened) return;
@@ -46,11 +54,12 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const close = ({ chore, person, due }: Turn, state: ChoreRecord['state'], by: string[]) => {
     const id = recordId(chore, person, due);
     run(backend.checkChore(chore, { id, choreId: chore.id, person, by, due, doneOn: today, state, text: chore.text, at: Date.now() }));
-    setUndo({ label: state === 'done' ? 'Done.' : 'Skipped.', back: () => backend.uncheckChore(chore, { id, person }) });
+    // A wrong check needs no Undo: a second tap opens it. A skipped chore is gone from the list.
+    if (state === 'done') setCheckedAt(Date.now());
+    else setUndo({ label: 'Skipped.', back: () => backend.uncheckChore(chore, { id, person }) });
   };
   const tap = (turn: Turn) => {
     if (turn.done) {
-      setUndo(null);
       run(backend.uncheckChore(turn.chore, { id: recordId(turn.chore, turn.person, turn.due), person: turn.person }));
     } else if (turn.person === ANYONE && present.length > 0) setAsking(turn);
     else close(turn, 'done', turn.person === ANYONE ? [] : [turn.person]);
@@ -78,8 +87,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
         const key = person?.id ?? ANYONE;
         const name = person?.name ?? 'Anyone';
         const done = turns.filter((t) => t.done).length;
-        // Wait for the Undo bar, so that the list does not move under a finger.
-        const canFold = done === turns.length && !undo;
+        const canFold = done === turns.length && !checkedAt && !undo;
         const folded = canFold && opened !== key;
         const current = turns.filter((t) => !isLater(t, now));
         const later = turns.filter((t) => isLater(t, now));
@@ -104,7 +112,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
       {items && records && shown.length === 0 && <p className="quiet">{chores.length ? 'No chores today.' : 'No chores yet.'}</p>}
       {undo && <div className="undo" role="status">{undo.label} <button onClick={() => { run(undo.back()); setUndo(null); }}>Undo</button></div>}
 
-      {asking && <WhoDidIt text={asking.chore.text} onClose={() => setAsking(null)} onDone={(by) => { close(asking, 'done', by); setAsking(null); }} />}
+      {asking && <WhoDidIt text={asking.chore.text} onClose={() => setAsking(null)} onChoose={(person) => { close(asking, 'done', [person]); setAsking(null); }} />}
       {showAll && (
         <AllChores
           chores={chores}
@@ -154,12 +162,11 @@ function Row({ turn: { chore, done, late, by, person }, onTap, onEdit }: { turn:
   );
 }
 
-function WhoDidIt({ text, onClose, onDone }: { text: string; onClose: () => void; onDone: (by: string[]) => void }) {
-  const [by, setBy] = useState<string[]>([]);
+function WhoDidIt({ text, onClose, onChoose }: { text: string; onClose: () => void; onChoose: (person: string) => void }) {
   return (
-    <Sheet title="Who did it?" onClose={onClose} action={<button className="primary" disabled={by.length === 0} onClick={() => onDone(by)}>Done</button>}>
+    <Sheet title="Who did it?" onClose={onClose}>
       <p className="detail">{text}</p>
-      <div className="options"><PeopleButtons value={by} onChange={setBy} /></div>
+      <div className="options"><PeopleButtons value={[]} onChange={([person]) => onChoose(person!)} /></div>
     </Sheet>
   );
 }
