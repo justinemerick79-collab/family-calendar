@@ -1,7 +1,10 @@
 # Direction
 
-**Status: the owner has not picked a direction yet.** Three candidates are in `tokens.md`. When the owner picks one, write it here,
-delete the other two, and delete this line.
+## The choice (owner, 2026-12-22): "Bright stickers"
+
+Events look like bright stickers on a calm sheet: a flat, bright fill with dark words of the same hue. Days are separate white
+shapes on a pale blue wall. Today has a soft yellow sheet and one blue circle. At night the wall is deep blue, and the stickers
+are a little calmer. The font is Figtree: open shapes, friendly, and clear from a distance.
 
 ## The brief (owner, 2026-12-22)
 
@@ -24,10 +27,10 @@ Refuse these. Each one is a default that appears in any product.
 | Sign | Do this |
 |---|---|
 | Purple or blue gradient, glow, glass, blur | Flat color from the tokens |
-| Near-black with one bright accent (the look of the app before this skill) | A tinted dark that belongs to the light theme |
-| Cream background, serif titles, clay accent | The chosen direction |
+| Near-black with one bright accent (the first look of this app) | A tinted dark that belongs to the light theme |
+| Cream background, serif titles, clay accent | Bright stickers |
 | Each thing in the same rounded card with the same soft shadow | A card only for something that a person can open. Space and alignment do the rest |
-| A colored bar on the left edge of each card | The fill, dot or shape of the chosen direction |
+| A colored bar on the left edge of each card | The full, flat fill |
 | Small labels in capital letters with wide spacing above titles | No label, or sentence case |
 | Emoji or sparkles as icons | One icon set with one line weight, or a word |
 | "A · B · C" lines of small gray facts | The one fact that matters |

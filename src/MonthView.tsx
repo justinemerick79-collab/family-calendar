@@ -42,7 +42,7 @@ export function MonthView({ days, month, events, today, onDay, onEvent }: Props)
               </div>
               <div className="dots" aria-hidden="true">
                 {list.slice(0, 4).map((e) => (
-                  <i key={e.id} style={{ background: colorOf(e.colorId).fill }} />
+                  <i key={e.id} style={{ background: colorOf(e.colorId).dot }} />
                 ))}
               </div>
             </div>
@@ -53,7 +53,10 @@ export function MonthView({ days, month, events, today, onDay, onEvent }: Props)
   );
 }
 
-/** How many event lines fit in a cell at the current size. Keep the rem values in step with .chip.compact. */
+/**
+ * How many event lines fit in a cell at the current size. 6 px is the gap between cells, 1.65rem is the day number and padding,
+ * and 1.4rem is one line. Keep them in step with .month-grid, .cell and .chip.compact.
+ */
 function useChipsThatFit(grid: React.RefObject<HTMLDivElement | null>, rows: number) {
   const [fits, setFits] = useState(3);
   useEffect(() => {
@@ -61,7 +64,8 @@ function useChipsThatFit(grid: React.RefObject<HTMLDivElement | null>, rows: num
     if (!el) return;
     const observer = new ResizeObserver(() => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      setFits(Math.max(1, Math.floor((el.clientHeight / rows - 1.65 * rem) / (1.45 * rem))));
+      const cell = (el.clientHeight - 6 * (rows - 1)) / rows;
+      setFits(Math.max(1, Math.floor((cell - 1.65 * rem) / (1.4 * rem))));
     });
     observer.observe(el);
     return () => observer.disconnect();

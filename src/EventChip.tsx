@@ -6,11 +6,11 @@ const startLabel = (event: CalEvent) => (event.allDay ? 'All day' : formatTime(t
 
 /** `compact` is one line for month cells; otherwise a card. */
 export function EventChip({ event, compact, onClick }: { event: CalEvent; compact?: boolean; onClick: () => void }) {
-  const { fill, text } = colorOf(event.colorId);
+  const { fill, ink } = colorOf(event.colorId);
   return (
     <button
       className={compact ? 'chip compact' : 'chip'}
-      style={{ background: fill, color: text }}
+      style={{ background: fill, color: ink }}
       onClick={(e) => {
         e.stopPropagation();
         onClick();

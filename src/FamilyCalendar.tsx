@@ -5,11 +5,13 @@ import { DEFAULT_CATEGORIES } from './categories';
 import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { EventSheet } from './EventSheet';
+import { MoonIcon, SettingsIcon, SunIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { SettingsSheet } from './SettingsSheet';
 import type { ListName } from './lists';
 import { LISTS, Sidebar } from './Sidebar';
+import { useLook } from './theme';
 import { useOnline } from './useOnline';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
@@ -29,6 +31,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   // Phones show one part at a time; bigger screens show the calendar and the sidebar together.
   const [section, setSection] = useState<'calendar' | 'lists'>('calendar');
   const online = useOnline();
+  const { look, choice, choose, toggle } = useLook(now);
   const anchor = picked ?? today;
 
   useEffect(() => {
@@ -73,7 +76,8 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             </div>
             <div className="group">
               <button className="primary" disabled={!online} onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
-              <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings">⚙</button>
+              <button className="icon look-button" onClick={toggle} aria-label={look === 'dark' ? 'Use light look' : 'Use dark look'}>{look === 'dark' ? <SunIcon /> : <MoonIcon />}</button>
+              <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings"><SettingsIcon /></button>
             </div>
           </header>
           {!online && (
@@ -122,7 +126,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           onChanged={changed}
         />
       )}
-      {open?.kind === 'settings' && <SettingsSheet backend={backend} categories={categories} onClose={close} />}
+      {open?.kind === 'settings' && <SettingsSheet backend={backend} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
     </>
   );

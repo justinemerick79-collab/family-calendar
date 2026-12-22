@@ -27,6 +27,7 @@ export const test = base.extend<{ app: App }>({
     const problems: string[] = [];
     page.on('pageerror', (error) => problems.push(error.message));
     page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.clock.install({ time: START });
     await use(new App(page, info.project.name === 'wall'));
     expect(problems, 'errors in the browser console').toEqual([]);

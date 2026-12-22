@@ -1,10 +1,21 @@
 import { useState } from 'react';
 import type { Backend } from './backend';
-import { COLORS, type Category } from './categories';
+import { COLORS, colorOf, type Category } from './categories';
 import { Sheet } from './Sheet';
+import type { LookChoice } from './theme';
 import { isWall, setWall } from './wall';
 
-export function SettingsSheet({ backend, categories, onClose }: { backend: Backend; categories: Category[]; onClose: () => void }) {
+const LOOKS: [LookChoice, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
+
+interface Props {
+  backend: Backend;
+  categories: Category[];
+  look: LookChoice;
+  onLook: (look: LookChoice) => void;
+  onClose: () => void;
+}
+
+export function SettingsSheet({ backend, categories, look, onLook, onClose }: Props) {
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(categories.map((c) => [c.colorId, c.name])));
   const [error, setError] = useState('');
 
@@ -25,14 +36,19 @@ export function SettingsSheet({ backend, categories, onClose }: { backend: Backe
       <h3>Categories</h3>
       <p className="quiet">Name the colors you use. A color with no name is not offered when you add an event.</p>
       <div className="category-names">
-        {Object.entries(COLORS).map(([colorId, color]) => (
+        {Object.entries(COLORS).map(([colorId, label]) => (
           <label key={colorId}>
-            <i style={{ background: color.fill }} />
-            <input aria-label={`${color.label} category`} placeholder={color.label} maxLength={20} value={names[colorId] ?? ''} onChange={(e) => setNames({ ...names, [colorId]: e.target.value })} />
+            <i style={{ background: colorOf(colorId).dot }} />
+            <input aria-label={`${label} category`} placeholder={label} maxLength={20} value={names[colorId] ?? ''} onChange={(e) => setNames({ ...names, [colorId]: e.target.value })} />
           </label>
         ))}
       </div>
       <h3>This device</h3>
+      <div className="field" role="group" aria-label="Look">Look
+        <div className="options">
+          {LOOKS.map(([value, label]) => <button key={value} aria-pressed={look === value} onClick={() => onLook(value)}>{label}</button>)}
+        </div>
+      </div>
       <div className="row">
         <button aria-pressed={isWall()} onClick={() => setWall(!isWall())}>{isWall() ? 'Stop using as the wall screen' : 'Use as the wall screen'}</button>
         <button onClick={() => backend.signOut()}>Sign out</button>

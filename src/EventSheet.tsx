@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CalEvent, Repeat } from '../functions/src/types';
 import type { Backend } from './backend';
-import { colorOf, type Category } from './categories';
+import { COLORS, colorOf, type Category } from './categories';
 import { eventDays, format, formatTime, formFromEvent, formProblem, moveStart, newForm, toDraft, toSeriesForm, toTime, type Day, type EventForm } from './dates';
 import { DateField, TimeField } from './Pickers';
 import { Sheet } from './Sheet';
@@ -94,7 +94,7 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
     <Sheet title={event!.title} onClose={onClose}>
       {alert}
       <p className="detail"><b>{whenText(event!)}</b></p>
-      {category && <p className="detail"><i style={{ background: colorOf(event!.colorId).fill }} />{category}</p>}
+      {category && <p className="detail"><i style={{ background: colorOf(event!.colorId).dot }} />{category}</p>}
       {event!.location && <p className="detail">{event!.location}</p>}
       {event!.notes && <p className="detail notes">{event!.notes}</p>}
       {event!.seriesId && <p className="quiet">Repeats</p>}
@@ -141,7 +141,7 @@ function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
   const fixedDay = form.repeat === 'custom';
   // An event colored in Google Calendar keeps its color even if that color has no name here.
   const unnamed = form.colorId && !categories.some((c) => c.colorId === form.colorId);
-  const choices = [{ colorId: null, name: 'None' }, ...categories, ...(unnamed ? [{ colorId: form.colorId, name: colorOf(form.colorId).label }] : [])];
+  const choices = [{ colorId: null, name: 'None' }, ...categories, ...(unnamed ? [{ colorId: form.colorId, name: COLORS[form.colorId!] ?? 'Other' }] : [])];
   return (
     <div className="form">
       <div>
@@ -152,7 +152,7 @@ function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
           <div className="options">
             {choices.map((c) => (
               <button key={c.colorId ?? 'none'} aria-pressed={form.colorId === c.colorId} onClick={() => set({ colorId: c.colorId })}>
-                <i style={{ background: colorOf(c.colorId).fill }} />{c.name}
+                <i style={{ background: colorOf(c.colorId).dot }} />{c.name}
               </button>
             ))}
           </div>

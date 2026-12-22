@@ -94,7 +94,7 @@ function findSkippedTests() {
 }
 
 function checkBuild() {
-  const files = readdirSync('dist/assets').filter((f) => /\.(js|css)$/.test(f)).map((f) => readFileSync(`dist/assets/${f}`));
+  const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2)$/.test(f)).map((f) => readFileSync(`dist/assets/${f}`));
   if (files.some((f) => f.includes('Soccer practice'))) throw new Error('The demo data is in the production build.');
   const kb = Math.round(files.reduce((sum, f) => sum + gzipSync(f).length, 0) / 1000);
   const { gzipKb } = JSON.parse(readFileSync(BASELINE, 'utf8'));

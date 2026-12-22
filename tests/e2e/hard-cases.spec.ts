@@ -32,9 +32,12 @@ test('the built app opens with no connection', full, async ({ page, context }) =
     const names = await caches.keys();
     return (await Promise.all(names.map(async (n) => (await (await caches.open(n)).keys()).length))).reduce((a, b) => a + b, 0);
   })).toBeGreaterThan(2);
+  await page.evaluate(() => localStorage.setItem('family-calendar-look', '{"choice":"dark"}'));
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(async () => (await document.fonts.load('16px Figtree')).length)).toBe(1);
 });
 
 test('shows an all-day event on each of its days', full, async ({ app }) => {
@@ -63,8 +66,10 @@ test('types with the wall keyboard', full, async ({ app, page }) => {
   await expect(app.sheet().getByLabel('Title')).toHaveValue(/^qwe$/i);
 });
 
-test('has no accessibility failures', full, async ({ app, page }) => {
+for (const look of ['light', 'dark'] as const) test(`has no accessibility failures in the ${look} look`, full, async ({ app, page }) => {
+  await page.addInitScript((choice) => localStorage.setItem('family-calendar-look', JSON.stringify({ choice })), look);
   await app.open();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', look);
   const check = async (screen: string) => {
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`), screen).toEqual([]);

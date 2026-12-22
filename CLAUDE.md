@@ -40,7 +40,8 @@ of the two accounts, with no PIN; the sidebar shows a clock, today's
 remaining events and one list at a time.
 
 - **Look (2026-12-22):** soft but bright colors. Light by day, dark at night, with a Light / Dark / Auto control on the
-  touchscreen. It must not look "AI generated". Not built yet: spec 001 in the private repo. The direction is not picked yet.
+  touchscreen. It must not look "AI generated". The owner picked "Bright stickers". On the wall, Auto is light from 7 AM and dark
+  from 7 PM; other devices follow their own setting.
 
 ## How we work
 Notes -> `/intake` (spec, owner approves) -> build, with `/calendar-design` for screens -> `/code-health` -> `/qa` -> commit.
@@ -80,6 +81,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
+- The look is a setting on the device (`src/theme.ts`). `index.html` repeats its rules to prevent a white flash: change both together.
+  All colors are tokens in `src/styles.css`. A component never asks which look is on.
 - Google stores all-day end dates as the day after; forms use the last day. Only `src/dates.ts` converts.
 - Editing a whole series moves its first date by as many days as the tapped occurrence moved (`toSeriesForm`). The repeat
   rule is sent only when it must change, so patterns the app does not understand are never overwritten.
