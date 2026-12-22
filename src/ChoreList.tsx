@@ -1,90 +1,184 @@
-import { useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { Backend } from './backend';
-import type { Day } from './dates';
-import { byOpenThenOldest, isChoreDone, newItemId, type Chore, type ChoreRepeat } from './lists';
+import { ANYONE, checksOf, choreWeek, inOrder, isFinished, isLater, PARTS, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
+import { ChoreSheet, scheduleOf } from './ChoreSheet';
+import { addDays, toDay, type Day } from './dates';
+import { newItemId, type Person } from './lists';
+import { Badge, byAge, PeopleContext, PeopleButtons } from './People';
 import { Sheet } from './Sheet';
 import { useList } from './useList';
 
-const REPEATS: [ChoreRepeat, string][] = [['once', 'One time'], ['daily', 'Every day'], ['weekly', 'Every week']];
-const LABEL: Record<ChoreRepeat, string> = { once: '', daily: 'Daily', weekly: 'Weekly' };
+const UNDO_MS = 5000;
 
-export function ChoreList({ backend, today }: { backend: Backend; today: Day }) {
+export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
+  const people = useContext(PeopleContext);
   const { items, error, run } = useList(backend, 'chores');
-  const [editing, setEditing] = useState<Chore | 'new' | null>(null);
-  const isDone = (c: Chore) => isChoreDone(c, today);
-  const sorted = [...(items ?? [])].sort(byOpenThenOldest(isDone));
-  const finished = sorted.filter((c) => c.repeat === 'once' && c.doneOn);
-  const names = [...new Set(sorted.map((c) => c.who).filter(Boolean))].sort();
+  const today = toDay(now);
+  // Last week too, because a chore from then can still be overdue.
+  const { records, logError } = useChoreLog(backend, addDays(choreWeek(today), -7));
+  const [editing, setEditing] = useState<{ chore: Chore | null; turn?: Turn } | null>(null);
+  const [asking, setAsking] = useState<Turn | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [opened, setOpened] = useState<string[]>([]);
+  const [undo, setUndo] = useState<{ label: string; back: () => Promise<void> } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const id = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(id);
+  }, [undo]);
+
+  const chores = (items ?? []).map((c) => readChore(c, people));
+  const log = new Map(records?.map((r) => [r.id, r]));
+  const present = people.filter((p) => !p.removed);
+  const groups = [...present].sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
+  const turnsOf = (person: string) =>
+    chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log) ?? []).sort(inOrder(now));
+  const shown = [...groups.map((p) => ({ person: p as Person | null, turns: turnsOf(p.id) })), { person: null, turns: turnsOf(ANYONE) }].filter((g) => g.turns.length > 0);
+
+  const close = ({ chore, person, due }: Turn, state: ChoreRecord['state'], by: string[]) => {
+    const id = recordId(chore, person, due);
+    run(backend.checkChore(chore, { id, choreId: chore.id, person, by, due, doneOn: today, state, text: chore.text, at: Date.now() }));
+    setUndo({ label: state === 'done' ? 'Done.' : 'Skipped.', back: () => backend.uncheckChore(chore, { id, person }) });
+  };
+  const tap = (turn: Turn) => {
+    if (turn.done) {
+      setUndo(null);
+      run(backend.uncheckChore(turn.chore, { id: recordId(turn.chore, turn.person, turn.due), person: turn.person }));
+    } else if (turn.person === ANYONE && present.length > 0) setAsking(turn);
+    else close(turn, 'done', turn.person === ANYONE ? [] : [turn.person]);
+  };
+  const remove = (id: string) => {
+    const stored = items!.find((c) => c.id === id)!;
+    run(backend.removeItems('chores', [id]));
+    setUndo({ label: 'Removed.', back: () => backend.addItem('chores', stored) });
+    setEditing(null);
+    setShowAll(false);
+  };
+  const save = (fields: Omit<StoredChore, 'id' | 'createdAt'>) => {
+    run(editing!.chore ? backend.changeItem('chores', editing!.chore.id, fields) : backend.addItem('chores', { id: newItemId(), createdAt: Date.now(), ...fields }));
+    setEditing(null);
+  };
 
   return (
     <section className="list" aria-label="Chores">
-      <button className="primary" onClick={() => setEditing('new')}>+ Add chore</button>
-      {error && <p className="banner" role="alert">{error}</p>}
-      <ul>
-        {sorted.map((c) => (
-          <li key={c.id}>
-            <button className="check" role="checkbox" aria-checked={isDone(c)} onClick={() => run(backend.changeItem('chores', c.id, { doneOn: isDone(c) ? null : today }))}>
-              <span className="box" aria-hidden="true">{isDone(c) && '✓'}</span>
-              <span className="text">
-                {c.text}
-                {(c.who || LABEL[c.repeat]) && <small>{[c.who, LABEL[c.repeat]].filter(Boolean).join(' · ')}</small>}
-              </span>
-            </button>
-            <button className="edit" aria-label={`Edit ${c.text}`} onClick={() => setEditing(c)}>⋯</button>
-          </li>
-        ))}
-      </ul>
-      {items?.length === 0 && <p className="quiet">No chores yet.</p>}
-      {finished.length > 0 && <button onClick={() => run(backend.removeItems('chores', finished.map((c) => c.id)))}>Clear finished ({finished.length})</button>}
+      <div className="row">
+        <button className="primary" onClick={() => setEditing({ chore: null })}>+ Add chore</button>
+        {chores.length > 0 && <button onClick={() => setShowAll(true)}>All chores</button>}
+      </div>
+      {(error || logError) && <p className="banner" role="alert">{error || logError}</p>}
+      {items && records && shown.map(({ person, turns }) => {
+        const key = person?.id ?? ANYONE;
+        const name = person?.name ?? 'Anyone';
+        const done = turns.filter((t) => t.done).length;
+        const all = done === turns.length;
+        // Wait for the Undo bar, so that the list does not move under a finger.
+        const folded = all && !undo && !opened.includes(key);
+        const current = turns.filter((t) => !isLater(t, now));
+        const later = turns.filter((t) => isLater(t, now));
+        const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} onTap={() => tap(t)} onEdit={() => setEditing({ chore: t.chore, turn: t })} />)}</ul>;
+        return (
+          <div key={key} className="chore-group" role="group" aria-label={name}>
+            {present.length > 0 && (
+              <h3>
+                {person && <Badge person={person} />}
+                {folded ? <button onClick={() => setOpened([...opened, key])}>{name}: all done</button> : <><span>{name}</span> <small>{done} of {turns.length}</small></>}
+              </h3>
+            )}
+            {!(folded && present.length > 0) && (
+              <>
+                {current.length > 0 && rows(current)}
+                {later.length > 0 && <><h4>Later today</h4>{rows(later)}</>}
+              </>
+            )}
+          </div>
+        );
+      })}
+      {items && records && shown.length === 0 && <p className="quiet">{chores.length ? 'No chores today.' : 'No chores yet.'}</p>}
+      {undo && <div className="undo" role="status">{undo.label} <button onClick={() => { run(undo.back()); setUndo(null); }}>Undo</button></div>}
+
+      {asking && <WhoDidIt text={asking.chore.text} onClose={() => setAsking(null)} onDone={(by) => { close(asking, 'done', by); setAsking(null); }} />}
+      {showAll && (
+        <AllChores
+          chores={chores}
+          onClose={() => setShowAll(false)}
+          onEdit={(chore) => setEditing({ chore })}
+          onClear={(ids) => run(backend.removeItems('chores', ids))}
+        />
+      )}
       {editing && (
         <ChoreSheet
-          chore={editing === 'new' ? null : editing}
-          names={names}
+          chore={editing.chore}
+          today={today}
+          isOld={!items?.find((c) => c.id === editing.chore?.id)?.when}
           onClose={() => setEditing(null)}
-          onSave={(fields) => {
-            run(editing === 'new'
-              ? backend.addItem('chores', { id: newItemId(), doneOn: null, createdAt: Date.now(), ...fields })
-              : backend.changeItem('chores', editing.id, fields));
-            setEditing(null);
-          }}
-          onDelete={(id) => {
-            run(backend.removeItems('chores', [id]));
-            setEditing(null);
-          }}
+          onSave={save}
+          onRemove={remove}
+          onSkip={editing.turn && !editing.turn.done && editing.turn.chore.when !== 'once' ? () => { close(editing.turn!, 'skipped', []); setEditing(null); } : undefined}
         />
       )}
     </section>
   );
 }
 
-function ChoreSheet({ chore, names, onClose, onSave, onDelete }: {
-  chore: Chore | null; names: string[]; onClose: () => void;
-  onSave: (fields: Pick<Chore, 'text' | 'who' | 'repeat'>) => void; onDelete: (id: string) => void;
-}) {
-  const [text, setText] = useState(chore?.text ?? '');
-  const [who, setWho] = useState(chore?.who ?? '');
-  const [repeat, setRepeat] = useState<ChoreRepeat>(chore?.repeat ?? 'once');
-  const ready = text.trim() !== '';
+function useChoreLog(backend: Backend, since: Day) {
+  const [records, setRecords] = useState<ChoreRecord[]>();
+  const [logError, setLogError] = useState('');
+  useEffect(() => backend.watchChoreLog(since, setRecords, setLogError), [backend, since]);
+  return { records, logError };
+}
+
+function Row({ turn: { chore, done, late, by, person }, onTap, onEdit }: { turn: Turn; onTap: () => void; onEdit: () => void }) {
+  const people = useContext(PeopleContext);
+  const part = chore.part === 'any' ? '' : PARTS.find(([p]) => p === chore.part)![1];
+  const names = person === ANYONE ? people.filter((p) => by.includes(p.id)).map((p) => p.name).join(', ') : '';
+  const overdue = late && !done;
   return (
-    <Sheet
-      title={chore ? 'Edit chore' : 'New chore'}
-      onClose={onClose}
-      action={<button className="primary" disabled={!ready} onClick={() => onSave({ text: text.trim(), who: who.trim(), repeat })}>Save</button>}
-    >
-      <label className="field">Chore<input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} /></label>
-      <label className="field">Who (optional)<input value={who} maxLength={30} onChange={(e) => setWho(e.target.value)} /></label>
-      {names.length > 0 && (
-        <div className="options" role="group" aria-label="Names used before">
-          {names.map((n) => <button key={n} aria-pressed={who === n} onClick={() => setWho(who === n ? '' : n)}>{n}</button>)}
-        </div>
+    <li>
+      <button className="check" role="checkbox" aria-checked={done} onClick={onTap}>
+        <span className="box" aria-hidden="true">{done && '✓'}</span>
+        <span className="text">
+          {chore.text}
+          {(overdue || part || names) && <small>{overdue && <b className="overdue">Overdue</b>}{overdue && (part || names) && ' · '}{[part, names].filter(Boolean).join(' · ')}</small>}
+        </span>
+      </button>
+      <button className="edit" aria-label={`Edit ${chore.text}`} onClick={onEdit}>⋯</button>
+    </li>
+  );
+}
+
+function WhoDidIt({ text, onClose, onDone }: { text: string; onClose: () => void; onDone: (by: string[]) => void }) {
+  const [by, setBy] = useState<string[]>([]);
+  return (
+    <Sheet title="Who did it?" onClose={onClose} action={<button className="primary" disabled={by.length === 0} onClick={() => onDone(by)}>Done</button>}>
+      <p className="detail">{text}</p>
+      <div className="options"><PeopleButtons value={by} onChange={setBy} /></div>
+    </Sheet>
+  );
+}
+
+function AllChores({ chores, onClose, onEdit, onClear }: { chores: Chore[]; onClose: () => void; onEdit: (chore: Chore) => void; onClear: (ids: string[]) => void }) {
+  const people = useContext(PeopleContext);
+  const sorted = [...chores].sort((a, b) => a.createdAt - b.createdAt);
+  const finished = sorted.filter((c) => isFinished(c, people));
+  const rows = (list: Chore[]) => (
+    <div className="cards">
+      {list.map((c) => {
+        const names = people.filter((p) => checksOf(c, people).includes(p.id)).sort(byAge).map((p) => p.name).join(', ');
+        return <button key={c.id} className="chore-line" onClick={() => onEdit(c)}>{c.text}<small>{names || 'Anyone'} · {scheduleOf(c)}</small></button>;
+      })}
+    </div>
+  );
+  return (
+    <Sheet title="All chores" onClose={onClose}>
+      {rows(sorted.filter((c) => !finished.includes(c)))}
+      {finished.length > 0 && (
+        <>
+          <h3>Finished</h3>
+          {rows(finished)}
+          <div className="row"><button onClick={() => onClear(finished.map((c) => c.id))}>Clear finished ({finished.length})</button></div>
+        </>
       )}
-      <div className="field" role="group" aria-label="How often">How often
-        <div className="options">
-          {REPEATS.map(([value, label]) => <button key={value} aria-pressed={repeat === value} onClick={() => setRepeat(value)}>{label}</button>)}
-        </div>
-      </div>
-      {repeat !== 'once' && <p className="quiet">{repeat === 'daily' ? 'Unchecks itself every midnight.' : 'Unchecks itself every Sunday.'}</p>}
-      {chore && <div className="row"><button className="danger" onClick={() => onDelete(chore.id)}>Delete chore</button></div>}
+      {chores.length === 0 && <p className="quiet">No chores yet.</p>}
     </Sheet>
   );
 }

@@ -3,7 +3,8 @@ import { draftProblem, fromGoogle, readRepeat, toGoogle } from '../functions/src
 import type { CalEvent } from '../functions/src/types';
 import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, toDraft, toSeriesForm } from '../src/dates';
 import { badgeText } from '../src/badges';
-import { isChoreDone, type Chore, type Person } from '../src/lists';
+import { choreWeek, checksOf, EVERY_DAY, inOrder, isFinished, isLater, readChore, recordId, turnFor, type Chore, type ChoreRecord } from '../src/chores';
+import type { Person } from '../src/lists';
 
 // Run with TZ=America/Los_Angeles (see package.json) so clock changes are covered.
 const timed = (start: string, end: string, more: Partial<CalEvent> = {}): CalEvent => ({
@@ -112,12 +113,75 @@ test('people travel as IDs in a hidden field, and are never lost by accident', (
   expect(draftProblem({ ...draft, people: Array(40).fill('x'.repeat(36)) })).toMatch(/Too many/);
 });
 
-test('repeating chores reset by themselves', () => {
-  const chore = (repeat: Chore['repeat'], doneOn: string | null): Chore => ({ id: 'c', text: 'x', who: '', repeat, doneOn, createdAt: 0 });
-  expect(isChoreDone(chore('daily', '2026-12-20'), '2026-12-21')).toBe(false);
-  expect(isChoreDone(chore('daily', '2026-12-21'), '2026-12-21')).toBe(true);
-  expect(isChoreDone(chore('weekly', '2026-12-20'), '2026-12-26')).toBe(true); // Sunday to Saturday
-  expect(isChoreDone(chore('weekly', '2026-12-26'), '2026-12-27')).toBe(false);
-  expect(isChoreDone(chore('once', '2026-01-01'), '2026-12-21')).toBe(true);
-  expect(isChoreDone(chore('once', null), '2026-12-21')).toBe(false);
+const person = (name: string, more: Partial<Person> = {}): Person => ({ id: name.toLowerCase(), name, kind: 'child', color: 1, removed: false, createdAt: 0, ...more });
+const chore = (more: Partial<Chore>): Chore => ({ id: 'c', text: 'x', people: ['alex'], when: 'days', date: null, days: [], part: 'any', from: '2026-01-01', finishedBy: {}, createdAt: 0, ...more });
+const logOf = (c: Chore, due: string | null, doneOn: string, state: ChoreRecord['state'] = 'done') => {
+  const id = recordId(c, 'alex', due);
+  return new Map([[id, { id, choreId: c.id, person: 'alex', by: ['alex'], due, doneOn, state, text: c.text, at: 0 }]]);
+};
+const none = new Map<string, ChoreRecord>();
+
+// 2026-12-21 is a Monday.
+test('a missed chore is overdue until its next date, and never piles up', () => {
+  const c = chore({ days: [1, 4] });
+  const late = (day: string) => turnFor(c, 'alex', day, none)?.late;
+  expect(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'].map(late)).toEqual([false, true, true, false, true]);
+  expect(turnFor(c, 'alex', '2026-12-23', none)?.due).toBe('2026-12-21');
+  expect(turnFor(chore({ days: EVERY_DAY }), 'alex', '2026-12-24', none)).toMatchObject({ due: '2026-12-24', late: false });
+});
+
+test('a chore that was done or skipped leaves the list until its next date', () => {
+  const c = chore({ days: [1, 4] });
+  expect(turnFor(c, 'alex', '2026-12-21', logOf(c, '2026-12-21', '2026-12-21'))).toMatchObject({ done: true });
+  expect(turnFor(c, 'alex', '2026-12-22', logOf(c, '2026-12-21', '2026-12-21'))).toBeNull();
+  expect(turnFor(c, 'alex', '2026-12-22', logOf(c, '2026-12-21', '2026-12-22'))).toMatchObject({ done: true, late: true });
+  expect(turnFor(c, 'alex', '2026-12-21', logOf(c, '2026-12-21', '2026-12-21', 'skipped'))).toBeNull();
+  expect(turnFor(c, 'alex', '2026-12-24', logOf(c, '2026-12-21', '2026-12-21'))).toMatchObject({ done: false });
+  // The other child has a check of their own.
+  expect(turnFor(c, 'sam', '2026-12-21', logOf(c, '2026-12-21', '2026-12-21'))).toMatchObject({ done: false });
+});
+
+test('dates before a chore was made were not missed', () => {
+  expect(turnFor(chore({ days: [1], from: '2026-12-22' }), 'alex', '2026-12-22', none)).toBeNull();
+  expect(turnFor(chore({ days: [1], from: '2026-12-22' }), 'alex', '2026-12-28', none)).toMatchObject({ late: false });
+});
+
+test('a chore for any time this week starts again on Monday and is never overdue', () => {
+  expect(['2026-12-21', '2026-12-27', '2026-12-28'].map(choreWeek)).toEqual(['2026-12-21', '2026-12-21', '2026-12-28']);
+  const c = chore({ when: 'week' });
+  const sunday = logOf(c, '2026-12-21', '2026-12-27');
+  expect(turnFor(c, 'alex', '2026-12-27', sunday)).toMatchObject({ done: true });
+  expect(turnFor(c, 'alex', '2026-12-28', sunday)).toMatchObject({ done: false, late: false });
+  expect(turnFor(c, 'alex', '2026-12-27', none)).toMatchObject({ late: false });
+});
+
+test('a one-time chore waits for its date, then stays until it is done', () => {
+  const c = chore({ when: 'once', date: '2026-12-21' });
+  expect(turnFor(c, 'alex', '2026-12-20', none)).toBeNull();
+  expect(turnFor(c, 'alex', '2027-03-01', none)).toMatchObject({ late: true, done: false });
+  const done = { ...c, finishedBy: { alex: '2026-12-22' } };
+  expect(turnFor(done, 'alex', '2026-12-22', none)).toMatchObject({ done: true });
+  expect(turnFor(done, 'alex', '2026-12-23', none)).toBeNull();
+  expect(turnFor(chore({ when: 'once' }), 'alex', '2027-03-01', none)).toMatchObject({ late: false });
+  const people = [person('Alex'), person('Sam')];
+  expect(isFinished(done, people)).toBe(true);
+  expect(isFinished({ ...done, people: ['alex', 'sam'] }, people)).toBe(false);
+});
+
+test('chores for later in the day come last, and late ones first', () => {
+  const at = (hour: number) => new Date(2026, 11, 21, hour);
+  const turns = [chore({ id: 'e', part: 'evening' }), chore({ id: 'm', part: 'morning' }), chore({ id: 'l', when: 'once', date: '2026-12-20', part: 'evening' })]
+    .map((c) => turnFor({ ...c, days: EVERY_DAY }, 'alex', '2026-12-21', none)!);
+  expect([9, 11, 12, 16, 17].map((h) => isLater(turns[0]!, at(h)))).toEqual([true, true, true, true, false]);
+  expect(isLater(turns[1]!, at(15))).toBe(false);
+  expect([...turns].sort(inOrder(at(9))).map((t) => t.chore.id)).toEqual(['l', 'm', 'e']);
+});
+
+test('chores made before people were added are read correctly', () => {
+  const people = [person('Alex'), person('Old', { removed: true })];
+  const old = { id: 'c', text: 'Feed the cat', createdAt: Date.parse('2026-12-01T20:00:00Z') };
+  expect(readChore({ ...old, who: 'alex', repeat: 'daily', doneOn: null }, people)).toMatchObject({ people: ['alex'], when: 'days', days: EVERY_DAY, text: 'Feed the cat' });
+  expect(readChore({ ...old, who: 'Uncle', repeat: 'weekly', doneOn: null }, people)).toMatchObject({ people: [], when: 'week', text: 'Uncle: Feed the cat' });
+  expect(readChore({ ...old, who: '', repeat: 'once', doneOn: '2026-12-02' }, people)).toMatchObject({ when: 'once', date: null, finishedBy: { any: '2026-12-02' } });
+  expect(checksOf(chore({ people: ['old'] }), people)).toEqual(['any']);
 });

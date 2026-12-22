@@ -97,5 +97,13 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   for (const list of ['Groceries', 'Chores', 'Notes'] as const) {
     await app.openList(list);
     await check(list);
+    if (list !== 'Chores') continue;
+    await page.getByRole('button', { name: 'Add chore' }).click();
+    await app.sheet().getByRole('button', { name: 'On days' }).click();
+    await check('chore form');
+    await app.sheet().getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'All chores' }).click();
+    await check('all chores');
+    await app.sheet().getByRole('button', { name: 'Close' }).click();
   }
 });

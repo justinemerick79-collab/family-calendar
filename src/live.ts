@@ -1,9 +1,10 @@
 import { signOut } from 'firebase/auth';
-import { collection, doc, onSnapshot, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import type { CalEvent, SaveRequest } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
+import type { ChoreRecord } from './chores';
 import { clearSavedEvents } from './savedEvents';
 import { auth, db, functions } from './firebase';
 import type { ListName, Lists } from './lists';
@@ -42,6 +43,25 @@ export const live: Backend = {
   removeItems: (name, ids) => {
     const batch = writeBatch(db);
     ids.forEach((id) => batch.delete(doc(db, name, id)));
+    return batch.commit();
+  },
+  watchChoreLog: (since, onChange, onError) =>
+    onSnapshot(
+      query(collection(db, 'choreLog'), where('doneOn', '>=', since)),
+      (snap) => onChange(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as ChoreRecord)),
+      (e) => onError(e.message),
+    ),
+  checkChore: (chore, { id, ...fields }) => {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'choreLog', id), fields);
+    if (chore.when === 'once') batch.update(doc(db, 'chores', chore.id), { [`finishedBy.${fields.person}`]: fields.doneOn });
+    return batch.commit();
+  },
+  uncheckChore: (chore, { id, person }) => {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'choreLog', id));
+    // `doneOn` is where a chore from before 2026-12-22 keeps it.
+    if (chore.when === 'once') batch.update(doc(db, 'chores', chore.id), { [`finishedBy.${person}`]: deleteField(), doneOn: null });
     return batch.commit();
   },
   signOut: () => {

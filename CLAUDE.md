@@ -95,7 +95,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   only marked, so old events keep the badge. Tested 2026-12-22: the field survives edits in Google Calendar, but "All events" with a
   new time resets a date that had other people.
 - The timer (`src/Timer.tsx`) belongs to one device and is kept in its local storage. It holds back automatic updates.
-- A chore stores only `doneOn`; daily and weekly ones reset by comparing days (`isChoreDone`), with no scheduled job.
+- Chores: all rules are in `src/chores.ts` (pure). Each finished or skipped date is a record in Firestore `choreLog`, with an ID made
+  from chore, person and date, so two devices cannot count it twice. Nothing is reset by a scheduled job. A one-time chore also keeps
+  `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
+- The week for chores (and later stars) starts on **Monday**. The calendar starts on Sunday.
 - `public/sw.js` lets the app open with no connection (network first, saved copy as the fallback). `useAutoUpdate` reloads when a
   new version is published, only after a minute without touches and with no dialog open. The preview pane cannot load service
   workers; test them in a real Chrome.

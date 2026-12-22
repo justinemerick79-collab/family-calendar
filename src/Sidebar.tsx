@@ -44,7 +44,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList }: Props) 
           ))}
         </div>
         {list === 'grocery' && <GroceryList backend={backend} />}
-        {list === 'chores' && <ChoreList backend={backend} today={today} />}
+        {list === 'chores' && <ChoreList backend={backend} now={now} />}
         {list === 'notes' && <NoteList backend={backend} />}
       </div>
     </aside>

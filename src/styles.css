@@ -207,6 +207,15 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .check[aria-checked='true'] .text { color: var(--quiet); text-decoration: line-through; }
 .text { min-width: 0; overflow-wrap: anywhere; }
 .text small { display: block; color: var(--quiet); font-size: 0.8em; }
+.chore-group h3 { display: flex; align-items: center; gap: 0.5rem; min-height: var(--touch); }
+.chore-group h3 small { margin-left: auto; color: var(--quiet); font-weight: 600; }
+.chore-group h3 button { flex: 1; padding: 0; background: none; text-align: left; font-weight: inherit; }
+.chore-group h4 { margin: 0.6rem 0 0; color: var(--quiet); font-weight: 650; }
+.chore-line { padding: 0.5rem 0.9rem; text-align: left; overflow-wrap: anywhere; }
+.chore-line small { display: block; color: var(--quiet); }
+.overdue { color: var(--danger); font-weight: 750; }
+.undo { position: sticky; bottom: 0; display: flex; align-items: center; gap: 1rem; padding: 0.4rem 0.4rem 0.4rem 1rem; border-radius: 12px; background: var(--pick); color: var(--on-pick); font-weight: 650; }
+.undo button { background: var(--panel); color: var(--text); }
 .edit { background: none; font-size: 1.4em; padding: 0; }
 .note { width: 100%; padding: 0.7rem 0.9rem; background: var(--note); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 550; font-size: 1.05em; }
 .phone-nav { display: none; }
@@ -317,6 +326,8 @@ textarea { resize: none; }
   .layout[data-section='lists'] .sidebar { min-height: 80dvh; }
   .clock { display: none; }
   .date { margin-top: 0; }
+  /* The page scrolls here, not the list, so sticky does not work. */
+  .undo { position: fixed; inset: auto var(--gap) calc(68px + var(--gap) + env(safe-area-inset-bottom)); }
 
   .month { height: 58dvh; }
   .weekdays span { padding: 0; text-align: center; font-size: 0.8rem; }

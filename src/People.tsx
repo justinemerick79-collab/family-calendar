@@ -10,10 +10,10 @@ const BADGE_COLORS = ['Red', 'Orange', 'Green', 'Teal', 'Blue', 'Indigo', 'Purpl
 /** Everyone who was ever added, so that old events keep their badges. */
 export const PeopleContext = createContext<Person[]>([]);
 
-const byAge = (a: Person, b: Person) => a.createdAt - b.createdAt;
+export const byAge = (a: Person, b: Person) => a.createdAt - b.createdAt;
 const known = (people: Person[], ids: string[] = []) => people.filter((p) => ids.includes(p.id)).sort(byAge);
 
-function Badge({ person }: { person: Person }) {
+export function Badge({ person }: { person: Person }) {
   const people = useContext(PeopleContext);
   return <b className="badge" aria-hidden="true" style={{ background: `var(--person-${person.color})` }}>{badgeText(person, people)}</b>;
 }
@@ -37,24 +37,27 @@ export function PeopleNames({ ids }: { ids: string[] | undefined }) {
   return <p className="detail names">{shown.map((p) => <span key={p.id}><Badge person={p} />{p.name}</span>)}</p>;
 }
 
-/** Chooses the whole family (an empty list) or one or more people. */
-export function Who({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+/** One button for each person. `kept` = removed people who are on this item already, so they can stay. */
+export function PeopleButtons({ value, kept = [], onChange }: { value: string[]; kept?: string[]; onChange: (ids: string[]) => void }) {
+  return useContext(PeopleContext).filter((p) => !p.removed || kept.includes(p.id)).sort(byAge).map((p) => (
+    <button key={p.id} aria-pressed={value.includes(p.id)} onClick={() => onChange(value.includes(p.id) ? value.filter((id) => id !== p.id) : [...value, p.id])}>
+      <Badge person={p} />{p.name}
+    </button>
+  ));
+}
+
+/** Chooses nobody in particular (an empty list), or one or more people. */
+export function Who({ value, onChange, nobody }: { value: string[]; onChange: (ids: string[]) => void; nobody: 'Whole family' | 'Anyone' }) {
   const people = useContext(PeopleContext);
-  const [before] = useState(value);
-  // A removed person is offered only on an event that has them already.
-  const choices = people.filter((p) => !p.removed || before.includes(p.id)).sort(byAge);
-  if (choices.length === 0) return null;
+  const [kept] = useState(value);
   const current = people.filter((p) => !p.removed);
-  const everyone = current.length > 1 && current.every((p) => value.includes(p.id));
+  if (current.length === 0 && kept.length === 0) return null;
+  const everyone = nobody === 'Whole family' && current.length > 1 && current.every((p) => value.includes(p.id));
   return (
     <div className="field" role="group" aria-label="Who">Who
       <div className="options">
-        <button aria-pressed={value.length === 0} onClick={() => onChange([])}>Whole family</button>
-        {choices.map((p) => (
-          <button key={p.id} aria-pressed={value.includes(p.id)} onClick={() => onChange(value.includes(p.id) ? value.filter((id) => id !== p.id) : [...value, p.id])}>
-            <Badge person={p} />{p.name}
-          </button>
-        ))}
+        <button aria-pressed={value.length === 0} onClick={() => onChange([])}>{nobody}</button>
+        <PeopleButtons value={value} kept={kept} onChange={onChange} />
       </div>
       {everyone && <button className="hint" onClick={() => onChange([])}>Use Whole family instead?</button>}
     </div>

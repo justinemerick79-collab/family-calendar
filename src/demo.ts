@@ -1,6 +1,7 @@
 import type { CalEvent, EventDraft } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
+import { EVERY_DAY, type ChoreRecord } from './chores';
 import type { ListName, Lists } from './lists';
 import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
 
@@ -62,9 +63,12 @@ let notify: ((c: typeof categories) => void) | undefined;
 const lists: { [N in ListName]: Lists[N][] } = {
   grocery: ['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
   chores: [
-    { id: 'c1', text: 'Feed the cat', who: 'Alex', repeat: 'daily', doneOn: addDays(today, -1), createdAt: 1 },
-    { id: 'c2', text: 'Water the plants', who: '', repeat: 'weekly', doneOn: today, createdAt: 2 },
-    { id: 'c3', text: 'Fix the gate latch', who: 'Sam', repeat: 'once', doneOn: null, createdAt: 3 },
+    { id: 'c1', text: 'Feed the cat', people: ['alex'], when: 'days', days: EVERY_DAY, part: 'morning', from: week, createdAt: 1 },
+    // Made before chores had people and days.
+    { id: 'c2', text: 'Water the plants', who: '', repeat: 'weekly', doneOn: null, createdAt: 2 },
+    { id: 'c3', text: 'Fix the gate latch', people: ['sam'], when: 'once', date: null, createdAt: 3 },
+    { id: 'c4', text: 'Set the table', people: ['alex', 'sam'], when: 'days', days: EVERY_DAY, part: 'evening', from: week, createdAt: 4 },
+    { id: 'c5', text: 'Return the library books', people: ['alex'], when: 'once', date: addDays(today, -1), createdAt: 5 },
   ],
   people: [
     { id: 'sam', name: 'Sam', kind: 'adult', color: 5, removed: false, createdAt: 1 },
@@ -75,7 +79,34 @@ const lists: { [N in ListName]: Lists[N][] } = {
 const watchers = new Map<ListName, (items: never[]) => void>();
 const announce = (name: ListName) => watchers.get(name)?.([...lists[name]] as never[]);
 
+let log: ChoreRecord[] = [];
+let notifyLog: ((records: ChoreRecord[]) => void) | undefined;
+function finish(id: string, change: (finishedBy: Record<string, Day>) => void) {
+  lists.chores = lists.chores.map((c) => {
+    if (c.id !== id) return c;
+    const finishedBy = { ...c.finishedBy };
+    change(finishedBy);
+    return { ...c, finishedBy };
+  });
+  announce('chores');
+}
+
 export const demo: Backend = {
+  watchChoreLog(_since, onChange) {
+    notifyLog = onChange;
+    onChange(log);
+    return () => (notifyLog = undefined);
+  },
+  async checkChore(chore, record) {
+    log = [...log.filter((r) => r.id !== record.id), record];
+    notifyLog?.(log);
+    if (chore.when === 'once') finish(chore.id, (by) => (by[record.person] = record.doneOn));
+  },
+  async uncheckChore(chore, { id, person }) {
+    log = log.filter((r) => r.id !== id);
+    notifyLog?.(log);
+    if (chore.when === 'once') finish(chore.id, (by) => delete by[person]);
+  },
   watchList(name, onChange) {
     watchers.set(name, onChange as (items: never[]) => void);
     announce(name);

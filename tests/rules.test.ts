@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
 let env: RulesTestEnvironment;
@@ -33,7 +33,7 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
 });
 
 test('the shared lists are for the family only', async () => {
-  for (const name of ['grocery', 'chores', 'notes', 'people']) {
+  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog']) {
     await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
     await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
     for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
@@ -41,6 +41,24 @@ test('the shared lists are for the family only', async () => {
       await assertFails(setDoc(doc(db, `${name}/two`), { text: 'x' }));
     }
   }
+});
+
+test('a one-time chore keeps a separate mark for each person, and the log can be read from a day', async () => {
+  // The same writes and query as live.ts, with real IDs, which have hyphens.
+  const db = as('parent@example.com');
+  const chore = doc(db, 'chores/once');
+  const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+  await setDoc(chore, { text: 'x', doneOn: '2026-01-01' });
+  for (const [person, day] of [[a, '2026-12-21'], [b, '2026-12-22']] as const) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, `choreLog/once_${person}_once`), { person, doneOn: day });
+    batch.update(chore, { [`finishedBy.${person}`]: day });
+    await assertSucceeds(batch.commit());
+  }
+  await updateDoc(chore, { [`finishedBy.${a}`]: deleteField(), doneOn: null });
+  expect((await getDoc(chore)).data()).toEqual({ text: 'x', doneOn: null, finishedBy: { [b]: '2026-12-22' } });
+  const recent = await getDocs(query(collection(db, 'choreLog'), where('doneOn', '>=', '2026-12-22')));
+  expect(recent.docs.map((d) => d.data().person)).toEqual([b]);
 });
 
 test('nobody can read or change the family list from the app', async () => {

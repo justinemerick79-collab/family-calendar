@@ -160,7 +160,7 @@ function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
             ))}
           </div>
         </div>
-        <Who value={form.people} onChange={(people) => set({ people })} />
+        <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
         <label className="field">Location
           <input value={form.location} maxLength={1000} onChange={(e) => set({ location: e.target.value })} />
         </label>
