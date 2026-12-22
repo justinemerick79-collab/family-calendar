@@ -66,7 +66,7 @@ React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `fu
 npm run dev                         # local app
 npm run build                       # type check and build to dist/
 npm test                            # calendar and date logic
-npm run test:rules                  # Firestore rules, in the emulator (needs Java)
+npm run test:rules                  # Firestore rules and hosting settings, in the emulators (needs Java and a build)
 npm run test:e2e                    # browser tests with the demo data, wall and phone (needs Chrome)
 npm run qa                          # the checks that the staged files need; --full for all, --level to see the level
 npm --prefix functions run build    # type check and compile functions
@@ -99,6 +99,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   from chore, person and date, so two devices cannot count it twice. Nothing is reset by a scheduled job. A one-time chore also keeps
   `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
 - The week for chores (and later stars) starts on **Monday**. The calendar starts on Sunday.
+- A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
+  server can have the new page without its files. `tests/hosting.test.ts` checks this.
 - `public/sw.js` lets the app open with no connection (network first, saved copy as the fallback). `useAutoUpdate` reloads when a
   new version is published, only after a minute without touches and with no dialog open. The preview pane cannot load service
   workers; test them in a real Chrome.

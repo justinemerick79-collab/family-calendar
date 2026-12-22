@@ -3,10 +3,9 @@
     "public": "dist",
     "predeploy": ["node scripts/qa.mjs --check-deploy", "npm run build"],
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }],
+    "rewrites": [{ "source": "!/assets/**", "destination": "/index.html" }],
     "headers": [
-      { "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
-      { "source": "/assets/**", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+      { "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]
   },
   "firestore": { "rules": "firestore.rules", "predeploy": ["node scripts/qa.mjs --check-deploy"] },
@@ -14,5 +13,5 @@
     "source": "functions",
     "predeploy": ["node scripts/qa.mjs --check-deploy", "npm --prefix \"$RESOURCE_DIR\" run build"]
   },
-  "emulators": { "firestore": { "port": 8085 }, "ui": { "enabled": false }, "singleProjectMode": true }
+  "emulators": { "firestore": { "port": 8085 }, "hosting": { "port": 5185 }, "ui": { "enabled": false }, "singleProjectMode": true }
 }
