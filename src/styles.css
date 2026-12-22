@@ -209,7 +209,7 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .text small { display: block; color: var(--quiet); font-size: 0.8em; }
 .chore-group h3 { display: flex; align-items: center; gap: 0.5rem; min-height: var(--touch); }
 .chore-group h3 small { margin-left: auto; color: var(--quiet); font-weight: 600; }
-.chore-group h3 button { flex: 1; padding: 0; background: none; text-align: left; font-weight: inherit; }
+.chore-group h3 button { display: flex; align-items: center; flex: 1; padding: 0; background: none; text-align: left; font-weight: inherit; }
 .chore-group h4 { margin: 0.6rem 0 0; color: var(--quiet); font-weight: 650; }
 .chore-line { padding: 0.5rem 0.9rem; text-align: left; overflow-wrap: anywhere; }
 .chore-line small { display: block; color: var(--quiet); }

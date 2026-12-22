@@ -95,8 +95,16 @@ test('evening chores wait under Later today, and a finished group folds after Un
   await expect(group(app, 'Sam')).toContainText('2 of 2');
   await page.clock.runFor(6000);
   await expect(group(app, 'Sam').getByRole('checkbox')).toHaveCount(0);
-  await group(app, 'Sam').getByRole('button', { name: 'Sam: all done' }).click();
+  const name = group(app, 'Sam').getByRole('button', { name: 'Sam: all done' });
+  await name.click();
   await expect(group(app, 'Sam').getByRole('checkbox')).toHaveCount(2);
+  // It closes with a tap, or by itself when nobody does.
+  await name.click();
+  await expect(group(app, 'Sam').getByRole('checkbox')).toHaveCount(0);
+  await name.click();
+  await expect(group(app, 'Sam').getByRole('checkbox')).toHaveCount(2);
+  await page.clock.runFor(31_000);
+  await expect(group(app, 'Sam').getByRole('checkbox')).toHaveCount(0);
 });
 
 test('an old chore keeps its text and repeat when it is given to a person', async ({ app }) => {

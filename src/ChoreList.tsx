@@ -9,6 +9,7 @@ import { Sheet } from './Sheet';
 import { useList } from './useList';
 
 const UNDO_MS = 5000;
+const OPEN_MS = 30_000;
 
 export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const people = useContext(PeopleContext);
@@ -19,13 +20,20 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const [editing, setEditing] = useState<{ chore: Chore | null; turn?: Turn } | null>(null);
   const [asking, setAsking] = useState<Turn | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [opened, setOpened] = useState<string[]>([]);
+  const [opened, setOpened] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ label: string; back: () => Promise<void> } | null>(null);
   useEffect(() => {
     if (!undo) return;
     const id = setTimeout(() => setUndo(null), UNDO_MS);
     return () => clearTimeout(id);
   }, [undo]);
+
+  // A finished group that someone opened closes by itself, because the wall has no one to tidy it.
+  useEffect(() => {
+    if (!opened) return;
+    const id = setTimeout(() => setOpened(null), OPEN_MS);
+    return () => clearTimeout(id);
+  }, [opened]);
 
   const chores = (items ?? []).map((c) => readChore(c, people));
   const log = new Map(records?.map((r) => [r.id, r]));
@@ -70,9 +78,9 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
         const key = person?.id ?? ANYONE;
         const name = person?.name ?? 'Anyone';
         const done = turns.filter((t) => t.done).length;
-        const all = done === turns.length;
         // Wait for the Undo bar, so that the list does not move under a finger.
-        const folded = all && !undo && !opened.includes(key);
+        const canFold = done === turns.length && !undo;
+        const folded = canFold && opened !== key;
         const current = turns.filter((t) => !isLater(t, now));
         const later = turns.filter((t) => isLater(t, now));
         const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} onTap={() => tap(t)} onEdit={() => setEditing({ chore: t.chore, turn: t })} />)}</ul>;
@@ -81,7 +89,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
             {present.length > 0 && (
               <h3>
                 {person && <Badge person={person} />}
-                {folded ? <button onClick={() => setOpened([...opened, key])}>{name}: all done</button> : <><span>{name}</span> <small>{done} of {turns.length}</small></>}
+                {canFold ? <button aria-expanded={!folded} onClick={() => setOpened(folded ? key : null)}>{name}: all done<small aria-hidden="true">{folded ? '▼' : '▲'}</small></button> : <><span>{name}</span> <small>{done} of {turns.length}</small></>}
               </h3>
             )}
             {!(folded && present.length > 0) && (
