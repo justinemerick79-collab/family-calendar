@@ -8,6 +8,7 @@ import { Sheet } from './Sheet';
 
 interface Props {
   backend: Backend;
+  online: boolean;
   categories: Category[];
   /** null = add a new event on `day`. */
   event: CalEvent | null;
@@ -25,7 +26,7 @@ const newId = () => crypto.randomUUID().replaceAll('-', '');
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, categories, event, day, onClose, onChanged }: Props) {
+export function EventSheet({ backend, online, categories, event, day, onClose, onChanged }: Props) {
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date())));
   // Set when the whole series is being edited.
@@ -78,7 +79,7 @@ export function EventSheet({ backend, categories, event, day, onClose, onChanged
       <Sheet
         title={!event ? 'New event' : series ? 'Edit whole series' : 'Edit event'}
         onClose={onClose}
-        action={<button className="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>}
+        action={<button className="primary" disabled={busy || !online} onClick={save}>{busy ? 'Saving…' : online ? 'Save' : 'Offline'}</button>}
       >
         {alert}
         <FormFields form={form} setForm={setForm} categories={categories} isSeries={Boolean(series)} isOccurrence={Boolean(event?.seriesId && !series)} />
@@ -99,23 +100,23 @@ export function EventSheet({ backend, categories, event, day, onClose, onChanged
       {event!.seriesId && <p className="quiet">Repeats</p>}
       {!which && (
         <div className="row">
-          <button className="primary" onClick={() => setStep(event!.seriesId ? 'edit-which' : 'form')}>Edit</button>
-          <button className="danger" onClick={() => setStep('delete-which')}>Delete</button>
+          <button className="primary" disabled={!online} onClick={() => setStep(event!.seriesId ? 'edit-which' : 'form')}>Edit</button>
+          <button className="danger" disabled={!online} onClick={() => setStep('delete-which')}>Delete</button>
         </div>
       )}
       {which && (
         <div className="row" role="group" aria-label={deleting ? 'Confirm delete' : 'What to edit'}>
           {event!.seriesId ? (
             <>
-              <button className={deleting ? 'danger' : 'primary'} disabled={busy} onClick={() => (deleting ? remove(event!.id) : setStep('form'))}>
+              <button className={deleting ? 'danger' : 'primary'} disabled={busy || !online} onClick={() => (deleting ? remove(event!.id) : setStep('form'))}>
                 {deleting ? 'Delete just this one' : 'Just this one'}
               </button>
-              <button className={deleting ? 'danger' : 'primary'} disabled={busy} onClick={() => (deleting ? remove(event!.seriesId!) : editSeries())}>
+              <button className={deleting ? 'danger' : 'primary'} disabled={busy || !online} onClick={() => (deleting ? remove(event!.seriesId!) : editSeries())}>
                 {deleting ? 'Delete whole series, past and future' : 'Whole series'}
               </button>
             </>
           ) : (
-            <button className="danger" disabled={busy} onClick={() => remove(event!.id)}>Yes, delete it</button>
+            <button className="danger" disabled={busy || !online} onClick={() => remove(event!.id)}>Yes, delete it</button>
           )}
           <button disabled={busy} onClick={() => setStep('details')}>{deleting ? 'Keep it' : 'Back'}</button>
         </div>

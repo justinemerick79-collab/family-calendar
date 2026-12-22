@@ -14,6 +14,17 @@ service cloud.firestore {
       allow read, write: if isFamily();
     }
 
+    // The sidebar lists, shared by the whole family.
+    match /grocery/{id} {
+      allow read, write: if isFamily();
+    }
+    match /chores/{id} {
+      allow read, write: if isFamily();
+    }
+    match /notes/{id} {
+      allow read, write: if isFamily();
+    }
+
     // Everything else, including config/access, is closed by default.
   }
 }

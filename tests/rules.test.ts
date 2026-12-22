@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
 let env: RulesTestEnvironment;
@@ -29,6 +29,17 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
   for (const db of [as('stranger@example.com'), as('parent@example.com', false), env.unauthenticatedContext().firestore()]) {
     await assertFails(getDoc(doc(db, 'settings/app')));
     await assertFails(setDoc(doc(db, 'settings/app'), { a: 2 }));
+  }
+});
+
+test('the shared lists are for the family only', async () => {
+  for (const name of ['grocery', 'chores', 'notes']) {
+    await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
+    await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
+    for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
+      await assertFails(getDocs(collection(db, name)));
+      await assertFails(setDoc(doc(db, `${name}/two`), { text: 'x' }));
+    }
   }
 });
 

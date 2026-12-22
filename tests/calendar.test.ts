@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { draftProblem, fromGoogle, readRepeat, toGoogle } from '../functions/src/google';
 import type { CalEvent } from '../functions/src/types';
 import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, toDraft, toSeriesForm } from '../src/dates';
+import { isChoreDone, type Chore } from '../src/lists';
 
 // Run with TZ=America/Los_Angeles (see package.json) so clock changes are covered.
 const timed = (start: string, end: string, more: Partial<CalEvent> = {}): CalEvent => ({
@@ -86,4 +87,14 @@ test('Google events are read, and bad drafts refused', () => {
   expect(draftProblem({ ...good, start: 'soon' })).toMatch(/not valid/);
   expect(draftProblem({ ...good, colorId: '12' })).toMatch(/color/);
   expect(draftProblem(undefined)).toMatch(/missing/);
+});
+
+test('repeating chores reset by themselves', () => {
+  const chore = (repeat: Chore['repeat'], doneOn: string | null): Chore => ({ id: 'c', text: 'x', who: '', repeat, doneOn, createdAt: 0 });
+  expect(isChoreDone(chore('daily', '2026-12-20'), '2026-12-21')).toBe(false);
+  expect(isChoreDone(chore('daily', '2026-12-21'), '2026-12-21')).toBe(true);
+  expect(isChoreDone(chore('weekly', '2026-12-20'), '2026-12-26')).toBe(true); // Sunday to Saturday
+  expect(isChoreDone(chore('weekly', '2026-12-26'), '2026-12-27')).toBe(false);
+  expect(isChoreDone(chore('once', '2026-01-01'), '2026-12-21')).toBe(true);
+  expect(isChoreDone(chore('once', null), '2026-12-21')).toBe(false);
 });

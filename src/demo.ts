@@ -1,6 +1,7 @@
 import type { CalEvent, EventDraft } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
+import type { ListName, Lists } from './lists';
 import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
 
 /** Made-up events in memory, for checking screens without signing in: `npm run dev`, then open /?demo. */
@@ -58,7 +59,36 @@ const failIfAsked = () => {
 let categories = DEFAULT_CATEGORIES;
 let notify: ((c: typeof categories) => void) | undefined;
 
+const lists: { [N in ListName]: Lists[N][] } = {
+  grocery: ['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
+  chores: [
+    { id: 'c1', text: 'Feed the cat', who: 'Alex', repeat: 'daily', doneOn: addDays(today, -1), createdAt: 1 },
+    { id: 'c2', text: 'Water the plants', who: '', repeat: 'weekly', doneOn: today, createdAt: 2 },
+    { id: 'c3', text: 'Fix the gate latch', who: 'Sam', repeat: 'once', doneOn: null, createdAt: 3 },
+  ],
+  notes: [{ id: 'n1', text: 'Wifi for guests is on the fridge.\nSpare key: ask next door.', updatedAt: 1 }],
+};
+const watchers = new Map<ListName, (items: never[]) => void>();
+const announce = (name: ListName) => watchers.get(name)?.([...lists[name]] as never[]);
+
 export const demo: Backend = {
+  watchList(name, onChange) {
+    watchers.set(name, onChange as (items: never[]) => void);
+    announce(name);
+    return () => watchers.delete(name);
+  },
+  async addItem(name, item) {
+    (lists[name] as unknown[]).push(item);
+    announce(name);
+  },
+  async changeItem(name, id, change) {
+    (lists as Record<ListName, { id: string }[]>)[name] = lists[name].map((i) => (i.id === id ? { ...i, ...change } : i));
+    announce(name);
+  },
+  async removeItems(name, ids) {
+    (lists as Record<ListName, { id: string }[]>)[name] = lists[name].filter((i) => !ids.includes(i.id));
+    announce(name);
+  },
   async listEvents(from, to) {
     await wait();
     const [a, b] = [Date.parse(from), Date.parse(to)];

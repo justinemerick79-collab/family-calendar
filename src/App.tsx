@@ -4,10 +4,12 @@ import type { Backend } from './backend';
 import { FamilyCalendar } from './FamilyCalendar';
 import { auth } from './firebase';
 import { live } from './live';
+import { useAutoUpdate } from './useAutoUpdate';
 
 const wantsDemo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 
 export function App() {
+  useAutoUpdate();
   const [demo, setDemo] = useState<Backend | null>(null);
   useEffect(() => {
     if (wantsDemo) void import('./demo').then((m) => setDemo(m.demo));

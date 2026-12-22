@@ -3,10 +3,10 @@ import { eventsOn, format, type Day } from './dates';
 import { EventChip } from './EventChip';
 import { Sheet } from './Sheet';
 
-export function DaySheet({ day, events, onClose, onEvent, onAdd }: { day: Day; events: CalEvent[]; onClose: () => void; onEvent: (e: CalEvent) => void; onAdd: () => void }) {
+export function DaySheet({ online, day, events, onClose, onEvent, onAdd }: { online: boolean; day: Day; events: CalEvent[]; onClose: () => void; onEvent: (e: CalEvent) => void; onAdd: () => void }) {
   const list = eventsOn(events, day);
   return (
-    <Sheet title={format(day, { weekday: 'long', month: 'long', day: 'numeric' })} onClose={onClose} action={<button className="primary" onClick={onAdd}>+ Add</button>}>
+    <Sheet title={format(day, { weekday: 'long', month: 'long', day: 'numeric' })} onClose={onClose} action={<button className="primary" disabled={!online} onClick={onAdd}>+ Add</button>}>
       <div className="cards">
         {list.map((e) => (
           <EventChip key={e.id} event={e} onClick={() => onEvent(e)} />

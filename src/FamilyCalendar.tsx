@@ -8,7 +8,9 @@ import { EventSheet } from './EventSheet';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { SettingsSheet } from './SettingsSheet';
-import { Sidebar } from './Sidebar';
+import type { ListName } from './lists';
+import { LISTS, Sidebar } from './Sidebar';
+import { useOnline } from './useOnline';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
@@ -23,6 +25,10 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [picked, setPicked] = useState<Day | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  const [list, setList] = useState<ListName>('grocery');
+  // Phones show one part at a time; bigger screens show the calendar and the sidebar together.
+  const [section, setSection] = useState<'calendar' | 'lists'>('calendar');
+  const online = useOnline();
   const anchor = picked ?? today;
 
   useEffect(() => {
@@ -52,7 +58,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
 
   return (
     <>
-      <div className="layout" inert={open !== null}>
+      <div className="layout" data-section={section}>
         <main className="calendar">
           <header className="toolbar">
             <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : weekTitle(days)}</h1>
@@ -66,11 +72,16 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               <button aria-pressed={view === 'week'} onClick={() => show('week')}>Week</button>
             </div>
             <div className="group">
-              <button className="primary" onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
+              <button className="primary" disabled={!online} onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
               <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings">⚙</button>
             </div>
           </header>
-          {shown.error && (
+          {!online && (
+            <p className="banner" role="status">
+              Offline{shown.loadedAt ? `, last updated ${lastUpdated(shown.loadedAt, today)}` : ''}. Events can’t be changed until the connection is back. Lists still work.
+            </p>
+          )}
+          {online && shown.error && (
             <p className="banner" role="alert">
               {shown.events ? 'Could not refresh. Showing the last events loaded.' : 'Could not load events.'} {shown.error}{' '}
               <button onClick={() => void shown.refresh()}>Try again</button>
@@ -80,14 +91,30 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} />}
           </div>
         </main>
-        <Sidebar now={now} events={todays.events} onEvent={views.onEvent} />
+        <Sidebar backend={backend} now={now} events={todays.events} onEvent={views.onEvent} list={list} onList={setList} />
+        <nav className="phone-nav" aria-label="Sections">
+          <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}>Calendar</button>
+          {LISTS.map(([name, label]) => (
+            <button
+              key={name}
+              aria-pressed={section === 'lists' && list === name}
+              onClick={() => {
+                setSection('lists');
+                setList(name);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
       </div>
       {open?.kind === 'day' && (
-        <DaySheet day={open.day} events={shown.events ?? []} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
+        <DaySheet online={online} day={open.day} events={shown.events ?? []} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
       )}
       {(open?.kind === 'event' || open?.kind === 'new') && (
         <EventSheet
           backend={backend}
+          online={online}
           categories={categories}
           event={open.kind === 'event' ? open.event : null}
           day={open.kind === 'new' ? open.day : today}
@@ -99,6 +126,12 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       {isWall() && <Keyboard />}
     </>
   );
+}
+
+function lastUpdated(at: number, today: Day) {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return toDay(d) === today ? time : `${format(toDay(d), { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
 function weekTitle(days: Day[]) {

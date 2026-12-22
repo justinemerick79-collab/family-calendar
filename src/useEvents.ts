@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
+import { readSavedEvents, saveEvents } from './savedEvents';
 import { addDays, toDate, type Day } from './dates';
 
 const REFRESH_MS = 60_000;
@@ -11,7 +11,7 @@ export function useEvents(backend: Backend, days: Day[]) {
   const last = days.at(-1)!;
   const key = `${first}/${last}`;
   // Ranges already seen show at once while the fresh copy loads.
-  const [ranges, setRanges] = useState<Record<string, CalEvent[]>>({});
+  const [ranges, setRanges] = useState(readSavedEvents);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
 
@@ -21,7 +21,8 @@ export function useEvents(backend: Backend, days: Day[]) {
       const events = await backend.listEvents(toDate(first).toISOString(), toDate(addDays(last, 1)).toISOString());
       // A newer request has started since, so this answer may be out of date.
       if (mine !== latest.current) return;
-      setRanges((old) => ({ ...old, [`${first}/${last}`]: events }));
+      setRanges((old) => ({ ...old, [`${first}/${last}`]: { events, at: Date.now() } }));
+      saveEvents(`${first}/${last}`, events);
       setError(null);
     } catch (e) {
       if (mine === latest.current) setError(e instanceof Error ? e.message : String(e));
@@ -33,11 +34,13 @@ export function useEvents(backend: Backend, days: Day[]) {
     run();
     const timer = setInterval(run, REFRESH_MS);
     document.addEventListener('visibilitychange', run);
+    addEventListener('online', run);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', run);
+      removeEventListener('online', run);
     };
   }, [refresh]);
 
-  return { events: ranges[key], error, refresh };
+  return { events: ranges[key]?.events, loadedAt: ranges[key]?.at, error, refresh };
 }

@@ -111,6 +111,7 @@ export function Keyboard() {
         {key('▶', () => caret(1), { name: 'Move right', holds: true })}
         {key('space', () => edit(' '), { className: 'space' })}
         {field instanceof HTMLTextAreaElement && key('⏎', () => edit('\n'), { name: 'New line', className: 'wide' })}
+        {field instanceof HTMLInputElement && field.form && key('Add', () => field.form?.requestSubmit(), { className: 'wide' })}
         {key('Done', () => field.blur(), { className: 'wide primary' })}
       </div>
     </div>

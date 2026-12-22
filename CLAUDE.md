@@ -15,7 +15,7 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 ## Data
 - **Google Calendar is the source of truth** for events: one shared family calendar, read and written through the
   Google Calendar API. Never build our own event storage. A temporary on-device copy of the last loaded events,
-  for showing during a wifi drop, is allowed (phase 2).
+  for showing during a wifi drop, is allowed (`src/savedEvents.ts`).
 - Firebase: Hosting, Auth (Google sign-in, two accounts only), Firestore for everything that is not an event.
 - **Calendar access** goes through Cloud Functions running as the app's own service account, which the calendar is
   shared with. No key file: the function uses its runtime identity. Accepted trade-offs: events made in the app
@@ -36,14 +36,16 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 - The wall gets a touch keyboard built into the app. Phones use their own.
 
 Assumptions shown to the owner and not corrected: weeks start on Sunday; 12-hour times; the wall stays signed in as one
-of the two accounts, with no PIN; until phase 3 the sidebar shows a clock and today's events.
+of the two accounts, with no PIN; the sidebar shows a clock, today's
+remaining events and one list at a time.
 
 ## Phases: stop for the owner to test after each
+The owner has no wall screen or Raspberry Pi yet. Order changed 2026-12-21: **finish the web app first, the wall hardware last.**
 0. Setup: done and tested by the owner, 2026-12-21. (See SETUP.md.)
-1. Calendar: month and week views; add, edit and delete events by touch. Built 2026-12-21, waiting for the owner's test.
-2. Wall mode: stays signed in, checks for changes about once a minute, midnight rollover, reloads on a new version,
-   recovers from wifi drops (event editing pauses offline), Pi kiosk setup script.
-3. Sidebar: grocery list, notes, chore checklist (one-time, daily, weekly), synced live.
+1. Calendar: month and week views; add, edit and delete events. Built 2026-12-21, waiting for the owner's test.
+2. Sidebar lists, offline use, automatic updates, phone home-screen app. Built 2026-12-21, waiting for the owner's test.
+3. Wall hardware, once the owner has it: Pi kiosk setup script (start at boot, restart after a crash, screen stays on),
+   then check text size, touch, keyboard, wifi drops and several days of running on the real screen.
 
 ## Stack and commands
 React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `functions/`, region `us-central1`.
@@ -70,3 +72,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules
   rule is sent only when it must change, so patterns the app does not understand are never overwritten.
 - New events get their id in the browser, so retrying a save cannot create a duplicate.
 - Dialog actions sit at the top, so nothing moves under a finger when the wall keyboard opens or closes.
+- Lists live in Firestore: `grocery`, `chores`, `notes`. Changes made offline are kept on the device and sent later, so never
+  wait for a list write to finish before updating the screen. Event changes are disabled offline.
+- A chore stores only `doneOn`; daily and weekly ones reset by comparing days (`isChoreDone`), with no scheduled job.
+- `public/sw.js` lets the app open with no connection (network first, saved copy as the fallback). `useAutoUpdate` reloads when a
+  new version is published, only after a minute without touches and with no dialog open. The preview pane cannot load service
+  workers; test them in a real Chrome.
