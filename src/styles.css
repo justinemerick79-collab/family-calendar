@@ -32,6 +32,7 @@
   --warning: #fde4e1;
   --note: #ffe48a;
   --timer: #dc3d34;
+  --star: #a86f00;
   --overlay: rgb(23 35 58 / 45%);
   --sheet-shadow: 0 12px 48px rgb(23 35 58 / 22%);
 
@@ -80,6 +81,7 @@
   --warning: #4d2529;
   --note: #4a4326;
   --timer: #ff6f61;
+  --star: #ffcf4d;
   --overlay: rgb(8 12 20 / 70%);
   --sheet-shadow: none;
 
@@ -213,6 +215,28 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .chore-group h4 { margin: 0.6rem 0 0; color: var(--quiet); font-weight: 650; }
 .chore-line { padding: 0.5rem 0.9rem; text-align: left; overflow-wrap: anywhere; }
 .chore-line small { display: block; color: var(--quiet); }
+.star { flex: none; width: 1.15em; height: 1.15em; color: var(--star); }
+.star-row { width: 100%; display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.3rem; text-align: left; }
+.star-row b, .star-total { display: flex; align-items: center; gap: 0.35em; font-variant-numeric: tabular-nums; }
+.star-row b { flex: none; font-size: 1.15em; transform-origin: left; animation: grow 0.4s ease-out; }
+.star-row span:not(.sr-only) { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
+@keyframes grow { 40% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .star-row b { animation: none; } }
+.star-total { flex-wrap: wrap; font-size: 2rem; font-weight: 750; }
+.star-total span { font-size: 1.2rem; font-weight: 550; overflow-wrap: anywhere; }
+.star-week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
+.star-week li { display: grid; justify-items: center; padding: 0.4rem 0; border-radius: 12px; background: var(--outside); }
+.star-week li.today { background: var(--today); }
+.star-week span { color: var(--quiet); font-weight: 650; }
+.star-week b { min-height: 1.35em; font-size: 1.5rem; }
+.star-lines { list-style: none; margin: 0; padding: 0; }
+.star-lines li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: var(--touch); padding: 0.3rem 0; border-bottom: 2px solid var(--line); }
+.star-lines span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
+.star-lines small { display: block; color: var(--quiet); }
+.star-form { display: grid; gap: 0.9rem; }
+.stepper { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+.stepper output { min-width: 2.5em; text-align: center; font-size: 1.3rem; font-weight: 700; }
+.reward-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 0.9rem; border-radius: 12px; background: var(--today); font-weight: 600; }
 .overdue { color: var(--danger); font-weight: 750; }
 .undo { position: sticky; bottom: 0; display: flex; align-items: center; gap: 1rem; padding: 0.4rem 0.4rem 0.4rem 1rem; border-radius: 12px; background: var(--pick); color: var(--on-pick); font-weight: 650; }
 .undo button { background: var(--panel); color: var(--text); }

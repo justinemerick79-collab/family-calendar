@@ -29,3 +29,8 @@ export const SettingsIcon = () => (
     <circle cx="9.5" cy="16" r="2.8" />
   </Icon>
 );
+export const StarIcon = () => (
+  <svg className="star" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1-4.5-4.3 6.1-.8Z" />
+  </svg>
+);

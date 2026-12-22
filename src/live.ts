@@ -51,17 +51,17 @@ export const live: Backend = {
       (snap) => onChange(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as ChoreRecord)),
       (e) => onError(e.message),
     ),
-  checkChore: (chore, { id, ...fields }) => {
+  saveRecord: ({ id, ...fields }, once) => {
     const batch = writeBatch(db);
     batch.set(doc(db, 'choreLog', id), fields);
-    if (chore.when === 'once') batch.update(doc(db, 'chores', chore.id), { [`finishedBy.${fields.person}`]: fields.doneOn });
+    if (once) batch.update(doc(db, 'chores', fields.choreId), { [`finishedBy.${fields.person}`]: fields.doneOn });
     return batch.commit();
   },
-  uncheckChore: (chore, { id, person }) => {
+  removeRecord: ({ id, person, choreId }, once) => {
     const batch = writeBatch(db);
     batch.delete(doc(db, 'choreLog', id));
     // `doneOn` is where a chore from before 2026-12-22 keeps it.
-    if (chore.when === 'once') batch.update(doc(db, 'chores', chore.id), { [`finishedBy.${person}`]: deleteField(), doneOn: null });
+    if (once) batch.update(doc(db, 'chores', choreId), { [`finishedBy.${person}`]: deleteField(), doneOn: null });
     return batch.commit();
   },
   signOut: () => {

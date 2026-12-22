@@ -25,6 +25,10 @@ service cloud.firestore {
     match /choreLog/{id} {
       allow read, write: if isFamily();
     }
+    // The weekly star goal of each child.
+    match /goals/{id} {
+      allow read, write: if isFamily();
+    }
     // Who is in the household. Events hold only the IDs.
     match /people/{id} {
       allow read, write: if isFamily();

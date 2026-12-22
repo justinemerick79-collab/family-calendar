@@ -33,7 +33,7 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
 });
 
 test('the shared lists are for the family only', async () => {
-  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog']) {
+  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'goals']) {
     await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
     await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
     for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {

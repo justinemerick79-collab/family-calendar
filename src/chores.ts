@@ -14,6 +14,8 @@ export interface Chore {
   /** For 'days': 0 is Sunday. */
   days: number[];
   part: ChorePart;
+  /** 0 to 3, for each child who does it. */
+  stars: number;
   /** The day it was made or its days were changed. Earlier dates were never missed. */
   from: Day;
   /** For 'once': who finished it, and when. The log is loaded for two weeks only. */
@@ -26,9 +28,10 @@ export type StoredChore = Pick<Chore, 'id' | 'text' | 'createdAt'> & Partial<Cho
   who?: string; repeat?: 'once' | 'daily' | 'weekly'; doneOn?: Day | null;
 };
 
-/** One finished or skipped date of a chore, for one person. */
+/** One finished or skipped date of a chore, for one person. Also a bonus star, or a week's reward that was given. */
 export interface ChoreRecord {
   id: string;
+  /** Empty for a bonus and a reward. */
   choreId: string;
   /** Whose check it is: a person, or ANYONE. */
   person: string;
@@ -36,7 +39,9 @@ export interface ChoreRecord {
   by: string[];
   due: Day | null;
   doneOn: Day;
-  state: 'done' | 'skipped';
+  state: 'done' | 'skipped' | 'bonus' | 'rewarded';
+  /** As they were at the check, so changing a chore later changes nothing that was earned. Missing before 2026-12-22. */
+  stars?: number;
   text: string;
   at: number;
 }
@@ -53,14 +58,14 @@ export function readChore(stored: StoredChore, people: Person[]): Chore {
   if (stored.when) {
     return {
       id, text, createdAt, when: stored.when, people: stored.people ?? [], date: stored.date ?? null, days: stored.days ?? [],
-      part: stored.part ?? 'any', from: stored.from ?? toDay(new Date(createdAt)), finishedBy: stored.finishedBy ?? {},
+      part: stored.part ?? 'any', stars: stored.stars ?? 1, from: stored.from ?? toDay(new Date(createdAt)), finishedBy: stored.finishedBy ?? {},
     };
   }
   const name = stored.who?.trim() ?? '';
   const person = people.find((p) => p.name.toLowerCase() === name.toLowerCase());
   const when = stored.repeat === 'daily' ? 'days' : stored.repeat === 'weekly' ? 'week' : 'once';
   return {
-    id, createdAt, when, date: null, part: 'any', from: toDay(new Date(createdAt)),
+    id, createdAt, when, date: null, part: 'any', stars: 1, from: toDay(new Date(createdAt)),
     text: name && !person ? `${name}: ${text}` : text,
     people: person ? [person.id] : [],
     days: when === 'days' ? EVERY_DAY : [],

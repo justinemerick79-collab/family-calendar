@@ -1,6 +1,6 @@
 import type { CalEvent, SaveRequest } from '../functions/src/types';
 import type { Category } from './categories';
-import type { Chore, ChoreRecord } from './chores';
+import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
 import type { ListName, Lists } from './lists';
 
@@ -17,8 +17,8 @@ export interface Backend {
   changeItem<N extends ListName>(name: N, id: string, change: Partial<Omit<Lists[N], 'id'>>): Promise<void>;
   removeItems(name: ListName, ids: string[]): Promise<void>;
   watchChoreLog(since: Day, onChange: (records: ChoreRecord[]) => void, onError: (message: string) => void): () => void;
-  /** Saves the record and, for a one-time chore, marks the chore itself, both or neither. */
-  checkChore(chore: Chore, record: ChoreRecord): Promise<void>;
-  uncheckChore(chore: Chore, record: Pick<ChoreRecord, 'id' | 'person'>): Promise<void>;
+  /** `once` = the record is for a one-time chore, which is marked too: both or neither. */
+  saveRecord(record: ChoreRecord, once: boolean): Promise<void>;
+  removeRecord(record: Pick<ChoreRecord, 'id' | 'person' | 'choreId'>, once: boolean): Promise<void>;
   signOut(): void;
 }

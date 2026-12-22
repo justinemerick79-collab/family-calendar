@@ -1,7 +1,7 @@
 import type { CalEvent, EventDraft } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
-import { EVERY_DAY, type ChoreRecord } from './chores';
+import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
 import type { ListName, Lists } from './lists';
 import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
 
@@ -68,8 +68,9 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'c2', text: 'Water the plants', who: '', repeat: 'weekly', doneOn: null, createdAt: 2 },
     { id: 'c3', text: 'Fix the gate latch', people: ['sam'], when: 'once', date: null, createdAt: 3 },
     { id: 'c4', text: 'Set the table', people: ['alex', 'sam'], when: 'days', days: EVERY_DAY, part: 'evening', from: week, createdAt: 4 },
-    { id: 'c5', text: 'Return the library books', people: ['alex'], when: 'once', date: addDays(today, -1), createdAt: 5 },
+    { id: 'c5', text: 'Return the library books', people: ['alex'], when: 'once', date: addDays(today, -1), stars: 2, createdAt: 5 },
   ],
+  goals: [{ id: `alex_${choreWeek(today)}`, personId: 'alex', from: choreWeek(today), stars: 5, reward: 'Pick the movie', paused: false }],
   people: [
     { id: 'sam', name: 'Sam', kind: 'adult', color: 5, removed: false, createdAt: 1 },
     { id: 'alex', name: 'Alex', kind: 'child', color: 3, removed: false, createdAt: 2 },
@@ -79,7 +80,10 @@ const lists: { [N in ListName]: Lists[N][] } = {
 const watchers = new Map<ListName, (items: never[]) => void>();
 const announce = (name: ListName) => watchers.get(name)?.([...lists[name]] as never[]);
 
-let log: ChoreRecord[] = [];
+const earlier = (id: string, choreId: string, day: Day, text: string, state: ChoreRecord['state'] = 'done'): ChoreRecord =>
+  ({ id, choreId, person: 'alex', by: ['alex'], due: day, doneOn: day, state, stars: 1, text, at: toDate(day).getTime() });
+let log = [-2, -1].map((n) => addDays(today, n)).map((day) => earlier(`c1_alex_${day}`, 'c1', day, 'Feed the cat'));
+log.push(earlier('bonus1', '', addDays(today, -1), 'Helped a friend', 'bonus'));
 let notifyLog: ((records: ChoreRecord[]) => void) | undefined;
 function finish(id: string, change: (finishedBy: Record<string, Day>) => void) {
   lists.chores = lists.chores.map((c) => {
@@ -97,15 +101,15 @@ export const demo: Backend = {
     onChange(log);
     return () => (notifyLog = undefined);
   },
-  async checkChore(chore, record) {
+  async saveRecord(record, once) {
     log = [...log.filter((r) => r.id !== record.id), record];
     notifyLog?.(log);
-    if (chore.when === 'once') finish(chore.id, (by) => (by[record.person] = record.doneOn));
+    if (once) finish(record.choreId, (by) => (by[record.person] = record.doneOn));
   },
-  async uncheckChore(chore, { id, person }) {
+  async removeRecord({ id, person, choreId }, once) {
     log = log.filter((r) => r.id !== id);
     notifyLog?.(log);
-    if (chore.when === 'once') finish(chore.id, (by) => delete by[person]);
+    if (once) finish(choreId, (by) => delete by[person]);
   },
   watchList(name, onChange) {
     watchers.set(name, onChange as (items: never[]) => void);
@@ -113,7 +117,8 @@ export const demo: Backend = {
     return () => watchers.delete(name);
   },
   async addItem(name, item) {
-    (lists[name] as unknown[]).push(item);
+    // As in Firestore, the same ID writes over the old one.
+    (lists as Record<ListName, { id: string }[]>)[name] = [...lists[name].filter((i) => i.id !== item.id), item];
     announce(name);
   },
   async changeItem(name, id, change) {

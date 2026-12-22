@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { EVERY_DAY, PARTS, type Chore, type StoredChore } from './chores';
 import { daysFrom, format, type Day } from './dates';
-import { Who } from './People';
+import { PeopleContext, Who } from './People';
 import { DateField } from './Pickers';
 import { Sheet } from './Sheet';
 
@@ -28,11 +28,15 @@ export function ChoreSheet({ chore, today, isOld, onClose, onSave, onRemove, onS
   const [date, setDate] = useState(chore ? chore.date : today);
   const [days, setDays] = useState(chore?.days ?? []);
   const [part, setPart] = useState<Chore['part']>(chore?.part ?? 'any');
+  const [stars, setStars] = useState(chore?.stars ?? 1);
+  // Only children have stars, and a child can take a chore for anyone.
+  const children = useContext(PeopleContext).filter((p) => p.kind === 'child' && !p.removed);
+  const givesStars = children.some((p) => people.length === 0 || people.includes(p.id));
   const ready = text.trim() !== '' && (when !== 'days' || days.length > 0);
   const save = () => {
     const moved = !chore || when !== chore.when || (when === 'once' && date !== chore.date) || (when === 'days' && !same(days, chore.days));
     onSave({
-      text: text.trim(), people, when, part, date: when === 'once' ? date : null, days: when === 'days' ? days : [],
+      text: text.trim(), people, when, part, stars, date: when === 'once' ? date : null, days: when === 'days' ? days : [],
       // New days start today: nothing was missed before. Otherwise leave the checks alone, because another device can add one now.
       ...(moved ? { from: today, finishedBy: {} } : isOld && { from: chore.from, finishedBy: chore.finishedBy }),
     });
@@ -65,6 +69,13 @@ export function ChoreSheet({ chore, today, isOld, onClose, onSave, onRemove, onS
           {PARTS.map(([value, label]) => <button key={value} aria-pressed={part === value} onClick={() => setPart(value)}>{label}</button>)}
         </div>
       </div>
+      {givesStars && (
+        <div className="field" role="group" aria-label="Stars">Stars
+          <div className="options">
+            {[0, 1, 2, 3].map((n) => <button key={n} aria-pressed={stars === n} onClick={() => setStars(n)}>{n}</button>)}
+          </div>
+        </div>
+      )}
       {chore && (
         <div className="row">
           {onSkip && <button onClick={onSkip}>Skip this time</button>}

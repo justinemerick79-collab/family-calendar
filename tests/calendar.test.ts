@@ -5,6 +5,7 @@ import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, to
 import { badgeText } from '../src/badges';
 import { choreWeek, checksOf, EVERY_DAY, inOrder, isFinished, isLater, readChore, recordId, turnFor, type Chore, type ChoreRecord } from '../src/chores';
 import type { Person } from '../src/lists';
+import { goalFor, rewardId, rewardOwed, starsByDay, weekTotal, type Goal } from '../src/stars';
 
 // Run with TZ=America/Los_Angeles (see package.json) so clock changes are covered.
 const timed = (start: string, end: string, more: Partial<CalEvent> = {}): CalEvent => ({
@@ -114,7 +115,7 @@ test('people travel as IDs in a hidden field, and are never lost by accident', (
 });
 
 const person = (name: string, more: Partial<Person> = {}): Person => ({ id: name.toLowerCase(), name, kind: 'child', color: 1, removed: false, createdAt: 0, ...more });
-const chore = (more: Partial<Chore>): Chore => ({ id: 'c', text: 'x', people: ['alex'], when: 'days', date: null, days: [], part: 'any', from: '2026-01-01', finishedBy: {}, createdAt: 0, ...more });
+const chore = (more: Partial<Chore>): Chore => ({ id: 'c', text: 'x', people: ['alex'], when: 'days', date: null, days: [], part: 'any', stars: 1, from: '2026-01-01', finishedBy: {}, createdAt: 0, ...more });
 const logOf = (c: Chore, due: string | null, doneOn: string, state: ChoreRecord['state'] = 'done') => {
   const id = recordId(c, 'alex', due);
   return new Map([[id, { id, choreId: c.id, person: 'alex', by: ['alex'], due, doneOn, state, text: c.text, at: 0 }]]);
@@ -184,4 +185,32 @@ test('chores made before people were added are read correctly', () => {
   expect(readChore({ ...old, who: 'Uncle', repeat: 'weekly', doneOn: null }, people)).toMatchObject({ people: [], when: 'week', text: 'Uncle: Feed the cat' });
   expect(readChore({ ...old, who: '', repeat: 'once', doneOn: '2026-12-02' }, people)).toMatchObject({ when: 'once', date: null, finishedBy: { any: '2026-12-02' } });
   expect(checksOf(chore({ people: ['old'] }), people)).toEqual(['any']);
+});
+
+const star = (doneOn: string, more: Partial<ChoreRecord> = {}): ChoreRecord =>
+  ({ id: doneOn, choreId: 'c', person: 'alex', by: ['alex'], due: doneOn, doneOn, state: 'done', stars: 1, text: 'x', at: 0, ...more });
+
+test('stars count from Monday to Sunday, on the day a chore was finished', () => {
+  // Due on Sunday the 27th, finished on Monday the 28th.
+  const records = [star('2026-12-21'), star('2026-12-27', { stars: 2 }), star('2026-12-28', { due: '2026-12-27', stars: 3 })];
+  expect(['2026-12-21', '2026-12-28', '2027-01-04'].map((week) => weekTotal(records, 'alex', week))).toEqual([3, 3, 0]);
+  expect(starsByDay(records, 'alex', '2026-12-21').map((d) => d.stars)).toEqual([1, 0, 0, 0, 0, 0, 2]);
+});
+
+test('only the child who did it gets stars, and only for done chores and bonuses', () => {
+  const day = '2026-12-21';
+  const records = [star(day, { person: 'any', by: ['sam'], stars: 2 }), star(day, { state: 'skipped', by: [] }), star(day, { state: 'bonus', choreId: '' }), star(day, { state: 'rewarded', stars: 0 }), star(day, { stars: undefined })];
+  expect([weekTotal(records, 'alex', day), weekTotal(records, 'sam', day)]).toEqual([1, 2]);
+});
+
+test('a new goal does not change the weeks before it', () => {
+  const goal = (from: string, stars: number, paused = false): Goal => ({ id: from, personId: 'alex', from, stars, reward: 'Movie', paused });
+  const goals = [goal('2026-12-28', 20), goal('2026-12-14', 1)];
+  expect(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'].map((week) => goalFor(goals, 'alex', week)?.stars)).toEqual([undefined, 1, 1, 20, 20]);
+  const records = [star('2026-12-22')];
+  expect(rewardOwed(records, goals, 'alex', '2026-12-21')).toMatchObject({ stars: 1 });
+  expect(rewardOwed(records, goals, 'alex', '2026-12-28')).toBeNull();
+  const given = { ...star('2026-12-28', { state: 'rewarded' }), id: rewardId('alex', '2026-12-21') };
+  expect(rewardOwed([...records, given], goals, 'alex', '2026-12-21')).toBeNull();
+  expect(rewardOwed(records, [goal('2026-12-14', 1, true)], 'alex', '2026-12-21')).toBeNull();
 });
