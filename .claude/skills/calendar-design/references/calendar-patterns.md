@@ -56,6 +56,13 @@ The parts are in `src/`. Change the part, and do not make a second one.
 - A list from the rail takes the place of the calendar. The clock and "Today" stay. The sidebar also has the lists, for a quick look.
 - The wall goes back to the calendar after 3 minutes without a touch, but never while a form or the keyboard is open.
 
+## One person (`PersonPicker` in `People.tsx`)
+
+- A row of names with "Everyone" first. One person at a time. The person's items show with the ones for the whole family or "Anyone".
+- It filters events and chores, never groceries, notes or the "Who" choices. "Today" says whose it is.
+- Something that was just saved is never hidden: the view goes back to "Everyone".
+- The wall goes back to "Everyone" after 3 minutes without a touch.
+
 ## Timer (`Timer.tsx`)
 
 - The "Timer" button opens the choices as a pop-out in the center. The running timer is one target under the date and above "Today", or a disc above the bottom bar on a phone. A tap on it opens the pop-out with Pause, "Add 1 minute" and Stop.

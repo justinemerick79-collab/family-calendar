@@ -10,6 +10,25 @@ const BADGE_COLORS = ['Red', 'Orange', 'Green', 'Teal', 'Blue', 'Indigo', 'Purpl
 /** Everyone who was ever added, so that old events keep their badges. */
 export const PeopleContext = createContext<Person[]>([]);
 
+/** The one person whose events and chores show, or null for everyone. */
+export const OnlyContext = createContext<{ only: Person | null; show: (id: string | null) => void }>({ only: null, show: () => {} });
+
+/** An item with no people is for the whole family, so everyone sees it. */
+export const isFor = (ids: string[] | undefined, only: Person | null) => !only || !ids?.length || ids.includes(only.id);
+
+/** One tap shows one person, with the items for the whole family. */
+export function PersonPicker() {
+  const people = useContext(PeopleContext).filter((p) => !p.removed).sort(byAge);
+  const { only, show } = useContext(OnlyContext);
+  if (people.length < 2) return null;
+  return (
+    <div className="picker-people" role="group" aria-label="Show">
+      <button aria-pressed={!only} onClick={() => show(null)}>Everyone</button>
+      {people.map((p) => <button key={p.id} aria-pressed={only?.id === p.id} onClick={() => show(p.id)}><Badge person={p} />{p.name}</button>)}
+    </div>
+  );
+}
+
 export const byAge = (a: Person, b: Person) => a.createdAt - b.createdAt;
 const known = (people: Person[], ids: string[] = []) => people.filter((p) => ids.includes(p.id)).sort(byAge);
 

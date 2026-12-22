@@ -95,6 +95,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   `extendedProperties.shared.people`; none means the whole family. A save without `people` leaves them alone. A removed person is
   only marked, so old events keep the badge. Tested 2026-12-22: the field survives edits in Google Calendar, but "All events" with a
   new time resets a date that had other people.
+- One person's view is only a filter in the app (`isFor` and `OnlyContext` in `src/People.tsx`). It is not saved. No people on an item means everyone sees it.
 - The timer (`src/Timer.tsx`) belongs to one device and is kept in its local storage. It holds back automatic updates.
   It sits under the date in the sidebar (a small disc on phones) and has no buttons there. The choices and all controls are in a pop-out in the center.
 - Chores: all rules are in `src/chores.ts` (pure). Each finished or skipped date is a record in Firestore `choreLog`, with an ID made

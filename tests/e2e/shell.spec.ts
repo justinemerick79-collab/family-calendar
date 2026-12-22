@@ -48,3 +48,13 @@ test('no part of a phone form is under the bottom bar', async ({ app, page }) =>
   const top = await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight - 20)?.closest('.rail'));
   expect(top).toBeNull();
 });
+
+test('a busy day in the week of a laptop scrolls, and no card is cut', async ({ app, page }) => {
+  if (!app.isWall) return;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await app.open();
+  await page.getByRole('button', { name: 'Week', exact: true }).click();
+  const chips = page.locator('.week .chip');
+  await expect(chips.filter({ hasText: 'Dentist' })).toBeVisible();
+  expect(await chips.evaluateAll((all) => all.filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
+});

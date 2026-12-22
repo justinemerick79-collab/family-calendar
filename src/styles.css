@@ -147,6 +147,7 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .toolbar h1 { flex: 1; font-size: 2.1rem; line-height: 1.1; white-space: nowrap; }
 .group { display: flex; gap: 0.35rem; }
+.picker-people { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 /* One choice of two, in one shape. */
 .segmented { gap: 0; border-radius: 999px; background: var(--raised); }
 .banner { background: var(--warning); border: 2px solid var(--danger); border-radius: 14px; padding: 0.6rem 1rem; }
@@ -210,7 +211,12 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .past .week-head { color: var(--quiet); }
 .today .week-head b { display: inline-grid; place-content: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .week-day .cards { padding: 0.35rem; overflow-y: auto; }
-.cards { display: grid; gap: 0.4rem; align-content: start; }
+/* max-content: a full day scrolls, and never presses its cards together. */
+.cards { display: grid; grid-auto-rows: max-content; gap: 0.4rem; align-content: start; container-type: inline-size; }
+@container (max-width: 9rem) {
+  .chip:not(.compact) { padding: 0.35rem 0.5rem; font-size: 0.88rem; }
+  .chip:not(.compact) > .badges { float: none; margin: 0 0 0.25em; }
+}
 
 /* Sidebar */
 .clock { font-size: 5.6rem; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -353,6 +359,9 @@ textarea { resize: none; }
 /* Laptops and tablets: everything scaled down. */
 @media (max-width: 2600px) {
   :root { --sidebar-width: 26%; --rail-width: 92px; font-size: 18px; --touch: 48px; --gap: 14px; }
+  /* No room next to the title, so the names have their own row. */
+  .toolbar .picker-people { order: 1; flex-basis: 100%; }
+  .week-head { padding: 0.4rem 0.5rem; font-size: 1.1rem; }
   .rail button { font-size: 0.8rem; }
   .sheet { width: min(1100px, 100%); }
   .clock, .timer-digits { font-size: 3.6rem; }
@@ -383,7 +392,8 @@ textarea { resize: none; }
   .toolbar { gap: 0.5rem; }
   .toolbar h1 { flex-basis: 100%; font-size: 1.6rem; }
   .toolbar .group:last-child { margin-left: auto; }
-  .toolbar button { padding: 0 0.7rem; }
+  .toolbar button, .picker-people button { padding: 0 0.7rem; }
+  .lists-part .picker-people { margin-bottom: var(--gap); }
   .sidebar { display: block; border: 0; }
   .layout[data-section='lists'] .sidebar { min-height: 80dvh; }
   .clock { display: none; }

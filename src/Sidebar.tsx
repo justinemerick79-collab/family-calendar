@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { eventsOn, format, toDay } from './dates';
 import { EventChip } from './EventChip';
+import { OnlyContext, PersonPicker } from './People';
 import { SharedList } from './SharedList';
 import type { ListName } from './lists';
 
@@ -22,6 +23,7 @@ interface Props {
 
 /** Clock, the timer while it runs, today's events and, next to the calendar, one shared list at a time. */
 export function Sidebar({ backend, now, events, onEvent, list, onList, showList, timer }: Props) {
+  const { only } = useContext(OnlyContext);
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
   // Finished events make way for what is still to come.
@@ -32,7 +34,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
         <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
         <p className="date">{format(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
         {timer}
-        <h2>Today</h2>
+        <h2>Today{only && ` for ${only.name}`}</h2>
         <div className="cards">
           {todays.map((e) => (
             <EventChip key={e.id} event={e} now={now} onClick={() => onEvent(e)} />
@@ -46,6 +48,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
             <button key={name} aria-pressed={list === name} onClick={() => onList(name)}>{label}</button>
           ))}
         </div>
+        {list === 'chores' && <div className="phone-only"><PersonPicker /></div>}
         <SharedList backend={backend} now={now} list={list} />
       </div>}
     </aside>

@@ -15,7 +15,8 @@ interface Props {
   event: CalEvent | null;
   day: Day;
   onClose: () => void;
-  onChanged: () => void;
+  /** After a save, with the people of the event. */
+  onChanged: (people?: string[]) => void;
 }
 
 const REPEATS: [Exclude<Repeat, 'custom'>, string][] = [
@@ -65,7 +66,7 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
       const moved = series && form.startDay !== formFromEvent(event!).startDay;
       if (event && !moved && form.repeat === (series ?? event).repeat) delete draft.repeat;
       await backend.saveEvent({ id: series?.id ?? id, isNew: !event, draft });
-      onChanged();
+      onChanged(form.people);
     });
 
   const remove = (target: string) =>

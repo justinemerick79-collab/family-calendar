@@ -4,7 +4,7 @@ import { ANYONE, checksOf, choreWeek, inOrder, isFinished, isLater, PARTS, readC
 import { ChoreSheet, scheduleOf } from './ChoreSheet';
 import { addDays, toDay, type Day } from './dates';
 import { newItemId, type Person } from './lists';
-import { Badge, byAge, PeopleContext, PeopleButtons } from './People';
+import { Badge, byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
 import { Sheet } from './Sheet';
 import { goalFor, rewardOwed, type Goal } from './stars';
 import { rewardRecord, starCount, StarRow, StarSheet } from './StarSheet';
@@ -18,6 +18,7 @@ const NO_GOALS: Goal[] = [];
 
 export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const people = useContext(PeopleContext);
+  const { only, show } = useContext(OnlyContext);
   const { items, error, run } = useList(backend, 'chores');
   const goalList = useList(backend, 'goals');
   const goals = goalList.items ?? NO_GOALS;
@@ -54,10 +55,10 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const chores = (items ?? []).map((c) => readChore(c, people));
   const log = new Map(records?.map((r) => [r.id, r]));
   const present = people.filter((p) => !p.removed);
-  const groups = [...present].sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
+  const groups = present.filter((p) => isFor([p.id], only)).sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
   const turnsOf = (person: string) =>
     chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log) ?? []).sort(inOrder(now));
-  const shown = [...groups.map((p) => ({ person: p as Person | null, turns: turnsOf(p.id) })), { person: null, turns: turnsOf(ANYONE) }].filter((g) => g.turns.length > 0 || g.person?.kind === 'child');
+  const shown = [...groups.map((p) => ({ person: p as Person | null, turns: turnsOf(p.id) })), { person: null, turns: turnsOf(ANYONE) }].filter((g) => g.turns.length > 0 || g.person?.kind === 'child' || (only && g.person));
   const children = groups.filter((p) => p.kind === 'child');
   const child = children.find((p) => p.id === starsOf);
   const hasStars = (person: Person | null) => person?.kind === 'child' && !goalFor(goals, person.id, week)?.paused;
@@ -85,6 +86,8 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   };
   const save = (fields: Omit<StoredChore, 'id' | 'createdAt'>) => {
     run(editing!.chore ? backend.changeItem('chores', editing!.chore.id, fields) : backend.addItem('chores', { id: newItemId(), createdAt: Date.now(), ...fields }));
+    // What was just saved must not be hidden.
+    if (!isFor(fields.people, only)) show(null);
     setEditing(null);
   };
 
