@@ -331,14 +331,9 @@ textarea { resize: none; }
 .phone-only { display: none; }
 .timer-over { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: var(--gap); background: var(--overlay); }
 .timer-pop { width: min(38rem, 100%); max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--gap); padding: calc(var(--gap) * 1.5); border-radius: 28px; background: var(--panel); box-shadow: var(--sheet-shadow); outline: none; overflow-y: auto; }
-.timer > header { align-self: stretch; display: flex; justify-content: space-between; align-items: center; }
+.timer-pop > header { align-self: stretch; display: flex; justify-content: space-between; align-items: center; }
 .timer-pop > .row { justify-content: center; }
 .timer-pop > .timer-face { flex: none; width: min(100%, 55dvh); }
-.timer-card { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.6rem 1.2rem; padding: var(--gap) calc(var(--gap) * 1.5); border-top: 2px solid var(--line); }
-.timer-card > header, .timer-card > .timer-choose, .timer-card > [role='status'] { grid-column: 1 / -1; }
-.timer-card > .timer-face { grid-row: span 2; width: 210px; height: 210px; }
-.timer-card > .row { gap: 0.4rem; }
-.sidebar:has(.timer-card) .today-part { max-height: 40%; }
 .timer-face { display: block; max-width: 100%; }
 .timer-back { fill: var(--panel); stroke: var(--edge); stroke-width: 2; }
 .timer-red { fill: var(--timer); }
@@ -350,7 +345,10 @@ textarea { resize: none; }
 .timer-presets b { margin-right: 0.25em; font-size: 1.5em; }
 .timer-own { display: flex; align-items: center; gap: 0.5rem; }
 .timer-own output { min-width: 3.6em; text-align: center; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.timer-small button { padding: 0.3rem 0.5rem; background: var(--panel); font-weight: 700; font-variant-numeric: tabular-nums; }
+.timer-small { width: 100%; display: flex; align-items: center; gap: 1.2rem; margin: -0.6rem 0 1.4rem; padding: 0.6rem 1rem; border-radius: 28px; text-align: left; }
+.timer-small .timer-face { width: 130px; height: 130px; }
+.timer-small small { display: block; margin-top: 0.3em; color: var(--quiet); font-size: 1.1rem; font-weight: 600; }
+.sidebar:has(.timer-small) .today-part { max-height: 60%; }
 
 /* Laptops and tablets: everything scaled down. */
 @media (max-width: 2600px) {
@@ -358,9 +356,8 @@ textarea { resize: none; }
   .rail button { font-size: 0.8rem; }
   .sheet { width: min(1100px, 100%); }
   .clock, .timer-digits { font-size: 3.6rem; }
-  .timer-card > .timer-face { grid-row: auto; width: 84px; height: 84px; }
-  .timer-card > .row { grid-column: 1 / -1; }
-  .timer-card > .row button { padding: 0 0.7rem; }
+  .timer-small .timer-face { width: 76px; height: 76px; }
+  .timer-small .timer-digits { font-size: 2.8rem; }
   .keyboard-open { --keyboard: 330px; }
   .keyboard { height: 330px; }
   .keyboard button { width: 7vw; }
@@ -372,7 +369,8 @@ textarea { resize: none; }
 @media (max-width: 900px) {
   :root { font-size: 17px; --gap: 10px; }
   .layout { display: block; height: auto; padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
-  .layout[data-section='lists'] .calendar, .layout[data-section='lists'] .today-part { display: none; }
+  .layout[data-section='lists'] .calendar, .layout[data-section='lists'] .today-part > :not(.timer) { display: none; }
+  .layout[data-section='lists'] .today-part { padding: 0; }
   .layout[data-section='calendar'] .lists-part, .tabs { display: none; }
   .today-part { max-height: none; }
   .lists-part { border: 0; }
@@ -405,8 +403,10 @@ textarea { resize: none; }
   .day-number { text-align: center; }
   .week-day { border-right: 0; border-bottom: 2px solid var(--line); padding-bottom: 0.3rem; }
   .phone-only { display: block; }
-  .timer-small .timer-face { width: 56px; height: 56px; margin: auto; }
-  .timer-small { position: fixed; right: var(--gap); bottom: calc(68px + var(--gap) + env(safe-area-inset-bottom)); }
+  .timer-small .timer-face { width: 56px; height: 56px; }
+  .timer-small .timer-digits { font-size: 1rem; text-align: center; }
+  .timer-small small { margin: 0; font-size: 0.85rem; }
+  .timer-small { position: fixed; z-index: 1; width: auto; margin: 0; padding: 0.4rem 0.6rem; flex-direction: column; gap: 0.2rem; background: var(--panel); border: 2px solid var(--line); right: var(--gap); bottom: calc(68px + var(--gap) + env(safe-area-inset-bottom)); }
 
   .overlay { padding: 0; }
   .sheet { min-height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }

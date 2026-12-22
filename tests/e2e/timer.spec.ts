@@ -1,24 +1,21 @@
 import { expect, test, type App } from './app';
 
 const MINUTE = 60_000;
-const inSidebar = (app: App) => app.page.locator('.sidebar').getByRole('group', { name: 'Timer' });
 const small = (app: App) => app.page.getByRole('button', { name: /^Timer, / });
-/** The timer where it normally is: the sidebar, or the small disc of a phone. */
-const shown = (app: App) => (app.isWall ? inSidebar(app) : small(app));
 const digits = (app: App) => app.sheet().getByRole('timer');
 const part = async (app: App) => Number(await app.sheet().locator('.timer-face').getAttribute('data-part'));
 const choices = async (app: App) => {
   await app.page.getByRole('button', { name: 'Timer', exact: true }).click();
-  return app.isWall ? inSidebar(app) : app.sheet();
+  return app.sheet();
 };
 const start = async (app: App, minutes: number) => (await choices(app)).getByRole('button', { name: `Start ${minutes} minutes` }).click();
-const enlarge = async (app: App) => (app.isWall ? inSidebar(app).getByRole('button', { name: 'Make larger' }) : small(app)).click();
+const enlarge = async (app: App) => small(app).click();
 
 test('it starts small, opens as a pop-out in the center, and a touch outside makes it small again', async ({ app, page }) => {
   await app.open();
   await start(app, 15);
   await expect(app.sheet()).toHaveCount(0);
-  await expect(shown(app)).toBeInViewport();
+  await expect(small(app)).toBeInViewport();
   await enlarge(app);
   const box = (await app.sheet().boundingBox())!;
   const { width, height } = page.viewportSize()!;
@@ -27,7 +24,7 @@ test('it starts small, opens as a pop-out in the center, and a touch outside mak
   expect(box.height).toBeLessThan(height);
   await page.mouse.click(width / 2, 3);
   await expect(app.sheet()).toHaveCount(0);
-  await expect(shown(app)).toBeVisible();
+  await expect(small(app)).toBeVisible();
 });
 
 test('the numbers go clockwise, and the red goes back to 0', async ({ app }) => {
@@ -77,7 +74,7 @@ test('a small timer stays in sight and is correct after a reload', async ({ app,
   await start(app, 20);
   await page.clock.runFor(5 * MINUTE);
   await page.reload();
-  await expect(shown(app)).toBeInViewport();
+  await expect(small(app)).toBeInViewport();
   await enlarge(app);
   await expect(digits(app)).toHaveText(/^(15:00|14:5\d)$/);
 });
@@ -107,22 +104,19 @@ test('at zero it opens over a form, keeps the typed text, and closes by itself',
   await expect(up).toHaveCount(0);
   await expect(app.sheet().getByLabel('Title')).toHaveValue('Recital');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
-  await expect(shown(app)).toHaveCount(0);
+  await expect(small(app)).toHaveCount(0);
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(app.sheet()).toBeVisible();
 });
 
-test('a stop by mistake can be undone', async ({ app, page }) => {
+test('a stop clears the timer at once, and nothing is left behind', async ({ app, page }) => {
   await app.open();
   await start(app, 30);
   await enlarge(app);
   await app.sheet().getByRole('button', { name: 'Stop' }).click();
-  await page.getByRole('button', { name: 'Undo stop' }).click();
-  await expect(shown(app)).toBeVisible();
-  await enlarge(app);
-  await app.sheet().getByRole('button', { name: 'Stop' }).click();
-  await page.clock.runFor(6000);
-  await expect(page.getByRole('button', { name: 'Undo stop' })).toHaveCount(0);
+  await expect(app.sheet()).toHaveCount(0);
+  await expect(page.locator('.timer')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Undo/ })).toHaveCount(0);
 });
 
 test('a new version waits for the timer', async ({ app, page }) => {
@@ -146,16 +140,22 @@ test('a new version waits for the timer', async ({ app, page }) => {
   await expect(old).toHaveCount(0);
 });
 
-test('the timer fits the narrow sidebar of a laptop', async ({ app, page }) => {
-  if (!app.isWall) return;
-  await page.setViewportSize({ width: 1280, height: 720 });
+test('the small timer sits between the date and "Today", with nothing else to press', async ({ app }) => {
   await app.open();
-  const card = inSidebar(app);
-  const cut = () => card.evaluate((el) => [...el.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > innerWidth - 8).length);
-  await choices(app);
-  await expect(card.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
-  expect(await cut()).toBe(0);
-  await card.getByRole('button', { name: 'Start 60 minutes' }).click();
-  await expect(card.getByRole('timer')).toHaveText(/^(60:00|59:5\d)$/);
-  expect(await cut()).toBe(0);
+  await start(app, 60);
+  if (!app.isWall) return;
+  const middle = async (selector: string) => {
+    const box = (await app.page.locator(selector).boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  expect(await middle('.date')).toBeLessThan(await middle('.timer-small'));
+  expect(await middle('.timer-small')).toBeLessThan(await middle('.sidebar h2'));
+  await expect(app.page.locator('.sidebar').getByRole('button', { name: /Pause|Stop|Make/ })).toHaveCount(0);
+});
+
+test('a phone keeps the small timer while a list is open', async ({ app }) => {
+  await app.open();
+  await start(app, 20);
+  await app.openList('Groceries');
+  await expect(small(app)).toBeInViewport();
 });

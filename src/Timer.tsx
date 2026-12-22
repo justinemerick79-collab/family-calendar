@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from './Sheet';
-import { useWide } from './useWide';
 
 const KEY = 'family-calendar-timer';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const UNDO_MS = 5000;
 const PRESETS = [5, 10, 15, 20, 30, 60];
 
 /** Running (the moment it ends, so a reload keeps the time) or paused (the milliseconds that are left). */
@@ -48,16 +46,13 @@ function chime() {
   }
 }
 
-/** One countdown on this device. It stays in the sidebar, or is a small disc on a phone, and can open as a pop-out. */
+/** One countdown on this device: a disc that stays in sight. Everything else happens in the pop-out. */
 export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
-  const wide = useWide();
   const [timer, setTimer] = useState(read);
-  const [stopped, setStopped] = useState<{ timer: Countdown; at: number } | null>(null);
   const [now, setNow] = useState(Date.now);
 
   const save = useCallback((next: Countdown | null) => {
     setTimer(next);
-    setStopped(null);
     setNow(Date.now());
     try {
       if (next) localStorage.setItem(KEY, JSON.stringify(next));
@@ -67,107 +62,57 @@ export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
     }
   }, []);
 
-  const active = Boolean(stopped) || (timer !== null && 'endsAt' in timer);
+  const running = timer !== null && 'endsAt' in timer;
   useEffect(() => {
-    if (!active) return;
+    if (!running) return;
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [active]);
+  }, [running]);
 
   const left = timer && leftOf(timer, now);
   const up = left === 0;
   useEffect(() => {
     if (up) chime();
   }, [up]);
-  useEffect(() => {
-    if (timer && isOver(timer, now)) {
-      save(null);
-      onOpen(false);
-    }
-    if (stopped && now >= stopped.at + UNDO_MS) setStopped(null);
-  }, [timer, stopped, now, save, onOpen]);
-
-  const start = (minutes: number) => {
-    prepareSound();
-    save({ endsAt: Date.now() + minutes * MINUTE });
-    onOpen(false);
-  };
-  const stop = () => {
-    const at = Date.now();
+  const end = useCallback(() => {
     save(null);
-    // Undo gives back the time that was left at the tap.
-    setStopped({ timer: { left: leftOf(timer!, at) }, at });
     onOpen(false);
+  }, [save, onOpen]);
+  useEffect(() => {
+    if (timer && isOver(timer, now)) end();
+  }, [timer, now, end]);
+
+  const start = (ms: number) => {
+    prepareSound();
+    save({ endsAt: Date.now() + ms });
   };
-  const undo = () => save({ endsAt: Date.now() + leftOf(stopped!.timer, 0) });
 
-  const paused = timer !== null && 'left' in timer;
-  const controls = (
-    <>
-      {paused
-        ? <button className="primary" onClick={() => { prepareSound(); save({ endsAt: Date.now() + left! }); }}>Go on</button>
-        : <button className="primary" onClick={() => save({ left: leftOf(timer!, Date.now()) })}>Pause</button>}
-      <button onClick={stop}>Stop</button>
-    </>
-  );
-  const choose = <Choose onStart={start} onIdle={onOpen} />;
-  const undoButton = <button onClick={undo}>Undo stop</button>;
-  const popOut = (up || (open && (timer || !wide))) && (
-    <PopOut title={up ? 'Time is up' : 'Timer'} close={up || !timer ? 'Close' : 'Make small'} onClose={() => { if (up) save(null); onOpen(false); }} anywhere={up}>
-      {left === null ? choose : (
-        <>
-          <Face left={left} numbers />
-          <p className="timer-digits" role="timer">{digits(left)}</p>
-          {!up && (
-            <div className="row">
-              {controls}
-              <button disabled={left > HOUR - MINUTE} onClick={() => save('left' in timer! ? { left: left + MINUTE } : { endsAt: timer!.endsAt + MINUTE })}>Add 1 minute</button>
-            </div>
-          )}
-        </>
-      )}
-    </PopOut>
-  );
-
-  if (!wide) {
-    return (
-      <>
-        {popOut}
-        {stopped ? <div className="timer timer-small" role="status">{undoButton}</div> : left !== null && !up && (
-          <div className="timer timer-small">
-            <button onClick={() => onOpen(true)} aria-label={`Timer, ${short(left)}${paused ? ', paused' : ''}`}>
-              <Face left={left} />
-              {paused ? 'Paused' : short(left)}
-            </button>
-          </div>
-        )}
-      </>
-    );
-  }
   return (
     <>
-      {popOut}
-      {(open || stopped || timer) && !up && (
-        <section className="timer timer-card" role="group" aria-label="Timer">
-          {left !== null ? (
+      {left !== null && !up && (
+        <button className="timer timer-small" onClick={() => onOpen(true)} aria-label={`Timer, ${short(left)}${running ? '' : ', paused'}`}>
+          <Face left={left} />
+          <span className="timer-digits">{digits(left)}{!running && <small>Paused</small>}</span>
+        </button>
+      )}
+      {(up || open) && (
+        <PopOut title={up ? 'Time is up' : 'Timer'} close={up || !timer ? 'Close' : 'Make small'} onClose={up ? end : () => onOpen(false)} anywhere={up}>
+          {left === null ? <Choose onStart={(minutes) => { start(minutes * MINUTE); onOpen(false); }} onIdle={onOpen} /> : (
             <>
-              <Face left={left} />
+              <Face left={left} numbers />
               <p className="timer-digits" role="timer">{digits(left)}</p>
-              <div className="row">
-                {controls}
-                <button onClick={() => onOpen(true)}>Make larger</button>
-              </div>
-            </>
-          ) : stopped && !open ? <div role="status">{undoButton}</div> : (
-            <>
-              <header>
-                <h2>Timer</h2>
-                <button onClick={() => onOpen(false)}>Close</button>
-              </header>
-              {choose}
+              {!up && (
+                <div className="row">
+                  {running
+                    ? <button className="primary" onClick={() => save({ left: leftOf(timer, Date.now()) })}>Pause</button>
+                    : <button className="primary" onClick={() => start(left)}>Go on</button>}
+                  <button disabled={left > HOUR - MINUTE} onClick={() => save(running ? { endsAt: timer.endsAt + MINUTE } : { left: left + MINUTE })}>Add 1 minute</button>
+                  <button onClick={end}>Stop</button>
+                </div>
+              )}
             </>
           )}
-        </section>
+        </PopOut>
       )}
     </>
   );

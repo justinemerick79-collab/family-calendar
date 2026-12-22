@@ -58,7 +58,8 @@ The parts are in `src/`. Change the part, and do not make a second one.
 
 ## Timer (`Timer.tsx`)
 
-- It is small first: in the sidebar between "Today" and the lists, or a disc above the bottom bar on a phone. "Make larger" opens a pop-out in the center. The owner declined a full page.
+- The "Timer" button opens the choices as a pop-out in the center. The running timer is one target under the date and above "Today", or a disc above the bottom bar on a phone. A tap on it opens the pop-out with Pause, "Add 1 minute" and Stop.
+- No buttons and no Undo in the sidebar. The owner declined those, and a full page.
 - The numbers go clockwise, and the red shrinks back counterclockwise to 0 (owner, 2026-12-22).
 - "Time is up" is the only pop-out that opens by itself. It closes after one minute.
 

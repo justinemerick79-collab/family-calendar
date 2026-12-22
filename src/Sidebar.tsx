@@ -20,7 +20,7 @@ interface Props {
   timer: ReactNode;
 }
 
-/** Clock, today's events, the timer while it is in use, and, next to the calendar, one shared list at a time. */
+/** Clock, the timer while it runs, today's events and, next to the calendar, one shared list at a time. */
 export function Sidebar({ backend, now, events, onEvent, list, onList, showList, timer }: Props) {
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
@@ -31,6 +31,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
       <div className="today-part">
         <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
         <p className="date">{format(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        {timer}
         <h2>Today</h2>
         <div className="cards">
           {todays.map((e) => (
@@ -39,7 +40,6 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
           {events && todays.length === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
       </div>
-      {timer}
       {showList && <div className="lists-part">
         <div className="tabs" role="group" aria-label="Lists">
           {LISTS.map(([name, label]) => (

@@ -96,7 +96,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   only marked, so old events keep the badge. Tested 2026-12-22: the field survives edits in Google Calendar, but "All events" with a
   new time resets a date that had other people.
 - The timer (`src/Timer.tsx`) belongs to one device and is kept in its local storage. It holds back automatic updates.
-  It lives in the sidebar (a small disc on phones) and opens larger as a pop-out in the center, never as a full page.
+  It sits under the date in the sidebar (a small disc on phones) and has no buttons there. The choices and all controls are in a pop-out in the center.
 - Chores: all rules are in `src/chores.ts` (pure). Each finished or skipped date is a record in Firestore `choreLog`, with an ID made
   from chore, person and date, so two devices cannot count it twice. Nothing is reset by a scheduled job. A one-time chore also keeps
   `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
