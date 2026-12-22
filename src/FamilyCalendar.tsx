@@ -149,8 +149,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} />}
           </div>
         </main>}
-        <Sidebar backend={backend} now={now} events={todays.events} onEvent={views.onEvent} list={list} onList={setList} showList={!large} />
-        <Timer open={timerOpen} onOpen={setTimerOpen} />
+        <Sidebar backend={backend} now={now} events={todays.events} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={<Timer open={timerOpen} onOpen={setTimerOpen} />} />
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={shown.events ?? []} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />

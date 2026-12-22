@@ -56,6 +56,12 @@ The parts are in `src/`. Change the part, and do not make a second one.
 - A list from the rail takes the place of the calendar. The clock and "Today" stay. The sidebar also has the lists, for a quick look.
 - The wall goes back to the calendar after 3 minutes without a touch, but never while a form or the keyboard is open.
 
+## Timer (`Timer.tsx`)
+
+- It is small first: in the sidebar between "Today" and the lists, or a disc above the bottom bar on a phone. "Make larger" opens a pop-out in the center. The owner declined a full page.
+- The numbers go clockwise, and the red shrinks back counterclockwise to 0 (owner, 2026-12-22).
+- "Time is up" is the only pop-out that opens by itself. It closes after one minute.
+
 ## Lists
 
 - One tap checks an item. A checked item goes to the bottom, with a line through it. "Clear checked" removes it.

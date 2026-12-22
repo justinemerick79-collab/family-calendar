@@ -91,7 +91,9 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   await app.sheet().getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Timer' }).click();
   await check('timer choices');
-  await app.sheet().getByRole('button', { name: 'Start 15 minutes' }).click();
+  await page.getByRole('button', { name: 'Start 15 minutes' }).click();
+  await check('small timer');
+  await page.getByRole('button', { name: app.isWall ? 'Make larger' : /^Timer, / }).click();
   await check('timer');
   await app.sheet().getByRole('button', { name: 'Make small' }).click();
   for (const list of ['Groceries', 'Chores', 'Notes'] as const) {

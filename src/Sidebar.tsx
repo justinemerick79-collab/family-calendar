@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { eventsOn, format, toDay } from './dates';
@@ -16,10 +17,11 @@ interface Props {
   onList: (list: ListName) => void;
   /** False while the same list is open in the large area. */
   showList: boolean;
+  timer: ReactNode;
 }
 
-/** Clock, today's events and, next to the calendar, one shared list at a time. */
-export function Sidebar({ backend, now, events, onEvent, list, onList, showList }: Props) {
+/** Clock, today's events, the timer while it is in use, and, next to the calendar, one shared list at a time. */
+export function Sidebar({ backend, now, events, onEvent, list, onList, showList, timer }: Props) {
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
   // Finished events make way for what is still to come.
@@ -37,6 +39,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList 
           {events && todays.length === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
       </div>
+      {timer}
       {showList && <div className="lists-part">
         <div className="tabs" role="group" aria-label="Lists">
           {LISTS.map(([name, label]) => (

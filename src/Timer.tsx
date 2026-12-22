@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from './Sheet';
+import { useWide } from './useWide';
 
 const KEY = 'family-calendar-timer';
 const MINUTE = 60_000;
@@ -47,8 +48,9 @@ function chime() {
   }
 }
 
-/** One countdown on this device: large, or a small disc that stays in sight. */
+/** One countdown on this device. It stays in the sidebar, or is a small disc on a phone, and can open as a pop-out. */
 export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
+  const wide = useWide();
   const [timer, setTimer] = useState(read);
   const [stopped, setStopped] = useState<{ timer: Countdown; at: number } | null>(null);
   const [now, setNow] = useState(Date.now);
@@ -88,6 +90,7 @@ export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
   const start = (minutes: number) => {
     prepareSound();
     save({ endsAt: Date.now() + minutes * MINUTE });
+    onOpen(false);
   };
   const stop = () => {
     const at = Date.now();
@@ -98,58 +101,103 @@ export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
   };
   const undo = () => save({ endsAt: Date.now() + leftOf(stopped!.timer, 0) });
 
-  if (up || open) {
+  const paused = timer !== null && 'left' in timer;
+  const controls = (
+    <>
+      {paused
+        ? <button className="primary" onClick={() => { prepareSound(); save({ endsAt: Date.now() + left! }); }}>Go on</button>
+        : <button className="primary" onClick={() => save({ left: leftOf(timer!, Date.now()) })}>Pause</button>}
+      <button onClick={stop}>Stop</button>
+    </>
+  );
+  const choose = <Choose onStart={start} onIdle={onOpen} />;
+  const undoButton = <button onClick={undo}>Undo stop</button>;
+  const popOut = (up || (open && (timer || !wide))) && (
+    <PopOut title={up ? 'Time is up' : 'Timer'} close={up || !timer ? 'Close' : 'Make small'} onClose={() => { if (up) save(null); onOpen(false); }} anywhere={up}>
+      {left === null ? choose : (
+        <>
+          <Face left={left} numbers />
+          <p className="timer-digits" role="timer">{digits(left)}</p>
+          {!up && (
+            <div className="row">
+              {controls}
+              <button disabled={left > HOUR - MINUTE} onClick={() => save('left' in timer! ? { left: left + MINUTE } : { endsAt: timer!.endsAt + MINUTE })}>Add 1 minute</button>
+            </div>
+          )}
+        </>
+      )}
+    </PopOut>
+  );
+
+  if (!wide) {
     return (
-      <Large title={up ? 'Time is up' : 'Timer'} close={up || !timer ? 'Close' : 'Make small'} onClose={() => { if (up) save(null); onOpen(false); }} anywhere={up}>
-        {left === null ? <Choose onStart={start} /> : (
-          <>
-            <Face left={left} numbers />
-            <p className="timer-digits" role="timer">{digits(left)}</p>
-            {!up && (
-              <div className="row">
-                {'left' in timer!
-                  ? <button className="primary" onClick={() => { prepareSound(); save({ endsAt: Date.now() + left }); }}>Go on</button>
-                  : <button className="primary" onClick={() => save({ left: leftOf(timer!, Date.now()) })}>Pause</button>}
-                <button disabled={left > HOUR - MINUTE} onClick={() => save('left' in timer! ? { left: left + MINUTE } : { endsAt: timer!.endsAt + MINUTE })}>Add 1 minute</button>
-                <button onClick={stop}>Stop</button>
-              </div>
-            )}
-          </>
+      <>
+        {popOut}
+        {stopped ? <div className="timer timer-small" role="status">{undoButton}</div> : left !== null && !up && (
+          <div className="timer timer-small">
+            <button onClick={() => onOpen(true)} aria-label={`Timer, ${short(left)}${paused ? ', paused' : ''}`}>
+              <Face left={left} />
+              {paused ? 'Paused' : short(left)}
+            </button>
+          </div>
         )}
-      </Large>
+      </>
     );
   }
-  if (stopped) return <div className="timer timer-small" role="status"><button onClick={undo}>Undo stop</button></div>;
-  if (left === null) return null;
-  const paused = 'left' in timer!;
   return (
-    <div className="timer timer-small">
-      <button onClick={() => onOpen(true)} aria-label={`Timer, ${short(left)}${paused ? ', paused' : ''}`}>
-        <Face left={left} />
-        {paused ? 'Paused' : short(left)}
-      </button>
-    </div>
+    <>
+      {popOut}
+      {(open || stopped || timer) && !up && (
+        <section className="timer timer-card" role="group" aria-label="Timer">
+          {left !== null ? (
+            <>
+              <Face left={left} />
+              <p className="timer-digits" role="timer">{digits(left)}</p>
+              <div className="row">
+                {controls}
+                <button onClick={() => onOpen(true)}>Make larger</button>
+              </div>
+            </>
+          ) : stopped && !open ? <div role="status">{undoButton}</div> : (
+            <>
+              <header>
+                <h2>Timer</h2>
+                <button onClick={() => onOpen(false)}>Close</button>
+              </header>
+              {choose}
+            </>
+          )}
+        </section>
+      )}
+    </>
   );
 }
 
-/** Above an open sheet, which stays as it is behind it. `anywhere` = a touch on any part closes it. */
-function Large({ title, close, onClose, anywhere, children }: { title: string; close: string; onClose: () => void; anywhere: boolean; children: React.ReactNode }) {
+/** In the center, above an open sheet, which stays as it is behind it. `anywhere` = a touch on any part closes it, not only one outside. */
+function PopOut({ title, close, onClose, anywhere, children }: { title: string; close: string; onClose: () => void; anywhere: boolean; children: React.ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   useDialog(panel);
   return createPortal(
-    <div className="timer timer-large" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onClick={anywhere ? onClose : undefined} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <header>
-        <h2>{title}</h2>
-        <button onClick={onClose}>{close}</button>
-      </header>
-      {children}
+    <div className="timer-over" onClick={(e) => (anywhere || e.target === e.currentTarget) && onClose()}>
+      <div className="timer timer-pop" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+        <header>
+          <h2>{title}</h2>
+          <button onClick={onClose}>{close}</button>
+        </header>
+        {children}
+      </div>
     </div>,
     document.body,
   );
 }
 
-function Choose({ onStart }: { onStart: (minutes: number) => void }) {
+function Choose({ onStart, onIdle }: { onStart: (minutes: number) => void; onIdle: (open: boolean) => void }) {
   const [minutes, setMinutes] = useState(25);
+  // Choices that nobody uses make way again.
+  useEffect(() => {
+    const id = setTimeout(() => onIdle(false), MINUTE);
+    return () => clearTimeout(id);
+  }, [minutes, onIdle]);
   return (
     <div className="timer-choose">
       <div className="timer-presets" role="group" aria-label="Minutes">
@@ -166,19 +214,19 @@ function Choose({ onStart }: { onStart: (minutes: number) => void }) {
   );
 }
 
-/** The part of an hour that is left. Its edge moves clockwise to 0, as a clock hand does. */
+/** The part of an hour that is left. The numbers go around as on a clock, and the red goes back to 0. */
 function Face({ left, numbers }: { left: number; numbers?: boolean }) {
   const part = left / HOUR;
   const at = (minute: number, r: number) => {
     const angle = (minute / 60) * 2 * Math.PI;
-    return [100 - r * Math.sin(angle), 100 - r * Math.cos(angle)] as const;
+    return [100 + r * Math.sin(angle), 100 - r * Math.cos(angle)] as const;
   };
   const [x, y] = at(part * 60, 74);
   return (
     <svg className="timer-face" viewBox="0 0 200 200" aria-hidden="true" data-part={part.toFixed(4)}>
       <circle cx="100" cy="100" r="78" className="timer-back" />
       {part >= 1 ? <circle cx="100" cy="100" r="74" className="timer-red" /> : part > 0 && (
-        <path className="timer-red" d={`M100 100V26A74 74 0 ${part > 0.5 ? 1 : 0} 0 ${x} ${y}Z`} />
+        <path className="timer-red" d={`M100 100V26A74 74 0 ${part > 0.5 ? 1 : 0} 1 ${x} ${y}Z`} />
       )}
       {numbers && Array.from({ length: 12 }, (_, i) => {
         const [tx, ty] = at(i * 5, 89);
