@@ -5,6 +5,7 @@ import type { CalEvent, SaveRequest } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
+import type { Dinner } from './dinners';
 import { clearSavedEvents } from './savedEvents';
 import { auth, db, functions } from './firebase';
 import type { ListName, Lists } from './lists';
@@ -62,6 +63,18 @@ export const live: Backend = {
     batch.delete(doc(db, 'choreLog', id));
     // `doneOn` is where a chore from before 2026-12-22 keeps it.
     if (once) batch.update(doc(db, 'chores', choreId), { [`finishedBy.${person}`]: deleteField(), doneOn: null });
+    return batch.commit();
+  },
+  watchDinners: (since, onChange, onError) =>
+    onSnapshot(
+      query(collection(db, 'dinners'), where('day', '>=', since)),
+      (snap) => onChange(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Dinner)),
+      (e) => onError(e.message),
+    ),
+  saveDinners: (save, remove) => {
+    const batch = writeBatch(db);
+    save.forEach(({ id, ...fields }) => batch.set(doc(db, 'dinners', id), fields));
+    remove.forEach((day) => batch.delete(doc(db, 'dinners', day)));
     return batch.commit();
   },
   signOut: () => {

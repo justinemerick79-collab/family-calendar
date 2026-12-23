@@ -4,8 +4,10 @@ import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, type Day } from './dates';
 import { DaySheet } from './DaySheet';
+import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
+import { dinnerName, type Dinner } from './dinners';
 import { EventSheet } from './EventSheet';
-import { CalendarIcon, ChoresIcon, GroceriesIcon, MoonIcon, NotesIcon, SettingsIcon, SunIcon, TimerIcon } from './Icons';
+import { CalendarIcon, ChoresIcon, DinnerIcon, GroceriesIcon, MoonIcon, NotesIcon, SettingsIcon, SunIcon, TimerIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { isFor, OnlyContext, PeopleContext, PersonPicker } from './People';
@@ -15,19 +17,22 @@ import { SharedList } from './SharedList';
 import { LISTS, Sidebar } from './Sidebar';
 import { useLook } from './theme';
 import { Timer } from './Timer';
+import { useDinners } from './useDinners';
 import { useList } from './useList';
 import { useOnline } from './useOnline';
+import { useTemporary } from './useTemporary';
 import { useWide } from './useWide';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
-type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent } | { kind: 'new'; day: Day } | { kind: 'settings' };
+type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent } | { kind: 'new'; day: Day } | { kind: 'dinner'; day: Day } | { kind: 'meals' } | { kind: 'settings' };
 
 const NOBODY: Person[] = [];
 const LIST_ICONS = { grocery: GroceriesIcon, chores: ChoresIcon, notes: NotesIcon };
 /** The wall goes back to the calendar of everyone after this long without a touch. */
 const BACK_MS = 3 * 60_000;
+const UNDO_MS = 5000;
 
 export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [now, setNow] = useState(() => new Date());
@@ -39,13 +44,15 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [timerOpen, setTimerOpen] = useState(false);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [list, setList] = useState<ListName>('grocery');
-  // Phones show one part at a time. Bigger screens always show the sidebar, next to the calendar or one large list.
-  const [section, setSection] = useState<'calendar' | 'lists'>('calendar');
+  // Phones show one part at a time. Bigger screens always show the sidebar, next to the calendar, the dinners or one large list.
+  const [section, setSection] = useState<'calendar' | 'dinner' | 'lists'>('calendar');
   const { items: people = NOBODY } = useList(backend, 'people');
   const [onlyId, setOnlyId] = useState<string | null>(null);
   const only = people.find((p) => p.id === onlyId && !p.removed) ?? null;
   const online = useOnline();
   const large = useWide() && section === 'lists';
+  const dinners = useDinners(backend, today);
+  const [cleared, setCleared] = useTemporary<Dinner | null>(null, UNDO_MS);
   const { look, choice, choose, toggle } = useLook(now);
   const anchor = picked ?? today;
 
@@ -53,7 +60,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     const timer = setInterval(() => setNow(new Date()), 5000);
     return () => clearInterval(timer);
   }, []);
-  useWhenLeft(isWall() && (large || onlyId !== null), useCallback(() => {
+  useWhenLeft(isWall() && (section !== 'calendar' || onlyId !== null), useCallback(() => {
     setSection('calendar');
     setOnlyId(null);
   }, []));
@@ -81,12 +88,16 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const events = (shown.events ?? []).filter((e) => isFor(e.people, only));
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
+  const onDinner = (day: Day) => setOpen({ kind: 'dinner', day });
+  const dinnerError = dinners.error && <p className="banner" role="alert">Dinner: {dinners.error}</p>;
+
   return (
     <PeopleContext value={people}>
     <OnlyContext value={{ only, show: setOnlyId }}>
       <div className="layout" data-section={section}>
         <nav className="rail" aria-label="Sections">
           <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
+          <button aria-pressed={section === 'dinner'} onClick={() => setSection('dinner')}><DinnerIcon />Dinner</button>
           {LISTS.map(([name, label]) => {
             const ListIcon = LIST_ICONS[name];
             return (
@@ -114,6 +125,13 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             {list === 'chores' && <PersonPicker />}
           </header>
           <SharedList backend={backend} now={now} list={list} />
+        </main> : section === 'dinner' ? <main className="calendar board">
+          <header className="toolbar">
+            <h1>Dinner</h1>
+            <button onClick={() => setOpen({ kind: 'meals' })}>All meals</button>
+          </header>
+          {dinnerError}
+          <DinnerPlan plan={dinners} today={today} onDay={onDinner} />
         </main> : <main className="calendar">
           <header className="toolbar">
             <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : weekTitle(days)}</h1>
@@ -135,6 +153,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings"><SettingsIcon /></button>
             </div>
           </header>
+          {dinnerError}
           {!online && (
             <p className="banner" role="status">
               Offline{shown.loadedAt ? `, last updated ${lastUpdated(shown.loadedAt, today)}` : ''}. Events can’t be changed until the connection is back. Lists still work.
@@ -150,10 +169,10 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} />}
           </div>
         </main>}
-        <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={<Timer open={timerOpen} onOpen={setTimerOpen} />} />
+        <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={<Timer open={timerOpen} onOpen={setTimerOpen} />} dinners={dinners} onDinner={() => onDinner(today)} />
       </div>
       {open?.kind === 'day' && (
-        <DaySheet online={online} now={now} day={open.day} events={events} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
+        <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
       )}
       {(open?.kind === 'event' || open?.kind === 'new') && (
         <EventSheet
@@ -166,6 +185,12 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           onChanged={changed}
         />
       )}
+      {open?.kind === 'dinner' && <DinnerSheet day={open.day} today={today} plan={dinners} onClose={close} onClear={() => {
+        setCleared(dinners.dinners?.get(open.day) ?? null);
+        dinners.clear(open.day);
+      }} />}
+      {open?.kind === 'meals' && <AllMeals plan={dinners} onClose={close} />}
+      {cleared && <div className="undo over" role="status">Cleared {dinnerName(cleared, dinners.meals)}. <button onClick={() => { dinners.putBack(cleared); setCleared(null); }}>Undo</button></div>}
       {open?.kind === 'settings' && <SettingsSheet backend={backend} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
     </OnlyContext>

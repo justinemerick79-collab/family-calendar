@@ -33,7 +33,7 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
 });
 
 test('the shared lists are for the family only', async () => {
-  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'goals']) {
+  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'goals', 'dinners', 'meals']) {
     await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
     await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
     for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
@@ -59,6 +59,17 @@ test('a one-time chore keeps a separate mark for each person, and the log can be
   expect((await getDoc(chore)).data()).toEqual({ text: 'x', doneOn: null, finishedBy: { [b]: '2026-12-22' } });
   const recent = await getDocs(query(collection(db, 'choreLog'), where('doneOn', '>=', '2026-12-22')));
   expect(recent.docs.map((d) => d.data().person)).toEqual([b]);
+});
+
+test('a dinner moves in one change, and dinners can be read from a day', async () => {
+  const db = as('parent@example.com');
+  await setDoc(doc(db, 'dinners/2027-01-12'), { day: '2027-01-12', mealId: '', name: 'Leftovers' });
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'dinners/2027-01-15'), { day: '2027-01-15', mealId: '', name: 'Leftovers' });
+  batch.delete(doc(db, 'dinners/2027-01-12'));
+  await assertSucceeds(batch.commit());
+  const found = await assertSucceeds(getDocs(query(collection(db, 'dinners'), where('day', '>=', '2027-01-01'))));
+  expect(found.docs.map((d) => d.id)).toEqual(['2027-01-15']);
 });
 
 test('nobody can read or change the family list from the app', async () => {

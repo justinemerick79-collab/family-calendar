@@ -125,6 +125,7 @@ button[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); }
 .primary { background: var(--accent); color: var(--on-accent); }
 .danger { background: var(--danger); color: var(--on-danger); }
 :focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+.link { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 1rem; border-radius: 999px; background: var(--raised); color: var(--text); font-weight: 600; text-decoration: none; }
 .icon { font-size: 1.6em; line-height: 1; padding: 0 0.5rem; }
 .icon svg { display: block; margin: auto; width: 0.85em; height: 0.85em; }
 .quiet { color: var(--quiet); }
@@ -281,9 +282,21 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .reward-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 0.9rem; border-radius: 20px; background: var(--today); font-weight: 600; }
 .overdue { color: var(--danger); font-weight: 750; }
 .undo { position: sticky; bottom: 0; display: flex; align-items: center; gap: 1rem; padding: 0.4rem 0.4rem 0.4rem 1rem; border-radius: 12px; background: var(--pick); color: var(--on-pick); font-weight: 650; }
+.undo.over { position: fixed; bottom: calc(var(--gap) * 2); left: 50%; transform: translateX(-50%); }
 .undo button { background: var(--panel); color: var(--text); }
 .edit { background: none; font-size: 1.4em; padding: 0; }
 .note { width: 100%; padding: 0.8rem 1.1rem; border-radius: 20px; background: var(--note); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 550; font-size: 1.05em; }
+
+/* Dinner */
+.dinner-line { width: 100%; min-height: var(--touch); margin-bottom: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 16px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
+p.dinner-line { min-height: 0; padding: 0; }
+/* Two columns of one week each. A phone has one. */
+.dinner-days { flex: 1; display: grid; grid-auto-flow: column; grid-template: repeat(7, minmax(max-content, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 0 calc(var(--gap) * 2); }
+.dinner-days button { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); align-items: center; padding: 0.3rem 0.8rem; border-radius: 0; border-bottom: 2px solid var(--line); background: none; text-align: left; overflow-wrap: anywhere; }
+.dinner-days button.today { background: var(--today); }
+.dinner-days span { color: var(--quiet); font-weight: 550; }
+.dinner-days b { font-size: 1.25em; font-weight: 650; }
+
 /* The wall keyboard covers the lower screen, so the list being typed into moves up. */
 .keyboard-open .today-part { display: none; }
 .keyboard-open .lists-part { margin-bottom: var(--keyboard); }
@@ -375,12 +388,13 @@ textarea { resize: none; }
 @media (max-width: 900px) {
   :root { font-size: 17px; --gap: 10px; }
   .layout { display: block; height: auto; padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
-  .layout[data-section='lists'] .calendar, .layout[data-section='lists'] .today-part > :not(.timer) { display: none; }
-  .layout[data-section='lists'] .today-part { padding: 0; }
-  .layout[data-section='calendar'] .lists-part, .tabs { display: none; }
+  .layout[data-section='lists'] .calendar, .layout:not([data-section='calendar']) .today-part > :not(.timer) { display: none; }
+  .layout:not([data-section='calendar']) .today-part { padding: 0; }
+  .layout:not([data-section='lists']) .lists-part, .tabs { display: none; }
+  .dinner-days { grid-auto-flow: row; grid-template: none; }
   .today-part { max-height: none; }
   .lists-part { border: 0; }
-  .rail { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); }
+  .rail { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); }
   .rail button { gap: 1px; padding: 4px 0; min-height: 54px; }
   .rail svg { width: 24px; height: 24px; }
   .rail-tools { display: none; }
@@ -395,7 +409,7 @@ textarea { resize: none; }
   .clock { display: none; }
   .date { margin-top: 0; }
   /* The page scrolls here, not the list, so sticky does not work. */
-  .undo { position: fixed; inset: auto var(--gap) calc(68px + var(--gap) + env(safe-area-inset-bottom)); }
+  .undo, .undo.over { position: fixed; transform: none; inset: auto var(--gap) calc(68px + var(--gap) + env(safe-area-inset-bottom)); }
 
   .month { height: 58dvh; }
   .weekdays span { padding: 0; text-align: center; font-size: 0.8rem; }

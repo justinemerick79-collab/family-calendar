@@ -33,6 +33,13 @@ service cloud.firestore {
     match /people/{id} {
       allow read, write: if isFamily();
     }
+    // What is for dinner on each day, and the meals that the family makes.
+    match /dinners/{day} {
+      allow read, write: if isFamily();
+    }
+    match /meals/{id} {
+      allow read, write: if isFamily();
+    }
     match /notes/{id} {
       allow read, write: if isFamily();
     }

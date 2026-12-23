@@ -51,6 +51,11 @@ export const GroceriesIcon = () => (
     <path d="M4 9.5h16l-1.6 9a2.4 2.4 0 0 1-2.4 2H8a2.4 2.4 0 0 1-2.4-2ZM8 9.5l3-6M16 9.5l-3-6" />
   </Icon>
 );
+export const DinnerIcon = () => (
+  <Icon>
+    <path d="M7.5 3v18M4.5 3v5a3 3 0 0 0 6 0V3M17.5 21V3c-2.4 1.6-3.4 5-3.4 10h3.4" />
+  </Icon>
+);
 export const NotesIcon = () => (
   <Icon>
     <path d="M5.5 3.5h13a1.5 1.5 0 0 1 1.5 1.5v9.5l-6 6H5.5A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5ZM20 14.5h-6v6M8 8.5h8M8 12.5h4" />

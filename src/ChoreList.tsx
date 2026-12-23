@@ -10,6 +10,7 @@ import { Sheet } from './Sheet';
 import { goalFor, rewardOwed, type Goal } from './stars';
 import { rewardRecord, StarRow, StarSheet } from './StarSheet';
 import { useList } from './useList';
+import { useTemporary } from './useTemporary';
 import { isWall } from './wall';
 
 const UNDO_MS = 5000;
@@ -156,17 +157,6 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
       )}
     </section>
   );
-}
-
-/** State that goes back to `empty` this long after its last change. */
-function useTemporary<T>(empty: T, ms: number) {
-  const [value, setValue] = useState(empty);
-  useEffect(() => {
-    if (value === empty) return;
-    const id = setTimeout(() => setValue(empty), ms);
-    return () => clearTimeout(id);
-  }, [value, empty, ms]);
-  return [value, setValue] as const;
 }
 
 function useChoreLog(backend: Backend, since: Day) {

@@ -2,6 +2,7 @@ import type { CalEvent, SaveRequest } from '../functions/src/types';
 import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
+import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
 
 /** Everything the screens need from outside. The live one is live.ts; demo.ts is for local checks. */
@@ -20,5 +21,8 @@ export interface Backend {
   /** `once` = the record is for a one-time chore, which is marked too: both or neither. */
   saveRecord(record: ChoreRecord, once: boolean): Promise<void>;
   removeRecord(record: Pick<ChoreRecord, 'id' | 'person' | 'choreId'>, once: boolean): Promise<void>;
+  watchDinners(since: Day, onChange: (dinners: Dinner[]) => void, onError: (message: string) => void): () => void;
+  /** All or nothing, so that a dinner that moves cannot get lost halfway. */
+  saveDinners(save: Dinner[], remove: Day[]): Promise<void>;
   signOut(): void;
 }

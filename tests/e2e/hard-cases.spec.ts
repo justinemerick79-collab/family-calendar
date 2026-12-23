@@ -96,6 +96,16 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   await page.getByRole('button', { name: /^Timer, / }).click();
   await check('timer');
   await app.sheet().getByRole('button', { name: 'Make small' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
+  await check('dinner');
+  await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
+  await check('dinner sheet');
+  await app.sheet().getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'All meals' }).click();
+  await app.sheet().getByRole('button', { name: 'Tacos' }).click();
+  await check('meal');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   for (const list of ['Groceries', 'Chores', 'Notes'] as const) {
     await app.openList(list);
     await check(list);

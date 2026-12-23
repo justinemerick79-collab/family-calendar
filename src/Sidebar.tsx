@@ -1,11 +1,13 @@
 import { useContext, type ReactNode } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
+import { DinnerLine } from './DinnerPlan';
 import { eventsOn, longDay, toDay } from './dates';
 import { EventChip } from './EventChip';
 import { OnlyContext, PersonPicker } from './People';
 import { SharedList } from './SharedList';
 import type { ListName } from './lists';
+import type { Dinners } from './useDinners';
 
 export const LISTS = [['grocery', 'Groceries'], ['chores', 'Chores'], ['notes', 'Notes']] as const;
 
@@ -19,10 +21,12 @@ interface Props {
   /** False while the same list is open in the large area. */
   showList: boolean;
   timer: ReactNode;
+  dinners: Dinners;
+  onDinner: () => void;
 }
 
-/** Clock, the timer while it runs, today's events and, next to the calendar, one shared list at a time. */
-export function Sidebar({ backend, now, events, onEvent, list, onList, showList, timer }: Props) {
+/** Clock, the timer while it runs, today's dinner and events and, next to the calendar, one shared list at a time. */
+export function Sidebar({ backend, now, events, onEvent, list, onList, showList, timer, dinners, onDinner }: Props) {
   const { only } = useContext(OnlyContext);
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
@@ -35,6 +39,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
         <p className="date">{longDay(today)}</p>
         {timer}
         <h2>Today{only && ` for ${only.name}`}</h2>
+        <DinnerLine day={today} plan={dinners} onOpen={onDinner} />
         <div className="cards">
           {todays.map((e) => (
             <EventChip key={e.id} event={e} now={now} onClick={() => onEvent(e)} />

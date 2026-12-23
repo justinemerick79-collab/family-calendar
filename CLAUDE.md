@@ -66,7 +66,7 @@ React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `fu
 ```bash
 npm run dev                         # local app
 npm run build                       # type check and build to dist/
-npm test                            # calendar and date logic
+npm test                            # calendar, date and dinner logic
 npm run test:rules                  # Firestore rules and hosting settings, in the emulators (needs Java and a build)
 npm run test:e2e                    # browser tests with the demo data, wall and phone (needs Chrome)
 npm run qa                          # the checks that the staged files need; --full for all, --level to see the level
@@ -104,6 +104,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Stars: all sums are in `src/stars.ts` (pure), counted from `choreLog` and never saved as a total. A check saves its stars, so changing a
   chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly
   reward and its price in stars, from that week on, until a newer one. On screen it is always "reward", never "goal"; it can be empty. The wall hides the parent's buttons; that is not a lock.
+- Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
+  so a day has one dinner. `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
+  event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
 - The week for chores and stars starts on **Monday**. The calendar starts on Sunday.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
   server can have the new page without its files. `tests/hosting.test.ts` checks this.

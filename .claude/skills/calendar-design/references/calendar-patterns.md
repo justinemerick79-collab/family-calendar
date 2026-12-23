@@ -63,6 +63,12 @@ The parts are in `src/`. Change the part, and do not make a second one.
 - Something that was just saved is never hidden: the view goes back to "Everyone".
 - The wall goes back to "Everyone" after 3 minutes without a touch.
 
+## Dinner (`DinnerPlan.tsx`)
+
+- One line under "Today", above the events, and at the top of a day's sheet. It shows in each person's view. Month and week have no dinners (owner, 2026-12-22).
+- The "Dinner" page has 14 days, today first: two columns of one week, or one column on a phone. A tap on a day opens its sheet.
+- A dinner has no category color, because it is not an event. "Move" says "Swaps with …" before the tap. "Clear" has an Undo bar.
+
 ## Timer (`Timer.tsx`)
 
 - The "Timer" button opens the choices as a pop-out in the center. The running timer is one target under the date and above "Today", or a disc above the bottom bar on a phone. A tap on it opens the pop-out with Pause, "Add 1 minute" and Stop.

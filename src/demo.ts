@@ -2,6 +2,7 @@ import type { CalEvent, EventDraft } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
+import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
 import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
 
@@ -75,6 +76,11 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'sam', name: 'Sam', kind: 'adult', color: 5, removed: false, createdAt: 1 },
     { id: 'alex', name: 'Alex', kind: 'child', color: 3, removed: false, createdAt: 2 },
   ],
+  meals: [
+    { id: 'm1', name: 'Tacos', link: 'https://example.com/tacos', removed: false, createdAt: 1 },
+    { id: 'm2', name: 'Pizza', link: '', removed: false, createdAt: 2 },
+    { id: 'm3', name: 'Chicken and rice', link: '', removed: false, createdAt: 3 },
+  ],
   notes: [{ id: 'n1', text: 'Wifi for guests is on the fridge.\nSpare key: ask next door.', updatedAt: 1 }],
 };
 const watchers = new Map<ListName, (items: never[]) => void>();
@@ -84,6 +90,9 @@ const earlier = (id: string, choreId: string, day: Day, text: string, state: Cho
   ({ id, choreId, person: 'alex', by: ['alex'], due: day, doneOn: day, state, stars: 1, text, at: toDate(day).getTime() });
 let log = [-2, -1].map((n) => addDays(today, n)).map((day) => earlier(`c1_alex_${day}`, 'c1', day, 'Feed the cat'));
 log.push(earlier('bonus1', '', addDays(today, -1), 'Helped a friend', 'bonus'));
+const dinnerOn = (n: number, mealId: string, name: string): Dinner => ({ id: addDays(today, n), day: addDays(today, n), mealId, name });
+let dinners = [dinnerOn(-1, 'm3', 'Chicken and rice'), dinnerOn(0, 'm1', 'Tacos'), dinnerOn(2, 'm2', 'Pizza'), dinnerOn(3, '', 'Leftovers')];
+let notifyDinners: ((dinners: Dinner[]) => void) | undefined;
 let notifyLog: ((records: ChoreRecord[]) => void) | undefined;
 function finish(id: string, change: (finishedBy: Record<string, Day>) => void) {
   lists.chores = lists.chores.map((c) => {
@@ -128,6 +137,16 @@ export const demo: Backend = {
   async removeItems(name, ids) {
     (lists as Record<ListName, { id: string }[]>)[name] = lists[name].filter((i) => !ids.includes(i.id));
     announce(name);
+  },
+  watchDinners(_since, onChange) {
+    notifyDinners = onChange;
+    onChange(dinners);
+    return () => (notifyDinners = undefined);
+  },
+  async saveDinners(save, remove) {
+    const changed = [...save.map((d) => d.id), ...remove];
+    dinners = [...dinners.filter((d) => !changed.includes(d.id)), ...save];
+    notifyDinners?.(dinners);
   },
   async listEvents(from, to) {
     await wait();
