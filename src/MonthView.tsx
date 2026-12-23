@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { colorOf } from './categories';
-import { addDays, eventDays, eventsOn, format, type Day } from './dates';
+import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, type Day } from './dates';
 import { EventChip } from './EventChip';
 
 interface Props {
@@ -30,11 +30,11 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
           const list = eventsOn(events, day);
           const visible = linesOf(list, fits);
           const before = n % 7 ? linesOf(eventsOn(events, addDays(day, -1)), fits) : [];
-          const label = `${format(day, { weekday: 'long', month: 'long', day: 'numeric' })}, ${list.length} event${list.length === 1 ? '' : 's'}`;
+          const label = `${longDay(day)}, ${list.length} event${list.length === 1 ? '' : 's'}`;
           return (
             <div key={day} className={`cell${day.startsWith(month) ? '' : ' outside'}${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => onDay(day)}>
               <button className="day-number" aria-label={label} aria-current={day === today ? 'date' : undefined}>
-                {Number(day.slice(8))}
+                {dayOfMonth(day)}
               </button>
               <div className="chips">
                 {visible.map((e, line) => {

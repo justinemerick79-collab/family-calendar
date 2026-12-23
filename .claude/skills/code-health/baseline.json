@@ -1,5 +1,5 @@
 {
-  "gzipKb": 301,
-  "reason": "Size on 2026-12-22, before the first sweep. Most of it is the Firebase library. The font (20 KB) is now counted: the wall must show it with no connection.",
-  "sweptAt": "e3b91d73269b1a961c8e9b64dd512e6a9002e400"
+  "gzipKb": 309,
+  "reason": "Size on 2026-12-22, after the first sweep. Most of it is the Firebase library. It was 301 KB before stars, the redesign, the new timer and the view of one person.",
+  "sweptAt": "c3af21be6af98703b844869e041f0dc6a1d98307"
 }

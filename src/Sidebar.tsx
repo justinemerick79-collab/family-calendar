@@ -1,13 +1,13 @@
 import { useContext, type ReactNode } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
-import { eventsOn, format, toDay } from './dates';
+import { eventsOn, longDay, toDay } from './dates';
 import { EventChip } from './EventChip';
 import { OnlyContext, PersonPicker } from './People';
 import { SharedList } from './SharedList';
 import type { ListName } from './lists';
 
-export const LISTS: [ListName, string][] = [['grocery', 'Groceries'], ['chores', 'Chores'], ['notes', 'Notes']];
+export const LISTS = [['grocery', 'Groceries'], ['chores', 'Chores'], ['notes', 'Notes']] as const;
 
 interface Props {
   backend: Backend;
@@ -32,7 +32,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
     <aside className="sidebar">
       <div className="today-part">
         <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
-        <p className="date">{format(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <p className="date">{longDay(today)}</p>
         {timer}
         <h2>Today{only && ` for ${only.name}`}</h2>
         <div className="cards">

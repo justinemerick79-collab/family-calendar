@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { CalEvent, Repeat } from '../functions/src/types';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
-import { eventDays, format, formFromEvent, formProblem, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
+import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
 import { PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
 import { Sheet } from './Sheet';
@@ -131,8 +131,7 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
 
 function whenText(event: CalEvent) {
   const { first, last } = eventDays(event);
-  const dayText = (d: Day) => format(d, { weekday: 'long', month: 'long', day: 'numeric' });
-  const days = first === last ? dayText(first) : `${dayText(first)} to ${dayText(last)}`;
+  const days = first === last ? longDay(first) : `${longDay(first)} to ${longDay(last)}`;
   if (event.allDay) return `${days}, all day`;
   return `${days}, ${timeRange(event)}`;
 }

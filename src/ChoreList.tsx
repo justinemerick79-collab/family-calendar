@@ -1,13 +1,14 @@
-import { useContext, useEffect, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { Backend } from './backend';
-import { ANYONE, checksOf, choreWeek, inOrder, isFinished, isLater, PARTS, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
+import { ANYONE, checksOf, choreWeek, inOrder, isFinished, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
+import { ChoreGroup } from './ChoreGroup';
 import { ChoreSheet, scheduleOf } from './ChoreSheet';
 import { addDays, toDay, type Day } from './dates';
 import { newItemId, type Person } from './lists';
-import { Badge, byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
+import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
 import { Sheet } from './Sheet';
 import { goalFor, rewardOwed, type Goal } from './stars';
-import { rewardRecord, starCount, StarRow, StarSheet } from './StarSheet';
+import { rewardRecord, StarRow, StarSheet } from './StarSheet';
 import { useList } from './useList';
 import { isWall } from './wall';
 
@@ -30,27 +31,11 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const [asking, setAsking] = useState<Turn | null>(null);
   const [starsOf, setStarsOf] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [opened, setOpened] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ label: string; back: () => Promise<void> } | null>(null);
-  useEffect(() => {
-    if (!undo) return;
-    const id = setTimeout(() => setUndo(null), UNDO_MS);
-    return () => clearTimeout(id);
-  }, [undo]);
-
-  // The time of the last check. A group waits a moment before it folds, so that a wrong tap is easy to take back.
-  const [checkedAt, setCheckedAt] = useState(0);
-  useEffect(() => {
-    if (!checkedAt) return;
-    const id = setTimeout(() => setCheckedAt(0), SETTLE_MS);
-    return () => clearTimeout(id);
-  }, [checkedAt]);
   // A finished group that someone opened closes by itself, because the wall has no one to tidy it.
-  useEffect(() => {
-    if (!opened) return;
-    const id = setTimeout(() => setOpened(null), OPEN_MS);
-    return () => clearTimeout(id);
-  }, [opened]);
+  const [opened, setOpened] = useTemporary<string | null>(null, OPEN_MS);
+  // The time of the last check. A group waits a moment before it folds, so that a wrong tap is easy to take back.
+  const [checkedAt, setCheckedAt] = useTemporary(0, SETTLE_MS);
+  const [undo, setUndo] = useTemporary<{ label: string; back: () => Promise<void> } | null>(null, UNDO_MS);
 
   const chores = (items ?? []).map((c) => readChore(c, people));
   const log = new Map(records?.map((r) => [r.id, r]));
@@ -112,29 +97,22 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
       })}
       <div className="chore-groups">{items && records && goalList.items && shown.map(({ person, turns }) => {
         const key = person?.id ?? ANYONE;
-        const name = person?.name ?? 'Anyone';
-        const done = turns.filter((t) => t.done).length;
-        const canFold = turns.length > 0 && done === turns.length && !checkedAt && !undo;
-        const folded = canFold && opened !== key;
-        const current = turns.filter((t) => !isLater(t, now));
-        const later = turns.filter((t) => isLater(t, now));
-        const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} stars={hasStars(person) ? t.chore.stars : 1} onTap={() => tap(t)} onEdit={() => setEditing({ chore: t.chore, turn: t })} />)}</ul>;
+        const canFold = turns.length > 0 && turns.every((t) => t.done) && !checkedAt && !undo;
         return (
-          <div key={key} className="chore-group" role="group" aria-label={name} style={person ? { '--own': `var(--person-${person.color})` } as CSSProperties : undefined}>
-            {present.length > 0 && (
-              <h3>
-                {person && <Badge person={person} />}
-                {canFold ? <button aria-expanded={!folded} onClick={() => setOpened(folded ? key : null)}>{name}: all done<small aria-hidden="true">{folded ? '▼' : '▲'}</small></button> : <><span>{name}</span> {turns.length ? <small className="meter" style={{ '--done': `${(100 * done) / turns.length}%` } as CSSProperties}>{done} of {turns.length}</small> : <small>No chores today</small>}</>}
-              </h3>
-            )}
+          <ChoreGroup
+            key={key}
+            person={person}
+            turns={turns}
+            now={now}
+            hasTitle={present.length > 0}
+            hasStars={hasStars(person)}
+            fold={!canFold ? 'never' : opened === key ? 'open' : 'closed'}
+            onFold={(closed) => setOpened(closed ? null : key)}
+            onTap={tap}
+            onEdit={(turn) => setEditing({ chore: turn.chore, turn })}
+          >
             {person?.kind === 'child' && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
-            {!(folded && present.length > 0) && (
-              <>
-                {current.length > 0 && rows(current)}
-                {later.length > 0 && <><h4>Later today</h4>{rows(later)}</>}
-              </>
-            )}
-          </div>
+          </ChoreGroup>
         );
       })}</div>
       {items && records && (shown.length === 0 || chores.length === 0) && <p className="quiet">{chores.length ? 'No chores today.' : 'No chores yet.'}</p>}
@@ -180,32 +158,22 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   );
 }
 
+/** State that goes back to `empty` this long after its last change. */
+function useTemporary<T>(empty: T, ms: number) {
+  const [value, setValue] = useState(empty);
+  useEffect(() => {
+    if (value === empty) return;
+    const id = setTimeout(() => setValue(empty), ms);
+    return () => clearTimeout(id);
+  }, [value, empty, ms]);
+  return [value, setValue] as const;
+}
+
 function useChoreLog(backend: Backend, since: Day) {
   const [records, setRecords] = useState<ChoreRecord[]>();
   const [logError, setLogError] = useState('');
   useEffect(() => backend.watchChoreLog(since, setRecords, setLogError), [backend, since]);
   return { records, logError };
-}
-
-/** `stars` is written only when it is not the usual 1. */
-function Row({ turn: { chore, done, late, by, person }, stars, onTap, onEdit }: { turn: Turn; stars: number; onTap: () => void; onEdit: () => void }) {
-  const people = useContext(PeopleContext);
-  const part = chore.part === 'any' ? '' : PARTS.find(([p]) => p === chore.part)![1];
-  const names = person === ANYONE ? people.filter((p) => by.includes(p.id)).map((p) => p.name).join(', ') : '';
-  const overdue = late && !done;
-  const more = [part, names, stars === 1 ? '' : stars === 0 ? 'No stars' : starCount(stars)].filter(Boolean).join(' · ');
-  return (
-    <li>
-      <button className="check" role="checkbox" aria-checked={done} onClick={onTap}>
-        <span className="box" aria-hidden="true">{done && '✓'}</span>
-        <span className="text">
-          {chore.text}
-          {(overdue || more) && <small>{overdue && <b className="overdue">Overdue</b>}{overdue && more && ' · '}{more}</small>}
-        </span>
-      </button>
-      <button className="edit" aria-label={`Edit ${chore.text}`} onClick={onEdit}>⋯</button>
-    </li>
-  );
 }
 
 function WhoDidIt({ text, onClose, onChoose }: { text: string; onClose: () => void; onChoose: (person: string) => void }) {

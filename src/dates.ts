@@ -3,7 +3,7 @@ import type { CalEvent, EventDraft, Repeat } from '../functions/src/types';
 /** Days are 'YYYY-MM-DD' strings in this device's time zone. */
 export type Day = string;
 
-const pad = (n: number) => String(n).padStart(2, '0');
+export const pad = (n: number) => String(n).padStart(2, '0');
 
 export const toDay = (d: Date): Day => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const toTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -42,6 +42,11 @@ export function monthDays(day: Day): Day[] {
 }
 
 export const format = (day: Day, options: Intl.DateTimeFormatOptions) => toDate(day).toLocaleDateString('en-US', options);
+
+/** "Wednesday, January 13" */
+export const longDay = (day: Day) => format(day, { weekday: 'long', month: 'long', day: 'numeric' });
+/** 13 for January 13. */
+export const dayOfMonth = (day: Day) => Number(day.slice(8));
 
 export function formatTime(time: string): string {
   const [h, m] = time.split(':').map(Number) as [number, number];

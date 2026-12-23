@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import type { Backend } from './backend';
-import { byOpenThenOldest, newItemId, type Grocery } from './lists';
+import { newItemId } from './lists';
 import { useList } from './useList';
 
 export function GroceryList({ backend }: { backend: Backend }) {
   const { items, error, run } = useList(backend, 'grocery');
   const [text, setText] = useState('');
   const field = useRef<HTMLInputElement>(null);
-  const sorted = [...(items ?? [])].sort(byOpenThenOldest<Grocery>((i) => i.done));
+  // Still to buy first, then oldest first.
+  const sorted = [...(items ?? [])].sort((a, b) => Number(a.done) - Number(b.done) || a.createdAt - b.createdAt);
   const done = sorted.filter((i) => i.done);
 
   return (

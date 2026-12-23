@@ -106,6 +106,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p { margin: 0; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
 button, input, textarea { font: inherit; color: inherit; touch-action: manipulation; }
 button {
   min-height: var(--touch);
@@ -230,7 +231,6 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: var(--gap); border-radius: 999px; background: var(--raised); }
 .tabs button { padding: 0 0.3rem; min-width: 0; }
 .list { display: grid; gap: 0.6rem; }
-.list ul { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; border-bottom: 2px solid var(--line); }
 .add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; }
 .add-row input { margin: 0; }
@@ -267,12 +267,11 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .star-row b { animation: none; } }
 .star-total { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.4em; font-size: 1.5rem; }
 .star-total span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
-.star-week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
+.star-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
 .star-week li { display: grid; justify-items: center; padding: 0.4rem 0; border-radius: 12px; background: var(--outside); }
 .star-week li.today { background: var(--today); }
 .star-week span { color: var(--quiet); font-weight: 650; }
 .star-week b { min-height: 1.35em; font-size: 1.5rem; }
-.star-lines { list-style: none; margin: 0; padding: 0; }
 .star-lines li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: var(--touch); padding: 0.3rem 0; border-bottom: 2px solid var(--line); }
 .star-lines span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
 .star-lines small { display: block; color: var(--quiet); }
@@ -327,11 +326,9 @@ textarea { resize: none; }
 .keyboard-open { --keyboard: 500px; }
 .keyboard { position: fixed; z-index: 1; bottom: 0; left: 0; right: 0; height: 500px; padding: 12px; display: grid; gap: 10px; background: var(--panel); border-top: 2px solid var(--line); touch-action: none; }
 .keyboard > div { display: flex; justify-content: center; gap: 10px; }
-.keyboard button { border-radius: 14px; width: 140px; height: 100%; padding: 0; min-height: 0; font-size: 1.35rem; background: var(--raised); touch-action: none; }
+.keyboard button { border-radius: 14px; width: 140px; height: 100%; padding: 0; min-height: 0; font-size: 1.35rem; touch-action: none; }
 .keyboard .wide { width: 215px; }
 .keyboard .space { width: 640px; }
-.keyboard button.primary { background: var(--accent); }
-.keyboard button[aria-pressed='true'] { background: var(--pick); }
 
 /* Timer. The pop-out is above sheets and the wall keyboard. */
 .phone-only { display: none; }
@@ -388,7 +385,6 @@ textarea { resize: none; }
   .rail svg { width: 24px; height: 24px; }
   .rail-tools { display: none; }
   .group.phone-tools { display: flex; }
-  .calendar { min-height: 0; }
   .toolbar { gap: 0.5rem; }
   .toolbar h1 { flex-basis: 100%; font-size: 1.6rem; }
   .toolbar .group:last-child { margin-left: auto; }
@@ -419,7 +415,7 @@ textarea { resize: none; }
   .timer-small { position: fixed; z-index: 1; width: auto; margin: 0; padding: 0.4rem 0.6rem; flex-direction: column; gap: 0.2rem; background: var(--panel); border: 2px solid var(--line); right: var(--gap); bottom: calc(68px + var(--gap) + env(safe-area-inset-bottom)); }
 
   .overlay { padding: 0; }
-  .sheet { min-height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .sheet { min-height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .form { grid-template-columns: minmax(0, 1fr); }
   .when-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .when-row input { padding: 0.5rem; }

@@ -1,4 +1,4 @@
-// Shared with the app (src/ imports these types and helpers). Keep this file free of imports.
+// Shared with the app (src/ imports these types). Keep this file free of imports.
 
 type SimpleRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly';
 /** 'custom' = a pattern the app shows but does not change. */

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addMonths, format, formatTime, monthDays, type Day } from './dates';
+import { addMonths, dayOfMonth, format, formatTime, monthDays, pad, type Day } from './dates';
 import { isWall } from './wall';
 
 interface FieldProps {
@@ -39,7 +39,7 @@ export function DateField({ label, value, disabled, onChange }: FieldProps) {
                   setMonth(null);
                 }}
               >
-                {Number(d.slice(8))}
+                {dayOfMonth(d)}
               </button>
             ))}
           </div>
@@ -55,14 +55,13 @@ export function TimeField({ label, value, onChange }: FieldProps) {
     return <input type="time" aria-label={label} value={value} onChange={(e) => e.target.value && onChange(e.target.value)} />;
   }
   const [h, m] = value.split(':').map(Number) as [number, number];
-  const pad = (n: number) => String(n).padStart(2, '0');
   const set = (hour: number, minute: number) => onChange(`${pad(hour)}:${pad(minute)}`);
   const pm = h >= 12;
   return (
     <>
       <button className="value" aria-label={`${label}: ${formatTime(value)}`} aria-expanded={open} onClick={() => setOpen(!open)}>{formatTime(value)}</button>
       {open && (
-        <div className="picker time" role="group" aria-label={label}>
+        <div className="picker" role="group" aria-label={label}>
           <div className="picker-hours">
             {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => (
               <button key={n} aria-pressed={h % 12 === n % 12} onClick={() => set((n % 12) + (pm ? 12 : 0), m)}>{n}</button>

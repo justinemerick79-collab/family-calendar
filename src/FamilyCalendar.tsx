@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
@@ -53,26 +53,10 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     const timer = setInterval(() => setNow(new Date()), 5000);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => {
-    if (!(large || onlyId) || !isWall()) return;
-    let id = 0;
-    // Never while someone writes: an open form or a half-typed line would be lost.
-    const back = () => {
-      if (document.querySelector('[role=dialog], .keyboard')) return again();
-      setSection('calendar');
-      setOnlyId(null);
-    };
-    const again = () => {
-      clearTimeout(id);
-      id = window.setTimeout(back, BACK_MS);
-    };
-    again();
-    addEventListener('pointerdown', again);
-    return () => {
-      clearTimeout(id);
-      removeEventListener('pointerdown', again);
-    };
-  }, [large, onlyId]);
+  useWhenLeft(isWall() && (large || onlyId !== null), useCallback(() => {
+    setSection('calendar');
+    setOnlyId(null);
+  }, []));
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
   const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(startOfWeek(anchor), 7)), [view, anchor]);
@@ -104,7 +88,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         <nav className="rail" aria-label="Sections">
           <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
           {LISTS.map(([name, label]) => {
-            const ListIcon = LIST_ICONS[name as keyof typeof LIST_ICONS];
+            const ListIcon = LIST_ICONS[name];
             return (
               <button
                 key={name}
@@ -124,7 +108,13 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             <button onClick={() => setOpen({ kind: 'settings' })}><SettingsIcon />Settings</button>
           </div>
         </nav>
-        {large ? <main className="calendar board"><header className="toolbar"><h1>{LISTS.find(([name]) => name === list)![1]}</h1>{list === 'chores' && <PersonPicker />}</header><SharedList backend={backend} now={now} list={list} /></main> : <main className="calendar">
+        {large ? <main className="calendar board">
+          <header className="toolbar">
+            <h1>{LISTS.find(([name]) => name === list)![1]}</h1>
+            {list === 'chores' && <PersonPicker />}
+          </header>
+          <SharedList backend={backend} now={now} list={list} />
+        </main> : <main className="calendar">
           <header className="toolbar">
             <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : weekTitle(days)}</h1>
             <PersonPicker />
@@ -181,6 +171,28 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     </OnlyContext>
     </PeopleContext>
   );
+}
+
+/** Calls `back` when nobody has touched the screen for a while. */
+function useWhenLeft(active: boolean, back: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    let id = 0;
+    const again = () => {
+      clearTimeout(id);
+      id = window.setTimeout(() => {
+        // Never while someone writes: an open form or a half-typed line would be lost.
+        if (document.querySelector('[role=dialog], .keyboard')) again();
+        else back();
+      }, BACK_MS);
+    };
+    again();
+    addEventListener('pointerdown', again);
+    return () => {
+      clearTimeout(id);
+      removeEventListener('pointerdown', again);
+    };
+  }, [active, back]);
 }
 
 function lastUpdated(at: number, today: Day) {
