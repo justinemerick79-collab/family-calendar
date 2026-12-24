@@ -64,3 +64,16 @@ export interface ReadRequest { mealId: string; day: string; link?: string; text?
 /** After this long, a reading has failed. The function stops itself a little earlier. */
 export const READING_MS = 180_000;
 export const MAX_PASTE = 30_000;
+
+/** A new name for a meal. If another meal has it already, the site makes the difference. */
+export function freeName(name: string, link: string, taken: string[]): string {
+  const isTaken = (n: string) => taken.some((t) => t.trim().toLowerCase() === n.toLowerCase());
+  const short = name.trim().slice(0, 60).trim();
+  if (!isTaken(short)) return short;
+  const site = (/^https?:\/\/(?:www\.)?([^/:?#]+)/i.exec(link)?.[1] ?? 'new').slice(0, 25);
+  const next = (end: string) => `${short.slice(0, 57 - end.length)} (${end})`;
+  for (let n = 1; ; n++) {
+    const other = next(n === 1 ? site : `${site} ${n}`);
+    if (!isTaken(other)) return other;
+  }
+}

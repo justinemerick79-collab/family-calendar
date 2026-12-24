@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dinnerName, matching, moved, readLink, type Dinner, type Meal } from '../src/dinners';
+import { dinnerName, linkIn, matching, moved, nameFromLink, readLink, type Dinner, type Meal } from '../src/dinners';
 
 const meal = (id: string, name: string, removed = false): Meal => ({ id, name, link: '', removed, createdAt: 1 });
 const dinner = (day: string, mealId: string, name: string): Dinner => ({ id: day, day, mealId, name });
@@ -36,4 +36,21 @@ test('only links to web pages are saved', () => {
   expect(readLink('http://example.com')).toBe('http://example.com');
   expect(readLink('example.com:8080/a')).toBe('https://example.com:8080/a');
   for (const bad of ['javascript:alert(1)', 'JavaScript://example.com/%0aalert(1)', 'data:text/html,x', 'file:///etc', 'tacos', 'two words.com']) expect(readLink(bad), bad).toBeNull();
+});
+
+test('a link is found in what a person pastes, and a name is not a link', () => {
+  expect(linkIn(' https://example.com/pho ')).toEqual({ link: 'https://example.com/pho', rest: '' });
+  expect(linkIn('Best Pho https://example.com/pho')).toEqual({ link: 'https://example.com/pho', rest: 'Best Pho' });
+  expect(linkIn('example.com/pho')).toEqual({ link: 'https://example.com/pho', rest: '' });
+  for (const name of ['Pho', 'Mac & cheese', 'Dr. Pepper ribs', 'Soup/salad', 'javascript:alert(1)']) expect(linkIn(name)).toBeNull();
+});
+
+test('a link gives a name that no other meal has', () => {
+  expect(nameFromLink('https://www.example.com/recipes/12345/chicken-pho-recipe/', [])).toBe('Chicken pho');
+  expect(nameFromLink('https://example.com/2024/05/beef_stew.html?x=1', [])).toBe('Beef stew');
+  expect(nameFromLink('https://www.example.com/?p=7', [])).toBe('Example.com');
+  expect(nameFromLink('https://www.example.com/pho', ['pho'])).toBe('Pho (example.com)');
+  expect(nameFromLink('https://www.example.com/pho', ['pho', 'Pho (example.com)'])).toBe('Pho (example.com 2)');
+  expect(nameFromLink('https://example.com/leftovers', [])).toBe('Leftovers (example.com)');
+  expect(nameFromLink(`https://example.com/${'a'.repeat(200)}`, ['a'.repeat(60)]).length).toBeLessThanOrEqual(60);
 });

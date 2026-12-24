@@ -29,7 +29,7 @@ export function CookView({ name, recipe, place, onPlace, onClose }: { name: stri
     <main className="calendar cook">
       <header className="toolbar">
         <h1>{name}</h1>
-        {recipe?.link && <span className="quiet">From {siteOf(recipe.link)}</span>}
+        {recipe && <span className="quiet">{[recipe.link && `From ${siteOf(recipe.link)}`, !recipe.checkedAt && 'Not checked'].filter(Boolean).join('. ')}</span>}
         <button onClick={onClose}>Close</button>
       </header>
       {recipe ? (

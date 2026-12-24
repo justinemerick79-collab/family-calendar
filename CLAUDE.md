@@ -109,9 +109,12 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
 - Recipes: `readRecipe` in `functions/src/index.ts` sends the link or the pasted text to Claude Opus (owner's choice, 2026-12-22), and nothing else.
   Each reading costs money (about 6 to 15 cents), so only a tap starts one, 10 a day at most (`recipeUse/{day}`), with no automatic second try.
+  Taps that start one: "Get recipe", "Save" on a meal with a new or unread link, and "Add" for a dinner that is a link (owner's choice, 2026-12-24).
   The request, the reading of the answer and the comparison with the page are in `functions/src/recipe.ts` (pure). Many large recipe sites refuse AI
   readers: the answer is pasted text, never a way around the block. The key is `ANTHROPIC_API_KEY` in Google's secret store, typed in by the owner.
-- A reading waits in Firestore `recipeDrafts/{meal}` until a parent saves it as `recipes/{meal}`. Only a saved recipe can be cooked. The wall only cooks.
+- The function saves a recipe as `recipes/{meal}` by itself (`checkedAt: 0`, "Not checked" while cooking). If a line has a mark, or there is a recipe
+  already, it waits in `recipeDrafts/{meal}` until a parent saves it (`needsCheck`). Only a saved recipe can be cooked. The wall only cooks.
+- A meal from a link gets a name from the link, then from the reader. `autoName` on the meal allows this; a name that a person typed always stays.
 - While someone cooks (`src/CookView.tsx`, the place in `src/cooking.ts`), the wall waits 60 minutes before it goes back, and automatic updates wait.
   Tests use the made-up reader in `demo.ts`, so QA never costs money.
 - The week for chores and stars starts on **Monday**. The calendar starts on Sunday.

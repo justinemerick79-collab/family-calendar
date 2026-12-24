@@ -19,15 +19,16 @@ export function DinnerLine({ day, plan, onOpen }: { day: Day; plan: Dinners; onO
 }
 
 /** Two weeks of dinners, today first. */
-export function DinnerPlan({ plan, today, onDay }: { plan: Dinners; today: Day; onDay: (day: Day) => void }) {
+export function DinnerPlan({ plan, recipes, today, onDay }: { plan: Dinners; recipes: Recipes; today: Day; onDay: (day: Day) => void }) {
   return (
     <section className="dinner-days" aria-label="Dinners">
       {planDays(today).map((day) => {
         const dinner = plan.dinners?.get(day);
+        const status = dinner?.mealId && recipes.statusOf(dinner.mealId);
         return (
           <button key={day} className={day === today ? 'today' : ''} disabled={!plan.dinners} onClick={() => onDay(day)}>
             <span>{day === today ? 'Today' : shortDay(day)}</span>
-            {dinner ? <b>{dinnerName(dinner, plan.meals)}</b> : <span>{plan.dinners && 'Not planned'}</span>}
+            {dinner ? <b>{dinnerName(dinner, plan.meals)}{status && <small>{status}</small>}</b> : <span>{plan.dinners && 'Not planned'}</span>}
           </button>
         );
       })}
@@ -70,11 +71,14 @@ function RecipeButtons({ meal, recipes, onGet }: { meal: Meal; recipes: Recipes;
 export function DinnerSheet({ day, today, plan, recipes, onCook, onClose, onClear }: { day: Day; today: Day; plan: Dinners; recipes: Recipes; onCook: (mealId: string) => void; onClose: () => void; onClear: () => void }) {
   const [typed, setTyped] = useState('');
   const [moving, setMoving] = useState(false);
+  const online = useOnline();
   const dinner = plan.dinners?.get(day);
   const name = dinner && dinnerName(dinner, plan.meals);
   const meal = plan.meals.find((m) => m.id === dinner?.mealId);
+  const status = meal && recipes.statusOf(meal.id);
   const choose = (choice: string) => {
-    plan.choose(day, choice);
+    const added = plan.choose(day, choice);
+    if (added && online && !isWall() && !recipes.recipeOf(added.id) && !recipes.draftOf(added.id)) recipes.read(added);
     onClose();
   };
   if (dinner && moving) {
@@ -99,6 +103,7 @@ export function DinnerSheet({ day, today, plan, recipes, onCook, onClose, onClea
       {dinner && (
         <>
           <p className="detail"><b>{name}</b></p>
+          {status && <p className="quiet">{status}</p>}
           <div className="row">
             {meal && recipes.recipeOf(meal.id) && <button className="primary" onClick={() => onCook(meal.id)}>Cook</button>}
             {meal && <RecipeButtons meal={meal} recipes={recipes} />}
@@ -115,7 +120,7 @@ export function DinnerSheet({ day, today, plan, recipes, onCook, onClose, onClea
           if (typed.trim()) choose(typed);
         }}
       >
-        <input aria-label="What is for dinner?" placeholder="What is for dinner?" maxLength={60} autoComplete="off" enterKeyHint="done" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input aria-label="What is for dinner?" placeholder="Name or recipe link" maxLength={2000} autoCapitalize="sentences" autoComplete="off" enterKeyHint="done" value={typed} onChange={(e) => setTyped(e.target.value)} />
         <button className="primary" disabled={!typed.trim()}>Add</button>
       </form>
       <div className="options" role="group" aria-label="Choices">
@@ -135,7 +140,7 @@ export function AllMeals({ plan, recipes, onClose }: { plan: Dinners; recipes: R
   const [showRemoved, setShowRemoved] = useState(false);
   const kept = plan.meals.filter((m) => !m.removed).sort(byName);
   const removed = plan.meals.filter((m) => m.removed).sort(byName);
-  const rows = (meals: Meal[]) => <div className="options">{meals.map((m) => <button key={m.id} onClick={() => setEditing(m.id)}>{m.name}{m.removed && ' (removed)'}</button>)}</div>;
+  const rows = (meals: Meal[]) => <div className="options">{meals.map((m) => <button key={m.id} onClick={() => setEditing(m.id)}>{m.name}{m.removed ? ' (removed)' : recipes.statusOf(m.id) && ` (${recipes.statusOf(m.id).toLowerCase()})`}</button>)}</div>;
   return (
     <Sheet title="All meals" onClose={onClose}>
       {kept.length ? rows(kept) : <p className="quiet">No meals yet.</p>}
@@ -154,7 +159,10 @@ export function AllMeals({ plan, recipes, onClose }: { plan: Dinners; recipes: R
 }
 
 function MealSheet({ meal, recipes, others, onClose, onChange }: { meal: Meal; recipes: Recipes; others: Meal[]; onClose: () => void; onChange: (change: Partial<Omit<Meal, 'id'>>) => void }) {
-  const [name, setName] = useState(meal.name);
+  // Null until a person types: the recipe reader can give a better name while this is open.
+  const [typed, setName] = useState<string | null>(null);
+  const name = typed ?? meal.name;
+  const online = useOnline();
   const [link, setLink] = useState(meal.link);
   const [problem, setProblem] = useState('');
   /** The saved link, or null if something must be corrected first. */
@@ -164,18 +172,26 @@ function MealSheet({ meal, recipes, others, onClose, onChange }: { meal: Meal; r
     if ([...others.map((m) => m.name), ...FIXED_CHOICES].some((n) => sameName(n, name))) setProblem('There is already a meal with this name.');
     else if (page === null) setProblem('Use a link that starts with https.');
     else {
-      if (name.trim() !== meal.name || page !== meal.link) onChange({ name: name.trim(), link: page });
+      if (name.trim() !== meal.name || page !== meal.link) onChange({ ...(name.trim() !== meal.name && { name: name.trim() }), link: page });
       setLink(page);
       return page;
     }
     return null;
+  };
+  /** A new link is read at once. So is a link that nobody has read. */
+  const saveAndRead = () => {
+    const page = save();
+    if (page === null) return;
+    const isNew = page !== meal.link || (!recipes.recipeOf(meal.id) && !recipes.draftOf(meal.id));
+    if (page && isNew && online && !meal.removed && !isWall()) recipes.read({ id: meal.id, link: page });
+    onClose();
   };
   const andClose = (change: Partial<Omit<Meal, 'id'>>) => {
     onChange(change);
     onClose();
   };
   return (
-    <Sheet title={meal.name} onClose={onClose} action={<button className="primary" disabled={!name.trim()} onClick={() => save() !== null && onClose()}>Save</button>}>
+    <Sheet title={meal.name} onClose={onClose} action={<button className="primary" disabled={!name.trim()} onClick={saveAndRead}>Save</button>}>
       {problem && <p className="banner" role="alert">{problem}</p>}
       <label className="field">Meal<input value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} /></label>
       <label className="field">Recipe link (can be empty)<input inputMode="url" autoCapitalize="none" value={link} maxLength={2000} autoComplete="off" onChange={(e) => setLink(e.target.value)} /></label>

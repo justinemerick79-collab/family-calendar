@@ -14,12 +14,14 @@ const form = (properties: Record<string, unknown>) => ({ type: 'object', propert
 const list = (items: unknown) => ({ type: 'array', items });
 const RECIPE_FORM = form({
   found: { type: 'boolean' },
+  title: text,
   servings: textOrNull,
   ingredients: list(form({ group: textOrNull, line: text, amount: textOrNull, name: text })),
   steps: list(form({ text, minutes: { type: ['number', 'null'] } })),
 });
 
 const INSTRUCTIONS = `Read the one recipe that the user gives, as a link or as pasted text. If there is more than one, take the main one. Return only what is there.
+"title" is a short name for the meal, 5 words maximum, as a family says it: "Chicken pho", not "The Best Easy Chicken Pho Recipe".
 Ingredients: "line" is the exact ingredient line. "group" is the heading above it, such as Sauce.
 Steps: write each step in your own short words, 25 words maximum, with its amounts, times and temperatures. When the recipe says "the remaining ingredients" or "all sauce ingredients", name each one with its amount, in two or more steps if needed. When an ingredient is listed twice, say which amount the step uses. Always keep each sign that food is done or safe, such as "cooked through".
 "minutes" is the waiting or cooking time in the step, or null if it has none. For a range such as 18 to 20 minutes, use the shorter time.
@@ -69,7 +71,7 @@ export function mayRead(used: number, draft: Partial<RecipeDraft> | undefined, n
   return used >= DAILY_LIMIT ? 'limit' : 'yes';
 }
 
-type Outcome = { problem: string } | { recipe: ReadRecipe };
+type Outcome = { problem: string } | { title: string; recipe: ReadRecipe };
 
 /** Turns the answer of the AI into a recipe to check, or into a message that a person can act on. */
 export function toOutcome(answer: Pick<Anthropic.Message, 'stop_reason' | 'content'>, { link, text: pasted }: { link: string; text: string }): Outcome {
@@ -83,10 +85,13 @@ export function toOutcome(answer: Pick<Anthropic.Message, 'stop_reason' | 'conte
   const found = answer.stop_reason === 'end_turn' ? parse(answer.content.filter((b) => b.type === 'text').at(-1)?.text) : null;
   if (!found) return { problem: 'The recipe reader did not finish. Try again.' };
   if (!found.found || !found.ingredients.length || !found.steps.length) return { problem: link ? 'No recipe found on this page.' : 'No recipe found in this text.' };
-  return { recipe: { ...compare(found, page), link } };
+  return { title: String(found.title ?? '').trim(), recipe: { ...compare(found, page), link } };
 }
 
-type Found = { found: boolean; servings: string | null; ingredients: ReadRecipe['ingredients']; steps: ReadRecipe['steps'] };
+/** The owner's rule: a recipe is saved by itself, unless a line has a mark or it would replace a recipe. */
+export const needsCheck = ({ ingredients, steps }: ReadRecipe, hasOld: boolean) => hasOld || [...ingredients, ...steps].some((x) => x.check);
+
+type Found = { found: boolean; title?: string; servings: string | null; ingredients: ReadRecipe['ingredients']; steps: ReadRecipe['steps'] };
 function parse(json: string | undefined): Found | null {
   try {
     const found = JSON.parse(json ?? '') as Found;

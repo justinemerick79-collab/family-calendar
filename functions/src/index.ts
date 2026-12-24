@@ -6,8 +6,8 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/https';
 import { GoogleAuth } from 'google-auth-library';
 import { draftProblem, fromGoogle, toGoogle, type GoogleEvent } from './google.js';
-import { checkRequest, mayRead, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
-import { READING_MS, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
+import { checkRequest, mayRead, needsCheck, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
+import { freeName, READING_MS, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
 
 initializeApp();
 
@@ -172,8 +172,25 @@ export const readRecipe = onCall({ secrets: [anthropicKey], timeoutSeconds: READ
     const message = await ai.messages.create(toRequest(source));
     logger.info('Recipe read', { stop: message.stop_reason, input: message.usage.input_tokens, output: message.usage.output_tokens });
     const outcome = toOutcome(message, source);
-    await save('recipe' in outcome ? { state: 'ready', recipe: outcome.recipe } : { state: 'failed', problem: outcome.problem });
-    return { ok: 'recipe' in outcome };
+    if ('problem' in outcome) {
+      await save({ state: 'failed', problem: outcome.problem });
+      return { ok: false };
+    }
+    const { title, recipe } = outcome;
+    const meals = getFirestore().collection('meals');
+    const saved = getFirestore().doc(`recipes/${input.mealId}`);
+    await getFirestore().runTransaction(async (change) => {
+      const [old, all] = await Promise.all([change.get(saved), change.get(meals)]);
+      if (needsCheck(recipe, old.exists)) change.set(draft, { state: 'ready', startedAt, recipe } satisfies Omit<RecipeDraft, 'id'>);
+      else change.set(saved, { ...recipe, checkedAt: 0 }).delete(draft);
+      // A name that a person typed stays.
+      const meal = all.docs.find((d) => d.id === input.mealId);
+      if (title && meal?.get('autoName')) {
+        const others = all.docs.filter((d) => d !== meal).map((d) => String(d.get('name')));
+        change.update(meal.ref, { name: freeName(title, source.link, others), autoName: false });
+      }
+    });
+    return { ok: true };
   } catch (error) {
     // Only the kind of failure: the full error can hold the text that the family pasted.
     logger.error('Recipe reader failed', error instanceof Anthropic.APIError ? { status: error.status, type: error.type } : { name: (error as Error).name });

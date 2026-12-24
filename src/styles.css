@@ -296,6 +296,7 @@ p.dinner-line { min-height: 0; padding: 0; }
 .dinner-days button.today { background: var(--today); }
 .dinner-days span { color: var(--quiet); font-weight: 550; }
 .dinner-days b { font-size: 1.25em; font-weight: 650; }
+.dinner-days small { display: block; color: var(--quiet); font-size: 0.75em; font-weight: 550; }
 
 /* Recipe */
 .recipe-part { display: grid; gap: 0.6rem; margin-top: 0.6rem; }

@@ -202,3 +202,56 @@ test('with no connection a person can cook, and cannot get a recipe', async ({ a
   await toStep(app, 2);
   await expect(page.getByText('Step 2 of 6')).toBeVisible();
 });
+
+const dinners = (app: App) => app.page.getByRole('region', { name: 'Dinners' });
+const paste = async (app: App, text: string) => {
+  await app.open();
+  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
+  await dinners(app).getByRole('button', { name: 'Thu, Jan 14' }).click();
+  await app.sheet().getByLabel('What is for dinner?').fill(text);
+  await inSheet(app, 'Add').click();
+};
+
+test('a pasted link becomes a dinner with a name and a recipe, with no other tap', async ({ app, page }) => {
+  // Long links were cut at 60 characters before.
+  await paste(app, `https://example.com/recipes/2024/easy-pho-recipe/?from=${'x'.repeat(80)}`);
+  const day = dinners(app).getByRole('button', { name: 'Thu, Jan 14' });
+  await expect(day).toContainText('Easy pho');
+  if (app.isWall) return expect(day).not.toContainText('Reading');
+  await expect(day).toContainText('Reading the recipe');
+  await axe(app);
+  await page.clock.runFor(2000);
+  await expect(day).toHaveText(/Chicken pho$/);
+  await day.click();
+  await button(app, 'Cook').click();
+  await expect(page.getByText('From example.com. Not checked')).toBeVisible();
+});
+
+test('a pasted link that needs a person says so, and keeps a name that came with it', async ({ app, page }) => {
+  if (app.isWall) return;
+  await paste(app, 'Sunday roast https://example.com/roast');
+  await page.clock.runFor(2000);
+  const day = dinners(app).getByRole('button', { name: 'Thu, Jan 14' });
+  await expect(day).toContainText('Sunday roastCheck the recipe');
+  await day.click();
+  await app.sheet().getByLabel('What is for dinner?').fill('https://example.com/blocked');
+  await inSheet(app, 'Add').click();
+  await page.clock.runFor(2000);
+  await expect(day).toContainText('BlockedRecipe not read');
+});
+
+test('Save on a meal reads its link, also one that was saved before', async ({ app, page }) => {
+  if (app.isWall) return;
+  await meal(app, 'Pizza', 'https://example.com/pho');
+  await inSheet(app, 'Save').click();
+  await expect(inSheet(app, 'Pizza (reading the recipe)')).toBeVisible();
+  await page.clock.runFor(2000);
+  // A person gave this name, so it stays.
+  await inSheet(app, 'Pizza').click();
+  await expect(inSheet(app, 'Change recipe')).toBeVisible();
+  await inSheet(app, 'Close').click();
+  await inSheet(app, 'Chicken and rice').click();
+  await inSheet(app, 'Save').click();
+  await page.clock.runFor(2000);
+  await expect(inSheet(app, 'Chicken and rice (check the recipe)')).toBeVisible();
+});

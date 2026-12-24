@@ -8,22 +8,31 @@ import { useList } from './useList';
 
 const NONE: never[] = [];
 
-/** The checked recipes and the readings that wait for a check, live. Both have the ID of their meal. */
+/** The recipes and the readings that wait for a check, live. Both have the ID of their meal. */
 export function useRecipes(backend: Backend) {
   const { items: recipes = NONE as Recipe[], error, run } = useList(backend, 'recipes');
   const { items: drafts = NONE as RecipeDraft[], error: draftError } = useList(backend, 'recipeDrafts');
   const draftOf = (id: string) => drafts.find((d) => d.id === id);
-  const stateOf = (id: string) => `${draftOf(id)?.startedAt} ${draftOf(id)?.state}`;
+  const recipeOf = (id: string) => recipes.find((r) => r.id === id);
+  const stateOf = (id: string) => `${draftOf(id)?.startedAt} ${draftOf(id)?.state} ${recipeOf(id)?.checkedAt}`;
   // The last tap on this device. It counts only until the draft changes. No problem yet = still on its way to the function.
   const [asked, setAsked] = useState<{ id: string; before: string; problem?: string } | null>(null);
   const latest = asked && asked.before === stateOf(asked.id) ? asked : null;
+  const isReading = (id: string, now: number) => (latest?.id === id ? !latest.problem : draftOf(id)?.state === 'reading' && now - draftOf(id)!.startedAt < READING_MS);
+  const refusedOf = (id: string) => (latest?.id === id ? latest.problem : undefined);
   return {
     error: error || draftError,
-    recipeOf: (id: string) => recipes.find((r) => r.id === id),
+    recipeOf,
     draftOf,
-    isReading: (id: string, now: number) => (latest?.id === id ? !latest.problem : draftOf(id)?.state === 'reading' && now - draftOf(id)!.startedAt < READING_MS),
+    isReading,
     /** Refused before the reading started, so there is no draft that says why. */
-    refusedOf: (id: string) => (latest?.id === id ? latest.problem : undefined),
+    refusedOf,
+    /** What a person must know about the recipe of a meal in a list. Empty when there is nothing to wait for or to do. */
+    statusOf(id: string) {
+      if (isReading(id, Date.now())) return 'Reading the recipe';
+      if (!refusedOf(id) && draftOf(id)?.state === 'ready') return 'Check the recipe';
+      return refusedOf(id) || draftOf(id) ? 'Recipe not read' : '';
+    },
     /** Costs money, so only a tap may call it. */
     read({ id, link }: Pick<Meal, 'id' | 'link'>, text?: string) {
       const tap = { id, before: stateOf(id) };

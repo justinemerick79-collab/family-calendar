@@ -229,7 +229,11 @@ export const demo: Backend = {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     if (link.includes('blocked')) return save({ state: 'failed', startedAt, problem: 'This page cannot be read.' });
     if (text.includes('nothing')) return save({ state: 'failed', startedAt, problem: 'No recipe found in this text.' });
-    return save({ state: 'ready', startedAt, recipe: { ...READ, link } });
+    // As the function does it: a page with "pho" in its link has no line to check.
+    if (!link.includes('pho')) return save({ state: 'ready', startedAt, recipe: { ...READ, link } });
+    await demo.addItem('recipes', { id, ...READ, ingredients: READ.ingredients.filter((i) => !i.check), link, checkedAt: 0 });
+    await demo.removeItems('recipeDrafts', [id]);
+    if (lists.meals.find((m) => m.id === id)?.autoName) await demo.changeItem('meals', id, { name: 'Chicken pho', autoName: false });
   },
   signOut: () => location.assign('/'),
 };

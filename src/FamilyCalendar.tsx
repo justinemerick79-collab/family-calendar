@@ -156,7 +156,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             <button onClick={() => setOpen({ kind: 'meals' })}>All meals</button>
           </header>
           {dinnerError}
-          <DinnerPlan plan={dinners} today={today} onDay={onDinner} />
+          <DinnerPlan plan={dinners} recipes={recipes} today={today} onDay={onDinner} />
         </main> : <main className="calendar">
           <header className="toolbar">
             <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : weekTitle(days)}</h1>
