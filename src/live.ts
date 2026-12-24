@@ -1,7 +1,7 @@
 import { signOut } from 'firebase/auth';
 import { collection, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import type { CalEvent, SaveRequest } from '../functions/src/types';
+import { READING_MS, type CalEvent, type ReadRequest, type SaveRequest } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
@@ -10,14 +10,15 @@ import { clearSavedEvents } from './savedEvents';
 import { auth, db, functions } from './firebase';
 import type { ListName, Lists } from './lists';
 
-const call = <In, Out>(name: string) => {
-  const run = httpsCallable<In, Out>(functions, name, { timeout: 20_000 });
+const call = <In, Out>(name: string, timeout = 20_000) => {
+  const run = httpsCallable<In, Out>(functions, name, { timeout });
   return async (input: In) => (await run(input)).data;
 };
 const list = call<{ from: string; to: string }, { events: CalEvent[] }>('listEvents');
 const get = call<{ id: string }, { event: CalEvent }>('getEvent');
 const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
+const read = call<ReadRequest, unknown>('readRecipe', READING_MS);
 const categoriesDoc = doc(db, 'settings/categories');
 
 export const live: Backend = {
@@ -76,6 +77,15 @@ export const live: Backend = {
     save.forEach(({ id, ...fields }) => batch.set(doc(db, 'dinners', id), fields));
     remove.forEach((day) => batch.delete(doc(db, 'dinners', day)));
     return batch.commit();
+  },
+  readRecipe: async (request) => {
+    try {
+      await read(request);
+    } catch (error) {
+      // Refused by the function: its message says why. Any other failure has only a technical word.
+      if (/internal|unavailable|deadline|not-found/.test((error as { code?: string }).code ?? '')) throw new Error('The recipe reader is not available now. Try again later.');
+      throw error;
+    }
   },
   signOut: () => {
     clearSavedEvents();

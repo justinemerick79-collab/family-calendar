@@ -1,4 +1,4 @@
-import type { CalEvent, SaveRequest } from '../functions/src/types';
+import type { CalEvent, ReadRequest, SaveRequest } from '../functions/src/types';
 import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
@@ -24,5 +24,7 @@ export interface Backend {
   watchDinners(since: Day, onChange: (dinners: Dinner[]) => void, onError: (message: string) => void): () => void;
   /** All or nothing, so that a dinner that moves cannot get lost halfway. */
   saveDinners(save: Dinner[], remove: Day[]): Promise<void>;
+  /** Reads a recipe with AI. The result comes through the list `recipeDrafts`. */
+  readRecipe(request: ReadRequest): Promise<void>;
   signOut(): void;
 }

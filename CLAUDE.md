@@ -66,7 +66,7 @@ React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `fu
 ```bash
 npm run dev                         # local app
 npm run build                       # type check and build to dist/
-npm test                            # calendar, date and dinner logic
+npm test                            # calendar, date, dinner and recipe logic
 npm run test:rules                  # Firestore rules and hosting settings, in the emulators (needs Java and a build)
 npm run test:e2e                    # browser tests with the demo data, wall and phone (needs Chrome)
 npm run qa                          # the checks that the staged files need; --full for all, --level to see the level
@@ -107,6 +107,13 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
   so a day has one dinner. `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
+- Recipes: `readRecipe` in `functions/src/index.ts` sends the link or the pasted text to Claude Opus (owner's choice, 2026-12-22), and nothing else.
+  Each reading costs money (about 6 to 15 cents), so only a tap starts one, 10 a day at most (`recipeUse/{day}`), with no automatic second try.
+  The request, the reading of the answer and the comparison with the page are in `functions/src/recipe.ts` (pure). Many large recipe sites refuse AI
+  readers: the answer is pasted text, never a way around the block. The key is `ANTHROPIC_API_KEY` in Google's secret store, typed in by the owner.
+- A reading waits in Firestore `recipeDrafts/{meal}` until a parent saves it as `recipes/{meal}`. Only a saved recipe can be cooked. The wall only cooks.
+- While someone cooks (`src/CookView.tsx`, the place in `src/cooking.ts`), the wall waits 60 minutes before it goes back, and automatic updates wait.
+  Tests use the made-up reader in `demo.ts`, so QA never costs money.
 - The week for chores and stars starts on **Monday**. The calendar starts on Sunday.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
   server can have the new page without its files. `tests/hosting.test.ts` checks this.

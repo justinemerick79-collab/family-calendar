@@ -40,6 +40,14 @@ service cloud.firestore {
     match /meals/{id} {
       allow read, write: if isFamily();
     }
+    // A recipe that a parent has checked. The ID is the ID of the meal.
+    match /recipes/{id} {
+      allow read, write: if isFamily();
+    }
+    // Only the function writes a reading. How often it was used today (recipeUse) stays closed.
+    match /recipeDrafts/{id} {
+      allow read, delete: if isFamily();
+    }
     match /notes/{id} {
       allow read, write: if isFamily();
     }

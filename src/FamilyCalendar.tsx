@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
+import { readPlace, savePlace, type Place } from './cooking';
+import { CookView } from './CookView';
 import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
@@ -20,6 +22,7 @@ import { Timer } from './Timer';
 import { useDinners } from './useDinners';
 import { useList } from './useList';
 import { useOnline } from './useOnline';
+import { useRecipes } from './useRecipes';
 import { useTemporary } from './useTemporary';
 import { useWide } from './useWide';
 import { useEvents } from './useEvents';
@@ -32,6 +35,8 @@ const NOBODY: Person[] = [];
 const LIST_ICONS = { grocery: GroceriesIcon, chores: ChoresIcon, notes: NotesIcon };
 /** The wall goes back to the calendar of everyone after this long without a touch. */
 const BACK_MS = 3 * 60_000;
+/** Food can be in the oven for a long time between two steps. */
+const COOK_BACK_MS = 60 * 60_000;
 const UNDO_MS = 5000;
 
 export function FamilyCalendar({ backend }: { backend: Backend }) {
@@ -45,13 +50,24 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [list, setList] = useState<ListName>('grocery');
   // Phones show one part at a time. Bigger screens always show the sidebar, next to the calendar, the dinners or one large list.
-  const [section, setSection] = useState<'calendar' | 'dinner' | 'lists'>('calendar');
+  const [section, setPlainSection] = useState<'calendar' | 'dinner' | 'lists'>('calendar');
+  // While someone cooks, the recipe has the large area. A choice in the rail ends it.
+  const [cooking, setCooking] = useState(readPlace);
+  const cookAt = (place: Place | null) => {
+    setCooking(place);
+    savePlace(place);
+  };
+  const setSection = (next: typeof section) => {
+    cookAt(null);
+    setPlainSection(next);
+  };
   const { items: people = NOBODY } = useList(backend, 'people');
   const [onlyId, setOnlyId] = useState<string | null>(null);
   const only = people.find((p) => p.id === onlyId && !p.removed) ?? null;
   const online = useOnline();
-  const large = useWide() && section === 'lists';
+  const large = useWide() && section === 'lists' && !cooking;
   const dinners = useDinners(backend, today);
+  const recipes = useRecipes(backend);
   const [cleared, setCleared] = useTemporary<Dinner | null>(null, UNDO_MS);
   const { look, choice, choose, toggle } = useLook(now);
   const anchor = picked ?? today;
@@ -60,8 +76,10 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     const timer = setInterval(() => setNow(new Date()), 5000);
     return () => clearInterval(timer);
   }, []);
-  useWhenLeft(isWall() && (section !== 'calendar' || onlyId !== null), useCallback(() => {
-    setSection('calendar');
+  useWhenLeft(isWall() && (cooking !== null || section !== 'calendar' || onlyId !== null), cooking ? COOK_BACK_MS : BACK_MS, useCallback(() => {
+    setCooking(null);
+    savePlace(null);
+    setPlainSection('calendar');
     setOnlyId(null);
   }, []));
   useEffect(() => backend.watchCategories(setCategories), [backend]);
@@ -89,21 +107,22 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   const onDinner = (day: Day) => setOpen({ kind: 'dinner', day });
-  const dinnerError = dinners.error && <p className="banner" role="alert">Dinner: {dinners.error}</p>;
+  const dinnerProblem = dinners.error || recipes.error;
+  const dinnerError = dinnerProblem && <p className="banner" role="alert">Dinner: {dinnerProblem}</p>;
 
   return (
     <PeopleContext value={people}>
     <OnlyContext value={{ only, show: setOnlyId }}>
-      <div className="layout" data-section={section}>
+      <div className="layout" data-section={cooking ? 'cook' : section}>
         <nav className="rail" aria-label="Sections">
-          <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
-          <button aria-pressed={section === 'dinner'} onClick={() => setSection('dinner')}><DinnerIcon />Dinner</button>
+          <button aria-pressed={!cooking && section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
+          <button aria-pressed={!cooking && section === 'dinner'} onClick={() => setSection('dinner')}><DinnerIcon />Dinner</button>
           {LISTS.map(([name, label]) => {
             const ListIcon = LIST_ICONS[name];
             return (
               <button
                 key={name}
-                aria-pressed={section === 'lists' && list === name}
+                aria-pressed={!cooking && section === 'lists' && list === name}
                 onClick={() => {
                   setSection('lists');
                   setList(name);
@@ -119,7 +138,13 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             <button onClick={() => setOpen({ kind: 'settings' })}><SettingsIcon />Settings</button>
           </div>
         </nav>
-        {large ? <main className="calendar board">
+        {cooking ? <CookView
+          name={dinners.meals.find((m) => m.id === cooking.mealId)?.name ?? 'Dinner'}
+          recipe={recipes.recipeOf(cooking.mealId)}
+          place={cooking}
+          onPlace={cookAt}
+          onClose={() => setSection('calendar')}
+        /> : large ? <main className="calendar board">
           <header className="toolbar">
             <h1>{LISTS.find(([name]) => name === list)![1]}</h1>
             {list === 'chores' && <PersonPicker />}
@@ -185,11 +210,11 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           onChanged={changed}
         />
       )}
-      {open?.kind === 'dinner' && <DinnerSheet day={open.day} today={today} plan={dinners} onClose={close} onClear={() => {
+      {open?.kind === 'dinner' && <DinnerSheet day={open.day} today={today} plan={dinners} recipes={recipes} onCook={(mealId) => { cookAt({ mealId, step: 0, ready: [] }); close(); }} onClose={close} onClear={() => {
         setCleared(dinners.dinners?.get(open.day) ?? null);
         dinners.clear(open.day);
       }} />}
-      {open?.kind === 'meals' && <AllMeals plan={dinners} onClose={close} />}
+      {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {cleared && <div className="undo over" role="status">Cleared {dinnerName(cleared, dinners.meals)}. <button onClick={() => { dinners.putBack(cleared); setCleared(null); }}>Undo</button></div>}
       {open?.kind === 'settings' && <SettingsSheet backend={backend} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
@@ -199,7 +224,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
 }
 
 /** Calls `back` when nobody has touched the screen for a while. */
-function useWhenLeft(active: boolean, back: () => void) {
+function useWhenLeft(active: boolean, after: number, back: () => void) {
   useEffect(() => {
     if (!active) return;
     let id = 0;
@@ -209,7 +234,7 @@ function useWhenLeft(active: boolean, back: () => void) {
         // Never while someone writes: an open form or a half-typed line would be lost.
         if (document.querySelector('[role=dialog], .keyboard')) again();
         else back();
-      }, BACK_MS);
+      }, after);
     };
     again();
     addEventListener('pointerdown', again);
@@ -217,7 +242,7 @@ function useWhenLeft(active: boolean, back: () => void) {
       clearTimeout(id);
       removeEventListener('pointerdown', again);
     };
-  }, [active, back]);
+  }, [active, after, back]);
 }
 
 function lastUpdated(at: number, today: Day) {

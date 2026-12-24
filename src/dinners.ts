@@ -45,3 +45,6 @@ export function readLink(text: string): string | null {
   const full = /^https?:\/\//i.test(link) ? link : /^[a-z][\w+.-]*:(?!\d)/i.test(link) ? null : `https://${link}`;
   return full && URL.canParse(full) && new URL(full).hostname.includes('.') ? full : null;
 }
+
+/** "example.com" for a link that the app saved. */
+export const siteOf = (link: string) => (URL.canParse(link) ? new URL(link).hostname.replace(/^www\./, '') : link);

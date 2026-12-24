@@ -1,3 +1,4 @@
+import type { ReadRecipe, RecipeDraft } from '../functions/src/types';
 import type { StoredChore } from './chores';
 import type { Meal } from './dinners';
 import type { Goal } from './stars';
@@ -8,7 +9,10 @@ export interface Note { id: string; text: string; updatedAt: number }
 /** `removed` keeps the name and badge for old events. `color` is 1 to 8, see --person-N in styles.css. */
 export interface Person { id: string; name: string; kind: 'adult' | 'child'; color: number; removed: boolean; createdAt: number }
 
-export interface Lists { grocery: Grocery; notes: Note; chores: StoredChore; people: Person; goals: Goal; meals: Meal }
+/** A recipe that a parent has checked. The ID is the ID of its meal. */
+export interface Recipe extends ReadRecipe { id: string; checkedAt: number }
+
+export interface Lists { grocery: Grocery; notes: Note; chores: StoredChore; people: Person; goals: Goal; meals: Meal; recipes: Recipe; recipeDrafts: RecipeDraft }
 export type ListName = keyof Lists;
 
 export const newItemId = () => crypto.randomUUID();

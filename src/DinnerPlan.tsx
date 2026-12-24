@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { format, longDay, type Day } from './dates';
 import { byName, dinnerName, FIXED_CHOICES, matching, planDays, readLink, sameName, type Meal } from './dinners';
+import { RecipeSheet } from './Recipe';
 import { Sheet } from './Sheet';
 import type { Dinners } from './useDinners';
+import { useOnline } from './useOnline';
+import type { Recipes } from './useRecipes';
 import { isWall } from './wall';
 
 const shortDay = (day: Day) => format(day, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -39,12 +42,37 @@ function RecipeLink({ link }: { link: string | undefined }) {
   return page && !isWall() ? <a className="link" href={page} target="_blank" rel="noreferrer">Open recipe</a> : null;
 }
 
+/** Gets, checks or changes the recipe of a meal. The wall only cooks from it.
+ * `onGet` is for the sheet of the meal: it has more buttons, and saves first what a person typed. */
+function RecipeButtons({ meal, recipes, onGet }: { meal: Meal; recipes: Recipes; onGet?: () => string | null }) {
+  const [open, setOpen] = useState(false);
+  const online = useOnline();
+  if (isWall()) return null;
+  const draft = recipes.draftOf(meal.id);
+  const recipe = recipes.recipeOf(meal.id);
+  const get = () => {
+    const link = onGet ? onGet() : meal.link;
+    if (link === null) return;
+    if (link) recipes.read({ id: meal.id, link });
+    setOpen(true);
+  };
+  return (
+    <>
+      {draft ? <button className="primary" onClick={() => setOpen(true)}>{draft.state === 'ready' ? 'Check recipe' : recipes.isReading(meal.id, Date.now()) ? 'Reading the recipe' : 'Get recipe'}</button>
+        : !recipe ? <button disabled={!online} onClick={get}>Get recipe</button>
+        : onGet && <><button onClick={() => setOpen(true)}>Change recipe</button><button disabled={!online} onClick={get}>Get recipe again</button></>}
+      {open && <RecipeSheet meal={meal} recipes={recipes} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 /** Chooses, moves or clears the dinner of one day. */
-export function DinnerSheet({ day, today, plan, onClose, onClear }: { day: Day; today: Day; plan: Dinners; onClose: () => void; onClear: () => void }) {
+export function DinnerSheet({ day, today, plan, recipes, onCook, onClose, onClear }: { day: Day; today: Day; plan: Dinners; recipes: Recipes; onCook: (mealId: string) => void; onClose: () => void; onClear: () => void }) {
   const [typed, setTyped] = useState('');
   const [moving, setMoving] = useState(false);
   const dinner = plan.dinners?.get(day);
   const name = dinner && dinnerName(dinner, plan.meals);
+  const meal = plan.meals.find((m) => m.id === dinner?.mealId);
   const choose = (choice: string) => {
     plan.choose(day, choice);
     onClose();
@@ -72,7 +100,9 @@ export function DinnerSheet({ day, today, plan, onClose, onClear }: { day: Day; 
         <>
           <p className="detail"><b>{name}</b></p>
           <div className="row">
-            <RecipeLink link={plan.meals.find((m) => m.id === dinner.mealId)?.link} />
+            {meal && recipes.recipeOf(meal.id) && <button className="primary" onClick={() => onCook(meal.id)}>Cook</button>}
+            {meal && <RecipeButtons meal={meal} recipes={recipes} />}
+            <RecipeLink link={meal?.link} />
             <button onClick={() => setMoving(true)}>Move</button>
             <button onClick={() => { onClear(); onClose(); }}>Clear</button>
           </div>
@@ -98,12 +128,14 @@ export function DinnerSheet({ day, today, plan, onClose, onClear }: { day: Day; 
 }
 
 /** Every saved meal. A tap opens it, to change or remove it. */
-export function AllMeals({ plan, onClose }: { plan: Dinners; onClose: () => void }) {
-  const [editing, setEditing] = useState<Meal | null>(null);
+export function AllMeals({ plan, recipes, onClose }: { plan: Dinners; recipes: Recipes; onClose: () => void }) {
+  const [editingId, setEditing] = useState<string | null>(null);
+  // The saved one, so that a new link is used at once.
+  const editing = plan.meals.find((m) => m.id === editingId);
   const [showRemoved, setShowRemoved] = useState(false);
   const kept = plan.meals.filter((m) => !m.removed).sort(byName);
   const removed = plan.meals.filter((m) => m.removed).sort(byName);
-  const rows = (meals: Meal[]) => <div className="options">{meals.map((m) => <button key={m.id} onClick={() => setEditing(m)}>{m.name}{m.removed && ' (removed)'}</button>)}</div>;
+  const rows = (meals: Meal[]) => <div className="options">{meals.map((m) => <button key={m.id} onClick={() => setEditing(m.id)}>{m.name}{m.removed && ' (removed)'}</button>)}</div>;
   return (
     <Sheet title="All meals" onClose={onClose}>
       {kept.length ? rows(kept) : <p className="quiet">No meals yet.</p>}
@@ -111,38 +143,48 @@ export function AllMeals({ plan, onClose }: { plan: Dinners; onClose: () => void
       {editing && (
         <MealSheet
           meal={editing}
+          recipes={recipes}
           others={plan.meals.filter((m) => m.id !== editing.id)}
           onClose={() => setEditing(null)}
-          onChange={(change) => {
-            plan.changeMeal(editing.id, change);
-            setEditing(null);
-          }}
+          onChange={(change) => plan.changeMeal(editing.id, change)}
         />
       )}
     </Sheet>
   );
 }
 
-function MealSheet({ meal, others, onClose, onChange }: { meal: Meal; others: Meal[]; onClose: () => void; onChange: (change: Partial<Omit<Meal, 'id'>>) => void }) {
+function MealSheet({ meal, recipes, others, onClose, onChange }: { meal: Meal; recipes: Recipes; others: Meal[]; onClose: () => void; onChange: (change: Partial<Omit<Meal, 'id'>>) => void }) {
   const [name, setName] = useState(meal.name);
   const [link, setLink] = useState(meal.link);
   const [problem, setProblem] = useState('');
+  /** The saved link, or null if something must be corrected first. */
   const save = () => {
     const page = readLink(link);
+    setProblem('');
     if ([...others.map((m) => m.name), ...FIXED_CHOICES].some((n) => sameName(n, name))) setProblem('There is already a meal with this name.');
     else if (page === null) setProblem('Use a link that starts with https.');
-    else onChange({ name: name.trim(), link: page });
+    else {
+      if (name.trim() !== meal.name || page !== meal.link) onChange({ name: name.trim(), link: page });
+      setLink(page);
+      return page;
+    }
+    return null;
+  };
+  const andClose = (change: Partial<Omit<Meal, 'id'>>) => {
+    onChange(change);
+    onClose();
   };
   return (
-    <Sheet title={meal.name} onClose={onClose} action={<button className="primary" disabled={!name.trim()} onClick={save}>Save</button>}>
+    <Sheet title={meal.name} onClose={onClose} action={<button className="primary" disabled={!name.trim()} onClick={() => save() !== null && onClose()}>Save</button>}>
       {problem && <p className="banner" role="alert">{problem}</p>}
       <label className="field">Meal<input value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} /></label>
       <label className="field">Recipe link (can be empty)<input inputMode="url" autoCapitalize="none" value={link} maxLength={2000} autoComplete="off" onChange={(e) => setLink(e.target.value)} /></label>
       <div className="row">
+        {!meal.removed && name.trim() && <RecipeButtons meal={meal} recipes={recipes} onGet={save} />}
         <RecipeLink link={meal.link} />
         {meal.removed
-          ? <button onClick={() => onChange({ removed: false })}>Bring back</button>
-          : !isWall() && <button className="danger" onClick={() => onChange({ removed: true })}>Remove meal</button>}
+          ? <button onClick={() => andClose({ removed: false })}>Bring back</button>
+          : !isWall() && <button className="danger" onClick={() => andClose({ removed: true })}>Remove meal</button>}
       </div>
     </Sheet>
   );

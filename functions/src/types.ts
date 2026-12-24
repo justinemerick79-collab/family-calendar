@@ -1,4 +1,4 @@
-// Shared with the app (src/ imports these types). Keep this file free of imports.
+// Shared with the app (src/ imports from here). Keep this file free of imports.
 
 type SimpleRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly';
 /** 'custom' = a pattern the app shows but does not change. */
@@ -44,3 +44,23 @@ export interface SaveRequest {
   isNew: boolean;
   draft: EventDraft;
 }
+
+/** `line` is what the page says. `amount` and `name` are its parts, for the grocery list. */
+interface Ingredient { group: string | null; line: string; amount: string | null; name: string }
+interface Step { text: string; minutes: number | null }
+/** `check` = the app could not find this on the page, so a person must look. */
+export interface ReadRecipe {
+  servings: string;
+  ingredients: (Ingredient & { check?: boolean })[];
+  steps: (Step & { check?: boolean })[];
+  /** Empty for pasted text. */
+  link: string;
+}
+/** A reading that nobody has checked yet. Its ID is the ID of the meal. */
+export interface RecipeDraft { id: string; state: 'reading' | 'failed' | 'ready'; startedAt: number; problem?: string; recipe?: ReadRecipe }
+/** Has a link or pasted text. `day` is today for the family, because the server does not know the time zone. */
+export interface ReadRequest { mealId: string; day: string; link?: string; text?: string }
+
+/** After this long, a reading has failed. The function stops itself a little earlier. */
+export const READING_MS = 180_000;
+export const MAX_PASTE = 30_000;

@@ -1,4 +1,4 @@
-import type { CalEvent, EventDraft } from '../functions/src/types';
+import type { CalEvent, EventDraft, ReadRecipe } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
@@ -61,6 +61,24 @@ const failIfAsked = () => {
 let categories = DEFAULT_CATEGORIES;
 let notify: ((c: typeof categories) => void) | undefined;
 
+const line = (text: string, amount: string | null, name: string, group: string | null = null) => ({ group, line: text, amount, name });
+/** What the made-up reader finds on every page. One line is wrong on purpose, as the function would mark it. */
+const READ: ReadRecipe = {
+  servings: '4 servings',
+  link: '',
+  ingredients: [
+    line('6 bone-in chicken thighs', '6', 'chicken thighs'),
+    { ...line('3 cups long-grain rice', '3 cups', 'long-grain rice'), check: true },
+    line('2 tablespoons olive oil', '2 tablespoons', 'olive oil'),
+    line('1 lemon, cut into wedges', '1', 'lemon'),
+  ],
+  steps: [
+    { text: 'Heat the oven to 425°F.', minutes: null },
+    { text: 'Rub 6 chicken thighs with 2 tablespoons olive oil. Roast 35 minutes, until the thickest part is 165°F.', minutes: 35 },
+    { text: 'Serve on the rice with lemon wedges.', minutes: null },
+  ],
+};
+
 const lists: { [N in ListName]: Lists[N][] } = {
   grocery: ['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
   chores: [
@@ -79,8 +97,30 @@ const lists: { [N in ListName]: Lists[N][] } = {
   meals: [
     { id: 'm1', name: 'Tacos', link: 'https://example.com/tacos', removed: false, createdAt: 1 },
     { id: 'm2', name: 'Pizza', link: '', removed: false, createdAt: 2 },
-    { id: 'm3', name: 'Chicken and rice', link: '', removed: false, createdAt: 3 },
+    { id: 'm3', name: 'Chicken and rice', link: 'https://example.com/chicken-and-rice', removed: false, createdAt: 3 },
   ],
+  recipes: [{
+    id: 'm1', servings: '4 servings', link: 'https://example.com/tacos', checkedAt: 1,
+    ingredients: [
+      line('1 pound ground beef', '1 pound', 'ground beef'),
+      line('1 small onion, finely chopped', '1 small', 'onion'),
+      line('2 garlic cloves, minced', '2', 'garlic cloves'),
+      line('1 tablespoon chili powder', '1 tablespoon', 'chili powder'),
+      line('½ cup tomato sauce', '½ cup', 'tomato sauce'),
+      line('12 corn tortillas', '12', 'corn tortillas', 'To serve'),
+      line('1 cup shredded cheese', '1 cup', 'shredded cheese', 'To serve'),
+      line('2 cups shredded lettuce', '2 cups', 'shredded lettuce', 'To serve'),
+    ],
+    steps: [
+      { text: 'Heat a large skillet over medium-high heat.', minutes: null },
+      { text: 'Add 1 pound ground beef and the chopped onion. Cook 8 minutes, breaking up the meat, until no pink is left.', minutes: 8 },
+      { text: 'Stir in 2 minced garlic cloves and 1 tablespoon chili powder. Cook 1 minute, until fragrant.', minutes: 1 },
+      { text: 'Pour in ½ cup tomato sauce. Lower the heat and simmer 20 minutes, stirring now and then, until the sauce is thick and clings to the meat.', minutes: 20 },
+      { text: 'Warm 12 corn tortillas in a dry pan, 30 seconds on each side.', minutes: null },
+      { text: 'Fill the tortillas with beef, 1 cup cheese and 2 cups lettuce.', minutes: null },
+    ],
+  }],
+  recipeDrafts: [],
   notes: [{ id: 'n1', text: 'Wifi for guests is on the fridge.\nSpare key: ask next door.', updatedAt: 1 }],
 };
 const watchers = new Map<ListName, (items: never[]) => void>();
@@ -180,6 +220,16 @@ export const demo: Backend = {
   async saveCategories(next) {
     categories = next;
     notify?.(next);
+  },
+  async readRecipe({ mealId: id, link = '', text = '' }) {
+    if (link.includes('limit')) throw new Error('That is enough for today. Try again tomorrow.');
+    const save = (fields: Omit<Lists['recipeDrafts'], 'id'>) => demo.addItem('recipeDrafts', { id, ...fields });
+    const startedAt = Date.now();
+    await save({ state: 'reading', startedAt });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (link.includes('blocked')) return save({ state: 'failed', startedAt, problem: 'This page cannot be read.' });
+    if (text.includes('nothing')) return save({ state: 'failed', startedAt, problem: 'No recipe found in this text.' });
+    return save({ state: 'ready', startedAt, recipe: { ...READ, link } });
   },
   signOut: () => location.assign('/'),
 };

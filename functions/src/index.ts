@@ -1,16 +1,20 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger, setGlobalOptions } from 'firebase-functions';
-import { defineString } from 'firebase-functions/params';
+import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/https';
 import { GoogleAuth } from 'google-auth-library';
 import { draftProblem, fromGoogle, toGoogle, type GoogleEvent } from './google.js';
-import type { SaveRequest } from './types.js';
+import { checkRequest, mayRead, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
+import { READING_MS, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
 
 initializeApp();
 
 const calendarId = defineString('CALENDAR_ID');
 const serviceAccount = defineString('CALENDAR_SERVICE_ACCOUNT');
+/** Typed into Google's secret store by the owner. Only `readRecipe` can read it. */
+const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 
 setGlobalOptions({ region: 'us-central1', maxInstances: 3, serviceAccount });
 
@@ -128,4 +132,52 @@ export const deleteEvent = onCall(async (request) => {
     if (![404, 410].includes(statusOf(error) ?? 0)) throw calendarError(error);
   }
   return { ok: true };
+});
+
+/**
+ * Reads one recipe with AI, which costs money. The result, or the reason for a failure, goes to recipeDrafts, so a person can close
+ * the app and find it later.
+ */
+export const readRecipe = onCall({ secrets: [anthropicKey], timeoutSeconds: READING_MS / 1000 }, async (request) => {
+  await requireFamily(request);
+  const input = (request.data ?? {}) as ReadRequest;
+  if (!isId(input.mealId)) throw new HttpsError('invalid-argument', 'The meal id is not valid.');
+  const startedAt = Date.now();
+  const source = checkRequest(input, startedAt);
+  const draft = getFirestore().doc(`recipeDrafts/${input.mealId}`);
+  const save = (fields: Omit<RecipeDraft, 'id' | 'startedAt'>) => draft.set({ ...fields, startedAt });
+  if ('problem' in source) {
+    await save({ state: 'failed', problem: source.problem });
+    return { ok: false };
+  }
+
+  const use = getFirestore().doc(`recipeUse/${input.day}`);
+  const answer = await getFirestore().runTransaction(async (change) => {
+    const [used, old] = await change.getAll(use, draft);
+    const count = Number(used!.get('count') ?? 0);
+    const may = mayRead(count, old!.data(), startedAt);
+    if (may === 'yes') {
+      change.set(use, { count: count + 1 });
+      change.set(draft, { state: 'reading', startedAt } satisfies Omit<RecipeDraft, 'id'>);
+    }
+    return may;
+  });
+  if (answer === 'limit') throw new HttpsError('resource-exhausted', 'That is enough for today. Try again tomorrow.');
+  // Another tap or the other phone started it. Its result will appear on this phone too.
+  if (answer === 'busy') return { ok: true };
+
+  try {
+    // No second try by itself: each one costs money. It stops before the function does, so that the failure is saved.
+    const ai = new Anthropic({ apiKey: anthropicKey.value().trim(), maxRetries: 0, timeout: READING_MS - 20_000 });
+    const message = await ai.messages.create(toRequest(source));
+    logger.info('Recipe read', { stop: message.stop_reason, input: message.usage.input_tokens, output: message.usage.output_tokens });
+    const outcome = toOutcome(message, source);
+    await save('recipe' in outcome ? { state: 'ready', recipe: outcome.recipe } : { state: 'failed', problem: outcome.problem });
+    return { ok: 'recipe' in outcome };
+  } catch (error) {
+    // Only the kind of failure: the full error can hold the text that the family pasted.
+    logger.error('Recipe reader failed', error instanceof Anthropic.APIError ? { status: error.status, type: error.type } : { name: (error as Error).name });
+    await save({ state: 'failed', problem: NOT_AVAILABLE });
+    return { ok: false };
+  }
 });

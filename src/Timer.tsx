@@ -5,12 +5,14 @@ import { useDialog } from './Sheet';
 const KEY = 'family-calendar-timer';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+/** A slow oven dish can need hours. The disc is full until the last hour. */
+const LONGEST = 12 * HOUR;
 const PRESETS = [5, 10, 15, 20, 30, 60];
 
 /** Running (the moment it ends, so a reload keeps the time) or paused (the milliseconds that are left). */
 type Countdown = { endsAt: number } | { left: number };
 
-const leftOf = (t: Countdown, now: number) => Math.min(HOUR, Math.max(0, 'left' in t ? t.left : t.endsAt - now));
+const leftOf = (t: Countdown, now: number) => Math.min(LONGEST, Math.max(0, 'left' in t ? t.left : t.endsAt - now));
 /** "Time is up" shows for one minute at most, so it never covers the calendar all day. */
 const isOver = (t: Countdown, now: number) => 'endsAt' in t && now >= t.endsAt + MINUTE;
 
@@ -46,6 +48,18 @@ function chime() {
   }
 }
 
+const START = 'start-timer';
+/** Starts the timer from another part of the app. Call it from a tap, which the sound needs. */
+export function startTimer(minutes: number) {
+  prepareSound();
+  dispatchEvent(new CustomEvent(START, { detail: minutes * MINUTE }));
+}
+/** What is left on this device's timer, or 0. */
+export function timerLeft() {
+  const timer = read();
+  return timer ? leftOf(timer, Date.now()) : 0;
+}
+
 /** One countdown on this device: a disc that stays in sight. Everything else happens in the pop-out. */
 export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
   const [timer, setTimer] = useState(read);
@@ -61,6 +75,12 @@ export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
       // The timer still works until the page closes.
     }
   }, []);
+
+  useEffect(() => {
+    const begin = (e: Event) => save({ endsAt: Date.now() + (e as CustomEvent<number>).detail });
+    addEventListener(START, begin);
+    return () => removeEventListener(START, begin);
+  }, [save]);
 
   const running = timer !== null && 'endsAt' in timer;
   useEffect(() => {
@@ -106,7 +126,7 @@ export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
                   {running
                     ? <button className="primary" onClick={() => save({ left: leftOf(timer, Date.now()) })}>Pause</button>
                     : <button className="primary" onClick={() => start(left)}>Go on</button>}
-                  <button disabled={left > HOUR - MINUTE} onClick={() => save(running ? { endsAt: timer.endsAt + MINUTE } : { left: left + MINUTE })}>Add 1 minute</button>
+                  <button disabled={left > HOUR - MINUTE && left <= HOUR} onClick={() => save(running ? { endsAt: timer.endsAt + MINUTE } : { left: left + MINUTE })}>Add 1 minute</button>
                   <button onClick={end}>Stop</button>
                 </div>
               )}
@@ -181,8 +201,10 @@ function Face({ left, numbers }: { left: number; numbers?: boolean }) {
   );
 }
 
-function digits(left: number) {
+export function digits(left: number) {
   const seconds = Math.ceil(left / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const minutes = Math.floor(seconds / 60);
+  const hours = left > HOUR ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}` : minutes;
+  return `${hours}:${String(seconds % 60).padStart(2, '0')}`;
 }
 const short = (left: number) => (left > MINUTE ? `${Math.ceil(left / MINUTE)} min` : `${Math.ceil(left / 1000)} sec`);

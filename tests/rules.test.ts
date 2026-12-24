@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
 let env: RulesTestEnvironment;
@@ -33,7 +33,7 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
 });
 
 test('the shared lists are for the family only', async () => {
-  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'goals', 'dinners', 'meals']) {
+  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'goals', 'dinners', 'meals', 'recipes']) {
     await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
     await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
     for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
@@ -70,6 +70,23 @@ test('a dinner moves in one change, and dinners can be read from a day', async (
   await assertSucceeds(batch.commit());
   const found = await assertSucceeds(getDocs(query(collection(db, 'dinners'), where('day', '>=', '2027-01-01'))));
   expect(found.docs.map((d) => d.id)).toEqual(['2027-01-15']);
+});
+
+test('only the function writes a reading, and its daily count is closed', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'recipeDrafts/m1'), { state: 'ready' });
+    await setDoc(doc(c.firestore(), 'recipeUse/2027-01-13'), { count: 9 });
+  });
+  const db = as('parent@example.com');
+  await assertSucceeds(getDocs(collection(db, 'recipeDrafts')));
+  await assertFails(setDoc(doc(db, 'recipeDrafts/m1'), { state: 'ready' }));
+  await assertFails(getDoc(doc(db, 'recipeUse/2027-01-13')));
+  await assertFails(setDoc(doc(db, 'recipeUse/2027-01-13'), { count: 0 }));
+  for (const other of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDocs(collection(other, 'recipeDrafts')));
+    await assertFails(deleteDoc(doc(other, 'recipeDrafts/m1')));
+  }
+  await assertSucceeds(deleteDoc(doc(db, 'recipeDrafts/m1')));
 });
 
 test('nobody can read or change the family list from the app', async () => {

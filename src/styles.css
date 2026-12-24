@@ -297,6 +297,30 @@ p.dinner-line { min-height: 0; padding: 0; }
 .dinner-days span { color: var(--quiet); font-weight: 550; }
 .dinner-days b { font-size: 1.25em; font-weight: 650; }
 
+/* Recipe */
+.recipe-part { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+.recipe-part > button { justify-self: start; }
+.recipe-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 0.5rem; align-items: center; }
+.recipe-line input, .recipe-line textarea { margin: 0; }
+.recipe-line textarea { field-sizing: content; }
+.recipe-line h4, .recipe-line p { grid-column: 1 / -1; }
+.recipe-line h4 { margin: 0.6rem 0 0; }
+.recipe-minutes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: var(--quiet); }
+.recipe-minutes input { width: 5rem; color: var(--text); }
+
+/* Cooking: the step is the only large thing, and its buttons never move. */
+.cook-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: calc(var(--gap) * 3); }
+.cook-list, .cook-step { min-height: 0; overflow-y: auto; }
+.cook-list h2 small { margin-left: 0.6em; color: var(--quiet); font-weight: 550; }
+.cook-list h3 { margin-top: 0.8rem; color: var(--quiet); }
+.cook-list li { display: flex; border-bottom: 2px solid var(--line); }
+.cook-step { display: flex; flex-direction: column; gap: calc(var(--gap) * 2); }
+.cook-nav { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--gap); }
+.cook-nav button { min-height: calc(var(--touch) * 1.5); font-size: 1.4rem; }
+.cook-nav b { min-width: 7em; text-align: center; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.cook-text { font-size: 4rem; line-height: 1.25; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
+.cook-step .row { align-items: center; font-size: 1.3rem; }
+
 /* The wall keyboard covers the lower screen, so the list being typed into moves up. */
 .keyboard-open .today-part { display: none; }
 .keyboard-open .lists-part { margin-bottom: var(--keyboard); }
@@ -375,6 +399,7 @@ textarea { resize: none; }
   .rail button { font-size: 0.8rem; }
   .sheet { width: min(1100px, 100%); }
   .clock, .timer-digits { font-size: 3.6rem; }
+  .cook-text { font-size: 2.6rem; }
   .timer-small .timer-face { width: 76px; height: 76px; }
   .timer-small .timer-digits { font-size: 2.8rem; }
   .keyboard-open { --keyboard: 330px; }
@@ -427,6 +452,22 @@ textarea { resize: none; }
   .timer-small .timer-digits { font-size: 1rem; text-align: center; }
   .timer-small small { margin: 0; font-size: 0.85rem; }
   .timer-small { position: fixed; z-index: 1; width: auto; margin: 0; padding: 0.4rem 0.6rem; flex-direction: column; gap: 0.2rem; background: var(--panel); border: 2px solid var(--line); right: var(--gap); bottom: calc(68px + var(--gap) + env(safe-area-inset-bottom)); }
+
+  /* Cooking has the full screen. The timer moves up, away from the buttons. */
+  .layout[data-section='cook'] { padding: 0; }
+  .layout[data-section='cook'] .rail { display: none; }
+  .layout[data-section='cook'] .timer-small { flex-direction: row; bottom: auto; top: var(--gap); right: calc(var(--gap) + 5.5rem); }
+  .layout[data-section='cook'] .timer-small .timer-face { width: 32px; height: 32px; }
+  .cook { height: 100dvh; padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom)); }
+  .cook .toolbar h1 { flex: 1; min-width: 0; order: 1; flex-basis: 100%; white-space: normal; }
+  .cook .toolbar button { margin-left: auto; }
+  .cook-body { display: flex; flex-direction: column; gap: var(--gap); }
+  .cook-list { flex: 1; }
+  .cook-step { display: contents; }
+  .cook-step > :not(.cook-nav) { flex: none; }
+  .cook-step > .cook-text { flex: 1 1 0; min-height: 0; overflow-y: auto; font-size: 1.9rem; }
+  .cook-nav { order: 1; }
+  .cook-nav b { font-size: 1.1rem; min-width: 6em; }
 
   .overlay { padding: 0; }
   .sheet { min-height: 100dvh; max-height: 100dvh; border-radius: 0; }

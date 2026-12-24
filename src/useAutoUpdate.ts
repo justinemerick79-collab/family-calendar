@@ -13,7 +13,7 @@ export function useAutoUpdate() {
     const running = new URL(document.querySelector<HTMLScriptElement>('script[type=module][src]')!.src).pathname;
 
     const reloadWhenIdle = () => {
-      const busy = document.querySelector('.sheet, .timer') || Date.now() - lastTouch < IDLE_MS;
+      const busy = document.querySelector('.sheet, .timer, .cook') || Date.now() - lastTouch < IDLE_MS;
       if (updateReady && navigator.onLine && !busy) location.reload();
     };
     const check = async () => {
