@@ -54,12 +54,12 @@ Notes -> `/intake` (spec, owner approves) -> build, with `/calendar-design` for 
   in a separate step. Never skip the hook. A deploy needs `npm run qa -- --full` on the committed code.
 
 ## Phases: stop for the owner to test after each
-The owner has no wall screen or Raspberry Pi yet. Order changed 2026-12-21: **finish the web app first, the wall hardware last.**
+Order changed 2026-12-21: **the web app first, the wall hardware last.** The Pi and the screen arrived 2026-12-25.
 0. Setup: done and tested by the owner, 2026-12-21. (See SETUP.md.)
 1. Calendar: month and week views; add, edit and delete events. Built 2026-12-21, waiting for the owner's test.
 2. Sidebar lists, offline use, automatic updates, phone home-screen app. Built 2026-12-21, waiting for the owner's test.
-3. Wall hardware, once the owner has it: Pi kiosk setup script (start at boot, restart after a crash, screen stays on),
-   then check text size, touch, keyboard, wifi drops and several days of running on the real screen.
+3. Wall hardware: the Pi setup (start at boot, restart after a crash, dark at night) was built 2026-12-25. Still to do:
+   check text size, touch, keyboard, wifi drops and several days of running on the real screen.
 
 ## Stack and commands
 React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `functions/`, region `us-central1`.
@@ -83,6 +83,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
+- The Pi (`pi/`, put there by `pi/install.sh`): `wall-calendar` keeps Chromium open, `wall-screen` turns the screen off from 10 PM to 6 AM
+  after 5 minutes with no touch (owner, 2026-12-25). A touch wakes it, and the calendar does not get that touch. The screen disconnects
+  for a moment when it sleeps, so `pi/rc.xml` stops the desktop from turning it on again: only `wall-screen` turns the screen on. After a change here, restart the Pi:
+  two faults showed only at the start.
 - The look is a setting on the device (`src/theme.ts`). `index.html` repeats its rules to prevent a white flash: change both together.
   All colors are tokens in `src/styles.css`. A component never asks which look is on.
 - Google stores all-day end dates as the day after; forms use the last day. Only `src/dates.ts` converts.

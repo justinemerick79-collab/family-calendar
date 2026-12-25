@@ -32,4 +32,10 @@ Give Claude the **project ID** and the **Calendar ID**. Claude can then fill in 
 - `functions/.env` (copy of `functions/.env.example`)
 
 ## 5. Set up the wall screen
-On the wall, open https://family-calendar-23f1b.web.app/?wall once and sign in. That turns on the touch keyboard there.
+1. Write Raspberry Pi OS (64-bit, with desktop) to the card with Raspberry Pi Imager. Set the hostname `wallcalendar`, your wifi, and SSH.
+2. Connect the screen with HDMI **and** its USB cable for touch. Connect the power last.
+3. On the Mac, make a key and put it on the Pi:
+   `ssh-keygen -t ed25519 -f ~/.ssh/wallcalendar -N ""`, then `ssh-copy-id -i ~/.ssh/wallcalendar.pub -o User=NAME wallcalendar.local`.
+4. On the Pi: `sudo apt update && sudo apt install -y chromium`.
+5. On the Mac: `sh pi/install.sh NAME`, with your user name on the Pi. Then restart the Pi. The calendar opens by itself.
+6. Sign in with Google on the wall, one time.

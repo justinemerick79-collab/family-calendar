@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Runs on the Raspberry Pi: turns the wall screen off at night. A touch wakes it. install.sh puts it there.
+
+For a test, give other values: wall-screen 14:00 15:00 0.2 (from, until, minutes with no touch).
+"""
+import fcntl, glob, os, select, subprocess, sys, time
+
+SLEEP_FROM, SLEEP_UNTIL, QUIET_MINUTES = (sys.argv[1:4] + ['22:00', '06:00', '5'][len(sys.argv) - 1:])[:3]
+WAKE_SECONDS = 3  # The screen needs about this long to light up. Taps in that time do nothing.
+EVIOCGRAB = 0x40044590  # Linux: only this program gets the touches of the device.
+
+
+def is_night(now):
+    if SLEEP_FROM <= SLEEP_UNTIL:
+        return SLEEP_FROM <= now < SLEEP_UNTIL
+    return now >= SLEEP_FROM or now < SLEEP_UNTIL
+
+
+def screen():
+    """The name of the connected screen, and if it is on. No name while it is away."""
+    for path in glob.glob('/sys/class/drm/card*-HDMI-*'):
+        with open(path + '/status') as status, open(path + '/dpms') as power:
+            if status.read().strip() == 'connected':
+                return path.split('-', 1)[1], power.read().strip() == 'On'
+    return None, False
+
+
+def turn(name, on):
+    choice = ['--on', '--preferred'] if on else ['--off']
+    return subprocess.run(['wlr-randr', '--output', name, *choice], timeout=10, check=False).returncode == 0
+
+
+class Touch:
+    """The touchscreen, read directly: the desktop sends no touches to anyone while no screen is on."""
+
+    def __init__(self):
+        self.files, self.held = {}, False
+
+    def look(self):
+        """Open touch devices that are new, for example after the USB cable was out."""
+        for path in glob.glob('/dev/input/by-id/*event*'):
+            if path not in self.files:
+                try:
+                    self.files[path] = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+                    self.grab(self.files[path])
+                except OSError:
+                    pass
+
+    def grab(self, file):
+        try:
+            fcntl.ioctl(file, EVIOCGRAB, 1 if self.held else 0)
+        except OSError:
+            pass  # It was not held, or it is gone.
+
+    def hold(self, held):
+        """While held, the calendar gets no touches, so the tap that wakes the screen cannot check a chore."""
+        if held != self.held:
+            self.held = held
+            for file in self.files.values():
+                self.grab(file)
+
+    def wait(self, seconds):
+        """Wait for a touch, at most this long. True if there was one."""
+        if not self.files:
+            time.sleep(seconds)
+            return False
+        touched = False
+        for file in select.select(list(self.files.values()), [], [], seconds)[0]:
+            try:
+                touched = bool(os.read(file, 65536)) or touched
+            except OSError:
+                self.files = {p: f for p, f in self.files.items() if f != file}
+                os.close(file)
+        return touched
+
+
+def main():
+    touch = Touch()
+    last_touch = time.monotonic()
+    woke = 0.0
+    # At the start, and when the screen was away, "on" can be left over from before: the desktop shows nothing until we turn it on.
+    sure = False
+    while True:
+        touch.look()
+        if touch.wait(1):
+            last_touch = time.monotonic()
+        now = time.monotonic()
+        rest = is_night(time.strftime('%H:%M')) and now - last_touch > float(QUIET_MINUTES) * 60
+
+        # Also after a change that we did not make: some screens leave and come back when their picture stops.
+        name, is_on = screen()
+        sure = sure and bool(name)
+        if rest:
+            touch.hold(True)
+            if name and is_on:
+                turn(name, False)
+        else:
+            if name and not (is_on and sure):
+                sure = turn(name, True)
+                woke = time.monotonic()
+            # Give the touches back when the screen is lit and no finger is on it.
+            if touch.held and now - woke > WAKE_SECONDS and now - last_touch > 0.4:
+                touch.hold(False)
+
+
+if __name__ == '__main__':
+    main()

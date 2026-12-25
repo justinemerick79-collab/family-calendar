@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Desktop settings of the wall, added to those of Raspberry Pi OS. Our screen leaves for a moment when it goes to sleep.
+     Without this, the desktop takes it for a new screen and turns it on again. Now only wall-screen turns it on. -->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <core>
+    <autoEnableOutputs>no</autoEnableOutputs>
+  </core>
+</openbox_config>
