@@ -18,7 +18,7 @@ import type { ListName, Person } from './lists';
 import { SharedList } from './SharedList';
 import { LISTS, Sidebar } from './Sidebar';
 import { useLook } from './theme';
-import { Timer } from './Timer';
+import { Timer, type TimerOpen } from './Timer';
 import { useDinners } from './useDinners';
 import { useList } from './useList';
 import { useOnline } from './useOnline';
@@ -46,7 +46,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   // null = follow today, so the calendar moves on by itself at midnight.
   const [picked, setPicked] = useState<Day | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
-  const [timerOpen, setTimerOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState<TimerOpen>(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [list, setList] = useState<ListName>('grocery');
   // Phones show one part at a time. Bigger screens always show the sidebar, next to the calendar, the dinners or one large list.
@@ -133,7 +133,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             );
           })}
           <div className="rail-tools">
-            <button onClick={() => setTimerOpen(true)}><TimerIcon />Timer</button>
+            <button onClick={() => setTimerOpen('new')}><TimerIcon />Timer</button>
             <button onClick={toggle} aria-label={look === 'dark' ? 'Use light look' : 'Use dark look'}>{look === 'dark' ? <><SunIcon />Light</> : <><MoonIcon />Dark</>}</button>
             <button onClick={() => setOpen({ kind: 'settings' })}><SettingsIcon />Settings</button>
           </div>
@@ -143,6 +143,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           recipe={recipes.recipeOf(cooking.mealId)}
           place={cooking}
           onPlace={cookAt}
+          onTimer={setTimerOpen}
           onClose={() => setSection('calendar')}
         /> : large ? <main className="calendar board">
           <header className="toolbar">
@@ -174,7 +175,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               <button className="primary" disabled={!online} onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
             </div>
             <div className="group phone-tools">
-              <button className="icon" onClick={() => setTimerOpen(true)} aria-label="Timer"><TimerIcon /></button>
+              <button className="icon" onClick={() => setTimerOpen('new')} aria-label="Timer"><TimerIcon /></button>
               <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings"><SettingsIcon /></button>
             </div>
           </header>
@@ -210,7 +211,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           onChanged={changed}
         />
       )}
-      {open?.kind === 'dinner' && <DinnerSheet day={open.day} today={today} plan={dinners} recipes={recipes} onCook={(mealId) => { cookAt({ mealId, step: 0, ready: [] }); close(); }} onClose={close} onClear={() => {
+      {open?.kind === 'dinner' && <DinnerSheet day={open.day} today={today} plan={dinners} recipes={recipes} onCook={(mealId) => { cookAt({ mealId, ready: [] }); close(); }} onClose={close} onClear={() => {
         setCleared(dinners.dinners?.get(open.day) ?? null);
         dinners.clear(open.day);
       }} />}

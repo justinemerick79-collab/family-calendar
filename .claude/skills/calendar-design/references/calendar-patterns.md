@@ -71,10 +71,17 @@ The parts are in `src/`. Change the part, and do not make a second one.
 
 ## Timer (`Timer.tsx`)
 
-- The "Timer" button opens the choices as a pop-out in the center. The running timer is one target under the date and above "Today", or a disc above the bottom bar on a phone. A tap on it opens the pop-out with Pause, "Add 1 minute" and Stop.
+- The "Timer" button opens the choices as a pop-out in the center. Each running timer is one target under the date and above "Today", or a disc above the bottom bar on a phone. A tap on it opens the pop-out with Pause, "Add 1 minute" and Stop.
 - No buttons and no Undo in the sidebar. The owner declined those, and a full page.
 - The numbers go clockwise, and the red shrinks back counterclockwise to 0 (owner, 2026-12-22).
-- "Time is up" is the only pop-out that opens by itself. It closes after one minute.
+- "Time is up" is the only pop-out that opens by itself. It closes after one minute. If two timers end together, they show one after the other.
+- Several timers can run (owner, 2026-12-25). Two or more are smaller and share the width. A timer from a recipe has the name of its step.
+
+## Cooking (`CookView.tsx`)
+
+- One list: the ingredients with ticks, then all steps with numbers. The owner declined one step at a time with "Next" (2026-12-25).
+- A step with a time has "Start 20 min timer". Then its disc and time are in the same place, next to the words. A tap opens the controls.
+- On a phone the view has the full screen, and the running timers have a bar at the bottom, so a timer stays in sight when its step does not.
 
 ## Lists
 

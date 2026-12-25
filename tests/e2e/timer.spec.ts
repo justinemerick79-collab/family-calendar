@@ -159,3 +159,25 @@ test('a phone keeps the small timer while a list is open', async ({ app }) => {
   await app.openList('Groceries');
   await expect(small(app)).toBeInViewport();
 });
+
+test('the Timer button adds a second timer, and one can stop without the other', async ({ app, page }) => {
+  await app.open();
+  await start(app, 20);
+  await start(app, 5);
+  await expect(small(app)).toHaveCount(2);
+  for (const one of await small(app).all()) await expect(one).toBeInViewport({ ratio: 1 });
+  await small(app).first().click();
+  await expect(digits(app)).toHaveText(/^(20:00|19:5\d)$/);
+  await app.sheet().getByRole('button', { name: 'Stop' }).click();
+  await expect(small(app)).toHaveCount(1);
+  await expect(small(app)).toContainText(/5:00|4:5\d/);
+  await page.clock.runFor(5 * MINUTE);
+  await expect(page.getByRole('dialog', { name: 'Time is up' })).toBeVisible();
+});
+
+test('a timer from an older version of the app goes on', async ({ app, page }) => {
+  await app.open();
+  await page.evaluate(() => localStorage.setItem('family-calendar-timer', JSON.stringify({ endsAt: Date.now() + 600_000 })));
+  await page.reload();
+  await expect(small(app)).toContainText(/10:00|9:5\d/);
+});

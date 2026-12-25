@@ -1,5 +1,5 @@
-/** Where a person is in a recipe, on this device. Step 0 is the list of ingredients, which only a phone shows as a step. */
-export interface Place { mealId: string; step: number; ready: number[] }
+/** The recipe that someone cooks on this device, and the ingredients that are ready. */
+export interface Place { mealId: string; ready: number[] }
 
 const KEY = 'family-calendar-cooking';
 const KEEP_MS = 4 * 60 * 60_000;
@@ -7,7 +7,7 @@ const KEEP_MS = 4 * 60 * 60_000;
 export function readPlace(): Place | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (typeof saved?.mealId === 'string' && Number.isInteger(saved.step) && Array.isArray(saved.ready) && Date.now() - saved.at < KEEP_MS) return saved;
+    if (typeof saved?.mealId === 'string' && Array.isArray(saved.ready) && Date.now() - saved.at < KEEP_MS) return saved;
   } catch {
     // Unreadable or blocked storage means that nobody is cooking.
   }

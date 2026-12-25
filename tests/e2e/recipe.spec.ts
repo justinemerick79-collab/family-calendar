@@ -10,11 +10,8 @@ const cook = async (app: App) => {
   await tonight(app);
   await button(app, 'Cook').click();
 };
-const next = async (app: App, times: number) => {
-  for (let i = 0; i < times; i++) await button(app, 'Next').click();
-};
-/** A phone starts with the ingredients. */
-const toStep = (app: App, step: number) => next(app, app.isWall ? step - 1 : step);
+const step = (app: App, n: number) => app.page.getByRole('region', { name: 'Steps' }).getByRole('listitem').nth(n - 1);
+const strip = (app: App) => app.page.getByRole('group', { name: 'Timers' }).getByRole('button');
 const meal = async (app: App, name: string, link?: string) => {
   await app.open();
   await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
@@ -32,57 +29,88 @@ const axe = async (app: App) => {
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
 };
 
-test('a person cooks step by step, and the buttons do not move', async ({ app, page }) => {
+test('all steps are in one list, and the ticks start again the next time', async ({ app, page }) => {
   await cook(app);
   await axe(app);
   const list = page.getByRole('region', { name: 'Ingredients' });
   await expect(list.getByRole('checkbox')).toHaveCount(8);
   await list.getByRole('checkbox', { name: '1 pound ground beef' }).click();
   await expect(list.getByRole('checkbox', { name: '1 pound ground beef' })).toBeChecked();
-  await toStep(app, 1);
-  const before = await button(app, 'Next').boundingBox();
-  await next(app, 3);
-  await expect(page.getByText('Step 4 of 6')).toBeVisible();
-  await expect(page.getByText('simmer 20 minutes')).toBeInViewport();
-  expect(await button(app, 'Next').boundingBox()).toEqual(before);
-  await axe(app);
-  await button(app, 'Back').click();
-  await expect(page.getByText('Step 3 of 6')).toBeVisible();
-  await next(app, 3);
-  await button(app, 'Done').click();
+  await expect(page.getByRole('region', { name: 'Steps' }).getByRole('listitem')).toHaveCount(6);
+  await expect(button(app, /^(Next|Back)$/)).toHaveCount(0);
+  await step(app, 6).scrollIntoViewIfNeeded();
+  await expect(step(app, 6)).toBeInViewport({ ratio: 1 });
+  await expect(button(app, 'Close')).toBeInViewport();
+  await button(app, 'Close').click();
   await expect(page.locator('.month')).toBeVisible();
-  // The next time starts again.
   await tonight(app);
   await button(app, 'Cook').click();
-  await expect(page.getByText(app.isWall ? 'Step 1 of 6' : '6 steps')).toBeVisible();
   await expect(list.getByRole('checkbox', { checked: true })).toHaveCount(0);
 });
 
-test('a step starts the timer, and asks before it replaces one', async ({ app, page }) => {
+test('each step has its own timer, and they run at the same time', async ({ app, page }) => {
   await cook(app);
-  await toStep(app, 2);
-  await button(app, 'Start 8 min timer').click();
-  const small = page.getByRole('button', { name: /^Timer, / });
-  await expect(small).toContainText(/8:00|7:59/);
-  await next(app, 2);
-  await button(app, 'Start 20 min timer').click();
-  await button(app, 'Keep it').click();
-  await expect(small).toContainText(/8:00|7:5/);
-  await button(app, 'Start 20 min timer').click();
-  await button(app, 'Replace').click();
-  await expect(small).toContainText(/20:00|19:59/);
-  await expect(page.getByText('Step 4 of 6')).toBeVisible();
-  // Each button can be reached: nothing lies on top of it.
-  for (const target of [small, button(app, 'Close'), button(app, 'Next')]) await target.click({ trial: true });
+  await step(app, 2).getByRole('button', { name: 'Start 8 min timer' }).click();
+  await page.clock.runFor(60_000);
+  await step(app, 4).getByRole('button', { name: 'Start 20 min timer' }).click();
+  await expect(step(app, 2)).toContainText(/7:00|6:5\d/);
+  await expect(step(app, 4)).toContainText(/20:00|19:5\d/);
+  await expect(step(app, 2).locator('.timer-face')).toBeVisible();
+  await expect(strip(app)).toHaveCount(2);
+  await expect(strip(app).last()).toContainText('Tacos, step 4');
+  await axe(app);
+  // The last step can be scrolled above the bar with the timers.
+  await step(app, 6).scrollIntoViewIfNeeded();
+  await step(app, 6).click({ trial: true });
+
+  // The controls change only the timer that was tapped.
+  await step(app, 4).getByRole('button').click();
+  await expect(app.sheet()).toContainText('Tacos, step 4');
+  await axe(app);
+  await app.sheet().getByRole('button', { name: 'Pause' }).click();
+  await app.sheet().getByRole('button', { name: 'Make small' }).click();
+  await page.clock.runFor(60_000);
+  await expect(step(app, 4)).toContainText('Paused');
+  await expect(step(app, 4)).toContainText(/20:00|19:5\d/);
+  await expect(step(app, 2)).toContainText(/6:00|5:5\d/);
+  await page.reload();
+  await expect(step(app, 2)).toContainText(/6:00|5:5\d/);
+  await expect(step(app, 4)).toContainText('Paused');
+  await step(app, 4).getByRole('button').click();
+  await app.sheet().getByRole('button', { name: 'Stop' }).click();
+  await expect(step(app, 4).getByRole('button')).toHaveText('Start 20 min timer');
+  await expect(strip(app)).toHaveCount(1);
 });
 
-test('the step stays for a reload and for a long wait', async ({ app, page }) => {
+test('two timers that end together both call, and a missed one still shows at its step', async ({ app, page }) => {
   await cook(app);
-  await toStep(app, 3);
+  await step(app, 2).getByRole('button').click();
+  await page.clock.runFor(7 * 60_000 + 10_000);
+  await step(app, 3).getByRole('button', { name: 'Start 1 min timer' }).click();
+  const up = page.getByRole('dialog', { name: 'Time is up' });
+  await page.clock.runFor(51_000);
+  await expect(up).toContainText('Tacos, step 2');
+  await page.clock.runFor(12_000);
+  await up.click();
+  await expect(up).toContainText('Tacos, step 3');
+  await expect(step(app, 2).getByRole('button')).toHaveText('Start 8 min timer');
+  // Nobody touches this one.
+  await page.clock.runFor(61_000);
+  await expect(up).toHaveCount(0);
+  await expect(step(app, 3)).toContainText('Time is up');
+  await expect(strip(app)).toHaveCount(0);
+  await axe(app);
+  await step(app, 3).getByRole('button', { name: 'Clear' }).click();
+  await expect(step(app, 3).getByRole('button')).toHaveText('Start 1 min timer');
+});
+
+test('the recipe stays for a reload and for a long wait', async ({ app, page }) => {
+  await cook(app);
+  await page.getByRole('checkbox').first().click();
   await page.reload();
-  await expect(page.getByText('Step 3 of 6')).toBeVisible();
+  await expect(page.getByRole('checkbox').first()).toBeChecked();
   await page.clock.runFor(30 * 60_000);
-  await expect(page.getByText('Step 3 of 6')).toBeVisible();
+  await expect(page.locator('.cook')).toBeVisible();
   if (app.isWall) {
     await page.clock.runFor(31 * 60_000);
     await expect(page.locator('.month')).toBeVisible();
@@ -131,9 +159,8 @@ test('a reading is checked, corrected and saved, and only then can someone cook'
   await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
   await button(app, 'Cook').click();
   await expect(page.getByRole('checkbox')).toHaveText(['6 bone-in chicken thighs', '2 cups long-grain rice', '2 tablespoons olive oil']);
-  await toStep(app, 4);
-  await button(app, 'Start 90 min timer').click();
-  await expect(page.getByRole('button', { name: /^Timer, / })).toContainText('1:30:00');
+  await step(app, 4).getByRole('button', { name: 'Start 90 min timer' }).click();
+  await expect(step(app, 4)).toContainText('1:30:00');
 });
 
 test('a recipe that nobody checked cannot be cooked, and Discard keeps the old one', async ({ app, page }) => {
@@ -189,7 +216,7 @@ test('the daily limit says so, and a meal with no link starts with pasted text',
   await expect(app.sheet().last().getByLabel('Paste the recipe here')).toBeVisible();
 });
 
-test('with no connection a person can cook, and cannot get a recipe', async ({ app, page, context }) => {
+test('with no connection a person can cook, and cannot get a recipe', async ({ app, context }) => {
   await app.open();
   await context.setOffline(true);
   await tonight(app);
@@ -199,8 +226,7 @@ test('with no connection a person can cook, and cannot get a recipe', async ({ a
   await inSheet(app, 'Tacos').click();
   await tonight(app);
   await button(app, 'Cook').click();
-  await toStep(app, 2);
-  await expect(page.getByText('Step 2 of 6')).toBeVisible();
+  await expect(step(app, 2)).toContainText('1 pound ground beef');
 });
 
 const dinners = (app: App) => app.page.getByRole('region', { name: 'Dinners' });

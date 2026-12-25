@@ -96,8 +96,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   only marked, so old events keep the badge. Tested 2026-12-22: the field survives edits in Google Calendar, but "All events" with a
   new time resets a date that had other people.
 - One person's view is only a filter in the app (`isFor` and `OnlyContext` in `src/People.tsx`). It is not saved. No people on an item means everyone sees it.
-- The timer (`src/Timer.tsx`) belongs to one device and is kept in its local storage. It holds back automatic updates.
-  It sits under the date in the sidebar (a small disc on phones) and has no buttons there. The choices and all controls are in a pop-out in the center.
+- Timers (`src/Timer.tsx`, the data in `src/timers.ts`) belong to one device and are kept in its local storage. There can be several at once, and
+  they hold back automatic updates. A timer for a recipe step has the step in its ID, and shows next to that step too. A running timer sits under the date in the sidebar (a small disc on phones) and has no buttons there. The choices and all controls are in a pop-out in the center.
 - Chores: all rules are in `src/chores.ts` (pure). Each finished or skipped date is a record in Firestore `choreLog`, with an ID made
   from chore, person and date, so two devices cannot count it twice. Nothing is reset by a scheduled job. A one-time chore also keeps
   `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
@@ -115,6 +115,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The function saves a recipe as `recipes/{meal}` by itself (`checkedAt: 0`, "Not checked" while cooking). If a line has a mark, or there is a recipe
   already, it waits in `recipeDrafts/{meal}` until a parent saves it (`needsCheck`). Only a saved recipe can be cooked. The wall only cooks.
 - A meal from a link gets a name from the link, then from the reader. `autoName` on the meal allows this; a name that a person typed always stays.
+- The cooking view is one list with all steps, not one step at a time (owner, 2026-12-25). A step says "Time is up" until a person clears it.
 - While someone cooks (`src/CookView.tsx`, the place in `src/cooking.ts`), the wall waits 60 minutes before it goes back, and automatic updates wait.
   Tests use the made-up reader in `demo.ts`, so QA never costs money.
 - The week for chores and stars starts on **Monday**. The calendar starts on Sunday.

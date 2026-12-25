@@ -1,30 +1,14 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect } from 'react';
 import type { Place } from './cooking';
 import { siteOf } from './dinners';
 import type { Recipe } from './lists';
-import { digits, startTimer, timerLeft } from './Timer';
-import { useWide } from './useWide';
+import { TimerButton } from './Timer';
+import { leftOf, startTimer, stopTimer, useTimers } from './timers';
 
-/** One recipe, one large step at a time. A wide screen keeps the ingredients next to it. A phone shows them first. */
-export function CookView({ name, recipe, place, onPlace, onClose }: { name: string; recipe: Recipe | undefined; place: Place; onPlace: (place: Place) => void; onClose: () => void }) {
-  const wide = useWide();
-  const [replacing, setReplacing] = useState<number | null>(null);
+/** One recipe on one screen: the ingredients, then all steps. Each step can have its own timer, next to its words. */
+export function CookView({ name, recipe, place, onPlace, onTimer, onClose }: { name: string; recipe: Recipe | undefined; place: Place; onPlace: (place: Place) => void; onTimer: (id: string) => void; onClose: () => void }) {
+  const { timers, now } = useTimers();
   useScreenOn();
-  const count = recipe?.steps.length ?? 0;
-  const first = wide ? 1 : 0;
-  // The recipe can change on the other phone, so the step can be past its end.
-  const at = Math.min(count, Math.max(first, place.step));
-  const step = recipe?.steps[at - 1];
-  const go = (next: number) => {
-    setReplacing(null);
-    onPlace({ ...place, step: next });
-  };
-  const start = (minutes: number) => {
-    const left = timerLeft();
-    if (left && replacing === null) return setReplacing(left);
-    setReplacing(null);
-    startTimer(minutes);
-  };
   return (
     <main className="calendar cook">
       <header className="toolbar">
@@ -34,38 +18,45 @@ export function CookView({ name, recipe, place, onPlace, onClose }: { name: stri
       </header>
       {recipe ? (
         <div className="cook-body">
-          {(wide || at === 0) && (
-            <section className="cook-list" aria-label="Ingredients">
-              <h2>Ingredients{recipe.servings && <small>{/^\d/.test(recipe.servings) ? `Serves ${recipe.servings.replace(/ servings?$/i, '')}` : recipe.servings}</small>}</h2>
-              <ul>
-                {recipe.ingredients.map((item, i) => {
-                  const ready = place.ready.includes(i);
-                  return (
-                    <Fragment key={i}>
-                      {item.group && item.group !== recipe.ingredients[i - 1]?.group && <li><h3>{item.group}</h3></li>}
-                      <li>
-                        <button className="check" role="checkbox" aria-checked={ready} onClick={() => onPlace({ ...place, ready: ready ? place.ready.filter((n) => n !== i) : [...place.ready, i] })}>
-                          <span className="box" aria-hidden="true">{ready && '✓'}</span>
-                          <span className="text">{item.line}</span>
-                        </button>
-                      </li>
-                    </Fragment>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-          <section className="cook-step" aria-label="Step">
-            <div className="cook-nav">
-              <button disabled={at <= first} onClick={() => go(at - 1)}>Back</button>
-              <b aria-live="polite">{at === 0 ? `${count} steps` : `Step ${at} of ${count}`}</b>
-              <button className="primary" onClick={at === count ? onClose : () => go(at + 1)}>{at === count ? 'Done' : 'Next'}</button>
-            </div>
-            {step && <p className="cook-text">{step.text}</p>}
-            {/* "Keep it" comes first, so that a double tap on Start replaces nothing. */}
-            {step?.minutes && (replacing === null
-              ? <div className="row"><button onClick={() => start(step.minutes!)}>Start {step.minutes < 1 ? `${Math.round(step.minutes * 60)} sec` : `${step.minutes} min`} timer</button></div>
-              : <div className="row cook-ask" role="alert"><b>Replace the timer with {digits(replacing)} left?</b><button onClick={() => setReplacing(null)}>Keep it</button><button className="primary" onClick={() => start(step.minutes!)}>Replace</button></div>)}
+          <section className="cook-list" aria-label="Ingredients" tabIndex={0}>
+            <h2>Ingredients{recipe.servings && <small>{/^\d/.test(recipe.servings) ? `Serves ${recipe.servings.replace(/ servings?$/i, '')}` : recipe.servings}</small>}</h2>
+            <ul>
+              {recipe.ingredients.map((item, i) => {
+                const ready = place.ready.includes(i);
+                return (
+                  <Fragment key={i}>
+                    {item.group && item.group !== recipe.ingredients[i - 1]?.group && <li><h3>{item.group}</h3></li>}
+                    <li>
+                      <button className="check" role="checkbox" aria-checked={ready} onClick={() => onPlace({ ...place, ready: ready ? place.ready.filter((n) => n !== i) : [...place.ready, i] })}>
+                        <span className="box" aria-hidden="true">{ready && '✓'}</span>
+                        <span className="text">{item.line}</span>
+                      </button>
+                    </li>
+                  </Fragment>
+                );
+              })}
+            </ul>
+          </section>
+          <section className="cook-steps" aria-label="Steps" tabIndex={0}>
+            <h2>Steps</h2>
+            <ol>
+              {recipe.steps.map(({ text, minutes }, i) => {
+                // With its words in the ID, a timer never moves to another step when someone changes the recipe.
+                const id = `${place.mealId}:${i}:${text}`;
+                const timer = timers.find((t) => t.id === id);
+                return (
+                  <li key={i}>
+                    <b className="cook-number">{i + 1}</b>
+                    <p>{text}</p>
+                    {timer
+                      ? leftOf(timer, now) > 0
+                        ? <TimerButton timer={timer} now={now} className="timer-step" onOpen={onTimer} />
+                        : <div className="cook-up"><b className="overdue">Time is up</b><button onClick={() => stopTimer(id)}>Clear</button></div>
+                      : minutes && <button className="cook-start" onClick={() => startTimer(minutes, { id, name: `${name}, step ${i + 1}`, step: true })}>Start {minutes < 1 ? `${Math.round(minutes * 60)} sec` : `${minutes} min`} timer</button>}
+                  </li>
+                );
+              })}
+            </ol>
           </section>
         </div>
       ) : <p className="quiet">This recipe is not on this device yet.</p>}

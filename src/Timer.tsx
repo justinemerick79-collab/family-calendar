@@ -1,140 +1,82 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from './Sheet';
+import { chime, HOUR, isCalling, isRunning, leftOf, MINUTE, prepareSound, putTimer, startTimer, stopTimer, useTimers, type Countdown } from './timers';
 
-const KEY = 'family-calendar-timer';
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-/** A slow oven dish can need hours. The disc is full until the last hour. */
-const LONGEST = 12 * HOUR;
 const PRESETS = [5, 10, 15, 20, 30, 60];
 
-/** Running (the moment it ends, so a reload keeps the time) or paused (the milliseconds that are left). */
-type Countdown = { endsAt: number } | { left: number };
+/** What the pop-out shows: the ID of a timer, the choices for a new one, or nothing. */
+export type TimerOpen = string | 'new' | null;
 
-const leftOf = (t: Countdown, now: number) => Math.min(LONGEST, Math.max(0, 'left' in t ? t.left : t.endsAt - now));
-/** "Time is up" shows for one minute at most, so it never covers the calendar all day. */
-const isOver = (t: Countdown, now: number) => 'endsAt' in t && now >= t.endsAt + MINUTE;
-
-function read(): Countdown | null {
-  try {
-    const t = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if ((Number.isFinite(t?.endsAt) || Number.isFinite(t?.left)) && !isOver(t, Date.now())) return t;
-  } catch {
-    // Unreadable or blocked storage means no timer.
-  }
-  return null;
-}
-
-// A browser permits sound only after a touch, so the tap that starts the timer prepares it.
-let audio: AudioContext | undefined;
-function prepareSound() {
-  audio ??= new AudioContext();
-  void audio.resume();
-}
-function chime() {
-  if (audio?.state !== 'running') return;
-  for (const delay of [0, 1.2, 2.4]) {
-    const at = audio.currentTime + delay;
-    const tone = audio.createOscillator();
-    const volume = audio.createGain();
-    tone.frequency.value = 660;
-    volume.gain.setValueAtTime(0.0001, at);
-    volume.gain.exponentialRampToValueAtTime(0.4, at + 0.03);
-    volume.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
-    tone.connect(volume).connect(audio.destination);
-    tone.start(at);
-    tone.stop(at + 1.2);
-  }
-}
-
-const START = 'start-timer';
-/** Starts the timer from another part of the app. Call it from a tap, which the sound needs. */
-export function startTimer(minutes: number) {
-  prepareSound();
-  dispatchEvent(new CustomEvent(START, { detail: minutes * MINUTE }));
-}
-/** What is left on this device's timer, or 0. */
-export function timerLeft() {
-  const timer = read();
-  return timer ? leftOf(timer, Date.now()) : 0;
-}
-
-/** One countdown on this device: a disc that stays in sight. Everything else happens in the pop-out. */
-export function Timer({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
-  const [timer, setTimer] = useState(read);
-  const [now, setNow] = useState(Date.now);
-
-  const save = useCallback((next: Countdown | null) => {
-    setTimer(next);
-    setNow(Date.now());
-    try {
-      if (next) localStorage.setItem(KEY, JSON.stringify(next));
-      else localStorage.removeItem(KEY);
-    } catch {
-      // The timer still works until the page closes.
-    }
-  }, []);
-
+/** The running timers of this device, always in sight. Everything else happens in the pop-out. */
+export function Timer({ open, onOpen }: { open: TimerOpen; onOpen: (open: TimerOpen) => void }) {
+  const { timers, now } = useTimers();
+  const calling = timers.filter((t) => isCalling(t, now));
+  // Each timer has its own sound, also when "Time is up" already shows for another one.
+  const calls = calling.map((t) => t.id).join('\n');
+  const heard = useRef<string[]>([]);
   useEffect(() => {
-    const begin = (e: Event) => save({ endsAt: Date.now() + (e as CustomEvent<number>).detail });
-    addEventListener(START, begin);
-    return () => removeEventListener(START, begin);
-  }, [save]);
+    const ids = calls ? calls.split('\n') : [];
+    if (ids.some((id) => !heard.current.includes(id))) chime();
+    heard.current = ids;
+  }, [calls]);
 
-  const running = timer !== null && 'endsAt' in timer;
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, [running]);
-
-  const left = timer && leftOf(timer, now);
-  const up = left === 0;
-  useEffect(() => {
-    if (up) chime();
-  }, [up]);
-  const end = useCallback(() => {
-    save(null);
-    onOpen(false);
-  }, [save, onOpen]);
-  useEffect(() => {
-    if (timer && isOver(timer, now)) end();
-  }, [timer, now, end]);
-
-  const start = (ms: number) => {
-    prepareSound();
-    save({ endsAt: Date.now() + ms });
+  const up = calling[0];
+  const shown = up ?? timers.find((t) => t.id === open && leftOf(t, now) > 0);
+  const left = shown && leftOf(shown, now);
+  const small = timers.filter((t) => leftOf(t, now) > 0);
+  const stop = (id: string) => {
+    stopTimer(id);
+    if (open === id) onOpen(null);
   };
 
   return (
     <>
-      {left !== null && !up && (
-        <button className="timer timer-small" onClick={() => onOpen(true)} aria-label={`Timer, ${short(left)}${running ? '' : ', paused'}`}>
-          <Face left={left} />
-          <span className="timer-digits">{digits(left)}{!running && <small>Paused</small>}</span>
-        </button>
+      {small.length > 0 && (
+        <div className="timers" role="group" aria-label="Timers">
+          {small.map((t) => <TimerButton key={t.id} timer={t} now={now} className="timer-small" onOpen={onOpen} />)}
+        </div>
       )}
-      {(up || open) && (
-        <PopOut title={up ? 'Time is up' : 'Timer'} close={up || !timer ? 'Close' : 'Make small'} onClose={up ? end : () => onOpen(false)} anywhere={up}>
-          {left === null ? <Choose onStart={(minutes) => { start(minutes * MINUTE); onOpen(false); }} onIdle={onOpen} /> : (
-            <>
-              <Face left={left} numbers />
-              <p className="timer-digits" role="timer">{digits(left)}</p>
-              {!up && (
-                <div className="row">
-                  {running
-                    ? <button className="primary" onClick={() => save({ left: leftOf(timer, Date.now()) })}>Pause</button>
-                    : <button className="primary" onClick={() => start(left)}>Go on</button>}
-                  <button disabled={left > HOUR - MINUTE && left <= HOUR} onClick={() => save(running ? { endsAt: timer.endsAt + MINUTE } : { left: left + MINUTE })}>Add 1 minute</button>
-                  <button onClick={end}>Stop</button>
-                </div>
-              )}
-            </>
+      {shown && left !== undefined ? (
+        <PopOut key={shown.id} title={up ? 'Time is up' : 'Timer'} close={up ? 'Close' : 'Make small'} onClose={up ? () => stop(up.id) : () => onOpen(null)} anywhere={!!up}>
+          {shown.name && <p className="detail"><b>{shown.name}</b></p>}
+          <Face left={left} numbers />
+          <p className="timer-digits" role="timer">{digits(left)}</p>
+          {!up && (
+            <div className="row">
+              <PauseButton timer={shown} />
+              <button disabled={left > HOUR - MINUTE && left <= HOUR} onClick={() => putTimer(isRunning(shown) ? { ...shown, endsAt: shown.endsAt + MINUTE } : { ...shown, left: left + MINUTE })}>Add 1 minute</button>
+              <button onClick={() => stop(shown.id)}>Stop</button>
+            </div>
           )}
+        </PopOut>
+      ) : open === 'new' && (
+        <PopOut title="Timer" close="Close" onClose={() => onOpen(null)} anywhere={false}>
+          <Choose onStart={(minutes) => { startTimer(minutes); onOpen(null); }} onIdle={onOpen} />
         </PopOut>
       )}
     </>
+  );
+}
+
+function PauseButton({ timer }: { timer: Countdown }) {
+  const { id, name, step } = timer;
+  const about = { id, name, ...(step && { step }) };
+  return isRunning(timer)
+    ? <button className="primary" onClick={() => putTimer({ ...about, left: leftOf(timer, Date.now()) })}>Pause</button>
+    : <button className="primary" onClick={() => { prepareSound(); putTimer({ ...about, endsAt: Date.now() + timer.left }); }}>Go on</button>;
+}
+
+/** The disc and the time of one timer, as one target. In a recipe the step is next to it, so it needs no name there. */
+export function TimerButton({ timer, now, className, onOpen }: { timer: Countdown; now: number; className: string; onOpen: (id: string) => void }) {
+  const left = leftOf(timer, now);
+  const paused = !isRunning(timer);
+  const inStep = className === 'timer-step';
+  return (
+    <button className={`timer ${className}`} onClick={() => onOpen(timer.id)}>
+      <Face left={left} label={inStep ? 'Step timer, ' : 'Timer, '} />
+      <span className="timer-digits">{digits(left)}{timer.name && !inStep && <small> {timer.name}</small>}{paused && <small> Paused</small>}</span>
+    </button>
   );
 }
 
@@ -156,11 +98,11 @@ function PopOut({ title, close, onClose, anywhere, children }: { title: string; 
   );
 }
 
-function Choose({ onStart, onIdle }: { onStart: (minutes: number) => void; onIdle: (open: boolean) => void }) {
+function Choose({ onStart, onIdle }: { onStart: (minutes: number) => void; onIdle: (open: null) => void }) {
   const [minutes, setMinutes] = useState(25);
   // Choices that nobody uses make way again.
   useEffect(() => {
-    const id = setTimeout(() => onIdle(false), MINUTE);
+    const id = setTimeout(() => onIdle(null), MINUTE);
     return () => clearTimeout(id);
   }, [minutes, onIdle]);
   return (
@@ -180,7 +122,7 @@ function Choose({ onStart, onIdle }: { onStart: (minutes: number) => void; onIdl
 }
 
 /** The part of an hour that is left. The numbers go around as on a clock, and the red goes back to 0. */
-function Face({ left, numbers }: { left: number; numbers?: boolean }) {
+function Face({ left, numbers, label }: { left: number; numbers?: boolean; label?: string }) {
   const part = left / HOUR;
   const at = (minute: number, r: number) => {
     const angle = (minute / 60) * 2 * Math.PI;
@@ -188,7 +130,7 @@ function Face({ left, numbers }: { left: number; numbers?: boolean }) {
   };
   const [x, y] = at(part * 60, 74);
   return (
-    <svg className="timer-face" viewBox="0 0 200 200" aria-hidden="true" data-part={part.toFixed(4)}>
+    <svg className="timer-face" viewBox="0 0 200 200" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} data-part={part.toFixed(4)}>
       <circle cx="100" cy="100" r="78" className="timer-back" />
       {part >= 1 ? <circle cx="100" cy="100" r="74" className="timer-red" /> : part > 0 && (
         <path className="timer-red" d={`M100 100V26A74 74 0 ${part > 0.5 ? 1 : 0} 1 ${x} ${y}Z`} />
@@ -201,10 +143,9 @@ function Face({ left, numbers }: { left: number; numbers?: boolean }) {
   );
 }
 
-export function digits(left: number) {
+function digits(left: number) {
   const seconds = Math.ceil(left / 1000);
   const minutes = Math.floor(seconds / 60);
   const hours = left > HOUR ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}` : minutes;
   return `${hours}:${String(seconds % 60).padStart(2, '0')}`;
 }
-const short = (left: number) => (left > MINUTE ? `${Math.ceil(left / MINUTE)} min` : `${Math.ceil(left / 1000)} sec`);
