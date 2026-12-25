@@ -9,6 +9,7 @@ import type { Dinner } from './dinners';
 import { clearSavedEvents } from './savedEvents';
 import { auth, db, functions } from './firebase';
 import type { ListName, Lists } from './lists';
+import { clearSavedWeather, readTown, readTowns } from './forecast';
 
 const call = <In, Out>(name: string, timeout = 20_000) => {
   const run = httpsCallable<In, Out>(functions, name, { timeout });
@@ -20,6 +21,14 @@ const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
 const read = call<ReadRequest, unknown>('readRecipe', READING_MS);
 const categoriesDoc = doc(db, 'settings/categories');
+const townDoc = doc(db, 'settings/weather');
+
+/** Open-Meteo needs no key and no account. It gets the place and the internet address of this device, and nothing else. */
+async function askWeather(url: string, parts: Record<string, string>): Promise<unknown> {
+  const answer = await fetch(`${url}?${new URLSearchParams(parts)}`, { signal: AbortSignal.timeout(20_000), referrerPolicy: 'no-referrer' });
+  if (!answer.ok) throw new Error(`The weather service answered ${answer.status}.`);
+  return answer.json();
+}
 
 export const live: Backend = {
   listEvents: async (from, to) => (await list({ from, to })).events,
@@ -87,8 +96,37 @@ export const live: Backend = {
       throw error;
     }
   },
+  watchTown: (onChange) =>
+    onSnapshot(
+      townDoc,
+      // With no connection and no copy, "no document" only means "not known".
+      (snap) => (snap.exists() || !snap.metadata.fromCache) && onChange(readTown(snap.data())),
+      () => {},
+    ),
+  // An empty document, not a deleted one: a phone with no connection must know that the town was removed.
+  saveTown: (town) => setDoc(townDoc, town ?? {}),
+  findTowns: async (text) =>
+    readTowns(await askWeather('https://geocoding-api.open-meteo.com/v1/search', {
+      name: text, count: '5', language: 'en', format: 'json',
+      // Other countries have places with the same five numbers.
+      ...(/^\d{5}$/.test(text) && { countryCode: 'US' }),
+    })),
+  getWeather: ({ latitude, longitude }) =>
+    askWeather('https://api.open-meteo.com/v1/forecast', {
+      latitude: String(latitude),
+      longitude: String(longitude),
+      current: 'temperature_2m,weather_code,is_day',
+      hourly: 'temperature_2m,weather_code,is_day,precipitation_probability',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+      temperature_unit: 'fahrenheit',
+      timezone: 'auto',
+      timeformat: 'unixtime',
+      // Today, seven more, and one for a copy that is kept past midnight.
+      forecast_days: '9',
+    }),
   signOut: () => {
     clearSavedEvents();
+    clearSavedWeather();
     void signOut(auth);
   },
 };

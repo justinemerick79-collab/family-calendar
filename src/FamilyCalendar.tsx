@@ -24,6 +24,7 @@ import { useList } from './useList';
 import { useOnline } from './useOnline';
 import { useRecipes } from './useRecipes';
 import { useTemporary } from './useTemporary';
+import { useWeather } from './useWeather';
 import { useWide } from './useWide';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
@@ -68,6 +69,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const large = useWide() && section === 'lists' && !cooking;
   const dinners = useDinners(backend, today);
   const recipes = useRecipes(backend);
+  const weather = useWeather(backend);
   const [cleared, setCleared] = useTemporary<Dinner | null>(null, UNDO_MS);
   const { look, choice, choose, toggle } = useLook(now);
   const anchor = picked ?? today;
@@ -195,7 +197,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={<Timer open={timerOpen} onOpen={setTimerOpen} />} dinners={dinners} onDinner={() => onDinner(today)} />
+        <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={<Timer open={timerOpen} onOpen={setTimerOpen} />} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
@@ -217,7 +219,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       }} />}
       {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {cleared && <div className="undo over" role="status">Cleared {dinnerName(cleared, dinners.meals)}. <button onClick={() => { dinners.putBack(cleared); setCleared(null); }}>Undo</button></div>}
-      {open?.kind === 'settings' && <SettingsSheet backend={backend} categories={categories} look={choice} onLook={choose} onClose={close} />}
+      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
     </OnlyContext>
     </PeopleContext>

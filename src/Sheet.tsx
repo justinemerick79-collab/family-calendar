@@ -36,9 +36,10 @@ function usePlace(panel: RefObject<HTMLElement | null>, isCard: boolean) {
       const { offsetWidth: width, offsetHeight: height } = el;
       const center = (innerWidth - width) / 2;
       const right = tapped ? tapped.right + SPACE : center;
-      const left = tapped ? tapped.left - SPACE - width : center;
       const fits = (edge: number) => right + width + SPACE <= edge;
       const sidebar = document.querySelector('.sidebar')?.getBoundingClientRect().left ?? innerWidth;
+      // Next to the whole sidebar, not to the thing in it: the clock is at the left of the weather.
+      const left = tapped ? Math.min(tapped.left, sidebar) - SPACE - width : center;
       const x = fits(sidebar) ? right : left >= SPACE ? left : fits(innerWidth) ? right : center;
       el.style.setProperty('--x', `${Math.max(0, x)}px`);
       el.style.setProperty('--y', `${Math.max(SPACE, Math.min(tapped?.top ?? SPACE, innerHeight - height - SPACE))}px`);

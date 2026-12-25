@@ -4,6 +4,7 @@ import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
 import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
+import type { Town } from './forecast';
 
 /** Everything the screens need from outside. The live one is live.ts; demo.ts is for local checks. */
 export interface Backend {
@@ -26,5 +27,11 @@ export interface Backend {
   saveDinners(save: Dinner[], remove: Day[]): Promise<void>;
   /** Reads a recipe with AI. The result comes through the list `recipeDrafts`. */
   readRecipe(request: ReadRequest): Promise<void>;
+  /** The family's town for the weather. null = none. */
+  watchTown(onChange: (town: Town | null) => void): () => void;
+  saveTown(town: Town | null): Promise<void>;
+  findTowns(text: string): Promise<Town[]>;
+  /** The answer as it came; readWeather checks it. */
+  getWeather(town: Town): Promise<unknown>;
   signOut(): void;
 }

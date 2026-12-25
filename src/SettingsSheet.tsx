@@ -4,19 +4,22 @@ import { COLORS, colorOf, type Category } from './categories';
 import { FamilySettings } from './People';
 import { Sheet } from './Sheet';
 import type { LookChoice } from './theme';
+import { WeatherSettings } from './Weather';
+import type { Town } from './forecast';
 import { isWall, setWall } from './wall';
 
 const LOOKS: [LookChoice, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
 
 interface Props {
   backend: Backend;
+  town: Town | null | undefined;
   categories: Category[];
   look: LookChoice;
   onLook: (look: LookChoice) => void;
   onClose: () => void;
 }
 
-export function SettingsSheet({ backend, categories, look, onLook, onClose }: Props) {
+export function SettingsSheet({ backend, town, categories, look, onLook, onClose }: Props) {
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(categories.map((c) => [c.colorId, c.name])));
   const [error, setError] = useState('');
 
@@ -45,6 +48,7 @@ export function SettingsSheet({ backend, categories, look, onLook, onClose }: Pr
           </label>
         ))}
       </div>
+      <WeatherSettings backend={backend} town={town} />
       <h3>This device</h3>
       <div className="field" role="group" aria-label="Look">Look
         <div className="options">

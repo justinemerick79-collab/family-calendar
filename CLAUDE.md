@@ -67,7 +67,7 @@ React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `fu
 ```bash
 npm run dev                         # local app
 npm run build                       # type check and build to dist/
-npm test                            # calendar, date, dinner and recipe logic
+npm test                            # calendar, date, dinner, recipe and weather logic
 npm run test:rules                  # Firestore rules and hosting settings, in the emulators (needs Java and a build)
 npm run test:e2e                    # browser tests with the demo data, wall and phone (needs Chrome)
 npm run qa                          # the checks that the staged files need; --full for all, --level to see the level
@@ -79,7 +79,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - `functions/src/index.ts`: callables `listEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -120,6 +120,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The cooking view is one list with all steps, not one step at a time (owner, 2026-12-25). A step says "Time is up" until a person clears it.
 - While someone cooks (`src/CookView.tsx`, the place in `src/cooking.ts`), the wall waits 60 minutes before it goes back, and automatic updates wait.
   Tests use the made-up reader in `demo.ts`, so QA never costs money.
+- Weather: it comes from Open-Meteo.com (owner's choice, 2026-12-25), with no key and no function: each device asks it directly. All rules are in
+  `src/forecast.ts` (pure): it checks the answer, and old weather never looks new. The town is in Firestore `settings/weather`, rounded to about 1 km. It is **never**
+  in this repo: tests use Springfield. The credits "Weather by Open-Meteo.com" and "Places by GeoNames" must stay.
+- "Today" is as tall as its content, up to two thirds of the sidebar. On the wall an event there is one line, without its place.
 - The week for chores and stars starts on **Monday**. The calendar starts on Sunday.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
   server can have the new page without its files. `tests/hosting.test.ts` checks this.

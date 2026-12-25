@@ -1,5 +1,5 @@
 import type { CalEvent } from '../functions/src/types';
-import { addDays, dayOfMonth, daysFrom, eventsOn, format, longDay, weekRange, type Day } from './dates';
+import { addDays, dayOfMonth, daysFrom, eventCount, eventsOn, format, longDay, weekRange, type Day } from './dates';
 import { EventChip } from './EventChip';
 
 interface Props {
@@ -22,7 +22,7 @@ export function WeekView({ days, events, today, now, onDay, onEvent, onAdd, onNe
         <section key={day} className={`week-day${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => (onAdd ?? onDay)(day)}>
           <button className="week-head" aria-label={longDay(day)} onClick={(e) => { e.stopPropagation(); onDay(day); }}>
             <span>{format(day, { weekday: 'short' })}</span> <b>{dayOfMonth(day)}</b>
-            <small>{list.length > 0 && `${list.length} event${list.length === 1 ? '' : 's'}`}</small>
+            <small>{list.length > 0 && eventCount(list.length)}</small>
           </button>
           <div className="cards">
             {list.map((e) => (

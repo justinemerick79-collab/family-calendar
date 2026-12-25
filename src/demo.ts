@@ -4,6 +4,7 @@ import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
 import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
+import type { Town } from './forecast';
 import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
 
 /** Made-up events in memory, for checking screens without signing in: `npm run dev`, then open /?demo. */
@@ -54,9 +55,10 @@ const toEvent = (id: string, draft: EventDraft, old?: CalEvent): CalEvent => {
   const { colorId, repeat, people = old?.people ?? [], ...rest } = draft;
   return { id, ...rest, people, ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
 };
+const asked = (option: string) => new URLSearchParams(location.search).has(option);
 const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
 const failIfAsked = () => {
-  if (new URLSearchParams(location.search).has('fail')) throw new Error('Google Calendar did not answer. Try again.');
+  if (asked('fail')) throw new Error('Google Calendar did not answer. Try again.');
 };
 let categories = DEFAULT_CATEGORIES;
 let notify: ((c: typeof categories) => void) | undefined;
@@ -142,6 +144,38 @@ function finish(id: string, change: (finishedBy: Record<string, Day>) => void) {
     return { ...c, finishedBy };
   });
   announce('chores');
+}
+
+const SPRINGFIELDS: Town[] = [
+  { name: 'Springfield, Illinois', latitude: 39.8, longitude: -89.64 },
+  { name: 'Springfield, Missouri', latitude: 37.22, longitude: -93.3 },
+  { name: 'Springfield, Massachusetts', latitude: 42.1, longitude: -72.59 },
+];
+let town = asked('notown') ? null : SPRINGFIELDS[0]!;
+let notifyTown: ((town: Town | null) => void) | undefined;
+/** In the format of Open-Meteo: a cold clear morning, rain from 4 PM, and snow in two days. */
+function madeUpWeather() {
+  const first = toDate(toDay(new Date())).getTime() / 1000;
+  const hours = Array.from({ length: 9 * 24 }, (_, i) => i);
+  const rains = (i: number) => i >= 16 && i < 21;
+  return {
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    current: { time: Date.now() / 1000, temperature_2m: 41.6, weather_code: 2, is_day: 1 },
+    hourly: {
+      time: hours.map((i) => first + i * 3600),
+      temperature_2m: hours.map((i) => Math.round(43 - 11 * Math.cos(((i % 24) - 3) * (Math.PI / 12)))),
+      weather_code: hours.map((i) => (rains(i) ? 61 : i % 24 < 10 ? 2 : 3)),
+      is_day: hours.map((i) => (i % 24 >= 7 && i % 24 < 17 ? 1 : 0)),
+      precipitation_probability: hours.map((i) => (rains(i) ? 60 : 5)),
+    },
+    daily: {
+      time: Array.from({ length: 9 }, (_, i) => toDate(addDays(toDay(new Date()), i)).getTime() / 1000),
+      weather_code: [61, 3, 73, 0, 1, 45, 95, 2, 0],
+      temperature_2m_max: [54.6, 48, 31, 39, 44, 47, 52, 50, 49],
+      temperature_2m_min: [32.1, 30, 19, -4, 25, 33, 38, 36, 35],
+      precipitation_probability_max: [60, 10, 80, 0, 5, 15, 45, 10, 0],
+    },
+  };
 }
 
 export const demo: Backend = {
@@ -234,6 +268,26 @@ export const demo: Backend = {
     await demo.addItem('recipes', { id, ...READ, ingredients: READ.ingredients.filter((i) => !i.check), link, checkedAt: 0 });
     await demo.removeItems('recipeDrafts', [id]);
     if (lists.meals.find((m) => m.id === id)?.autoName) await demo.changeItem('meals', id, { name: 'Chicken pho', autoName: false });
+  },
+  watchTown(onChange) {
+    notifyTown = onChange;
+    onChange(town);
+    return () => (notifyTown = undefined);
+  },
+  async saveTown(next) {
+    failIfAsked();
+    town = next;
+    notifyTown?.(town);
+  },
+  async findTowns(text) {
+    await wait();
+    if (!/^(springfield|62701)/i.test(text)) return [];
+    return SPRINGFIELDS;
+  },
+  async getWeather() {
+    await wait();
+    if (asked('noweather')) throw new Error('No answer.');
+    return madeUpWeather();
   },
   signOut: () => location.assign('/'),
 };

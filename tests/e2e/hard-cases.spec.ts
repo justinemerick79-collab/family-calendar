@@ -78,6 +78,9 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
     expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`), screen).toEqual([]);
   };
   await check('month');
+  await page.locator('.weather').click();
+  await check('weather');
+  await app.sheet().getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Week', exact: true }).click();
   await check('week');
   await page.getByRole('button', { name: '+ Add' }).click();

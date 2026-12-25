@@ -51,7 +51,8 @@ Sizes use `rem`. One `rem` is 28 px on the wall, 18 px on a laptop and 17 px on 
 
 | Role | Family | Size | Weight |
 |---|---|---|---|
-| Clock (wall) | Serif | 5 | 400 |
+| Clock (wall) | Serif | 4.8 | 400 |
+| Temperature now (wall) | Figtree | 2.6 (small screens 1.7) | 500 |
 | Page title | Serif | 2.35 (phone 2.1) | 400 |
 | Title of a sheet or part | Serif | 2 | 400 |
 | Date in the sidebar, day in the week, person's name | Serif | 1.65 (laptop smaller) | 400 |

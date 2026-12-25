@@ -233,13 +233,36 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 }
 
 /* Sidebar */
-.clock { font-size: 5rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.date { font-size: 1.65rem; margin: 0.4rem 0 1.6rem; }
+.clock { white-space: nowrap; font-size: 4.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.date { font-size: 1.65rem; margin: 0.4rem 0 1.1rem; }
 .board > .list { width: 100%; }
 .board > .list > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 2rem; }
 .sidebar h2 { margin-bottom: 0.5rem; }
 
-.today-part { flex: 0 1 auto; max-height: 50%; overflow-y: auto; padding: calc(var(--gap) * 1.5); }
+.today-part { flex: 0 1 auto; max-height: calc(100% * 2 / 3); overflow-y: auto; padding: calc(var(--gap) * 1.5); }
+/* No list below: it is open in the large area. */
+.today-part:last-child { max-height: none; }
+.now-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.today-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+
+/* Weather */
+.weather { grid-area: 1 / 2 / 3; align-self: start; min-height: calc(var(--touch) * 2); padding: 0; border-radius: 28px; background: none; text-align: right; }
+.weather-now { display: flex; align-items: center; justify-content: flex-end; gap: 0.35em; font-size: 2.6rem; line-height: 1.2; font-weight: 500; }
+.weather-now svg { flex: none; width: 1.15em; height: 1.15em; stroke-width: 1.6; }
+.weather-more { display: block; font-weight: 500; }
+.weather-more > span { display: block; }
+.sheet .weather-now { justify-content: flex-start; font-size: 1.6rem; }
+.weather-hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.8rem 0; text-align: center; }
+.weather-hours li { display: grid; justify-items: center; align-content: start; gap: 0.15rem; }
+.weather-hours small { font-size: 0.86rem; white-space: nowrap; }
+.weather-hours small:last-child, .weather-days small { font-weight: 650; }
+.weather-hours svg, .weather-days svg { width: 1.7em; height: 1.7em; stroke-width: 1.7; }
+.weather-days li { display: grid; grid-template-columns: minmax(0, 1fr) 1.7em 3em 3em 3em; align-items: center; text-align: right; padding: 0.3rem 0; border-bottom: 2px solid var(--line); }
+.weather-days li > :first-child { text-align: left; }
+.credit { color: var(--quiet); font-size: 0.86rem; }
+.credit a { color: inherit; }
+.town { display: grid; gap: 0.6rem; }
+.town .row { align-items: center; justify-content: space-between; }
 .lists-part { flex: 1; min-height: 0; overflow-y: auto; padding: var(--gap) calc(var(--gap) * 1.5); border-top: 2px solid var(--line); }
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: var(--gap); border-radius: 999px; background: var(--raised); }
 .tabs button { padding: 0 0.3rem; min-width: 0; }
@@ -431,7 +454,15 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
 .timers:has(:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .timers:has(:nth-child(2)) .timer-face { flex: none; width: 90px; height: 90px; }
 .timers:has(:nth-child(2)) .timer-digits { font-size: 2.6rem; }
-.sidebar:has(.timer-small) .today-part { max-height: 60%; }
+
+/* Only the wall: one line for each event, so that a full day fits. The place shows after a tap. */
+@media (min-width: 2601px) {
+  .today-part .chip { display: flex; align-items: center; gap: 0.6rem; padding-block: 0.3rem; }
+  .today-part .chip > .badges { order: 1; float: none; margin: 0; }
+  .today-part .chip > .what { flex: 1; min-width: 0; }
+  .today-part .chip > .when { order: 2; flex: none; }
+  .today-part .chip > .where { display: none; }
+}
 
 /* Laptops and tablets: everything scaled down. */
 @media (max-width: 2600px) {
@@ -441,6 +472,11 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .week-head { padding: 0.4rem 0.5rem 0.1rem; font-size: 1.2rem; }
   .weekdays { font-size: 1.1rem; padding-bottom: 0; }
   .date { font-size: 1.3rem; }
+  /* No room next to the clock: one line under the date. */
+  .now-part { display: block; }
+  .weather { width: 100%; min-height: var(--touch); display: flex; align-items: center; gap: 0.8rem; margin: -1rem 0 1rem; padding: 0; text-align: left; }
+  .weather-now { font-size: 1.7rem; }
+  .weather-more { display: flex; flex-wrap: wrap; gap: 0 0.8em; }
   .rail button { font-size: 0.8rem; }
   .clock, .timer-digits { font-size: 3.6rem; }
   .cook-steps li { font-size: 1.5rem; }

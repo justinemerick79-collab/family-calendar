@@ -74,6 +74,8 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 ## Navigation (`FamilyCalendar.tsx`)
 
 - The rail has the places at the top and the tools (Timer, look, Settings) at the bottom. On a phone it is the bottom bar, and the tools are next to "+ Add".
+- "Today" has up to two thirds of the sidebar, and the list has the rest. On the wall, an event in "Today" is one line: title, badges, time.
+  Its place shows after a tap (owner, 2026-12-25). Six events and the dinner fit with no scroll.
 - A list from the rail takes the place of the calendar. The clock and "Today" stay. The sidebar also has the lists, for a quick look.
 - The wall goes back to the calendar after 3 minutes without a touch, but never while a form or the keyboard is open.
 
@@ -121,3 +123,10 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 | Refresh | Nothing visible. The old events stay |
 | Old data | The banner with the last time. The events stay visible |
 | Error | What happened, what to do, and "Try again" |
+
+## Weather
+- One quiet button next to the clock (below the date on small screens): sky, temperature, high and low, and the chance of rain or snow from 20%.
+- The sky is a line icon in the color of the text. Colors are for events, so there are no yellow suns and no sky pictures.
+- A tap opens a card: now, the next 12 hours, the next 7 days. It opens beside the sidebar, never over the clock.
+- After one hour without an answer it says from what time it is. After a day it says "No weather".
+- The widest clock ("12:44 PM") must stay on one line next to it. A test checks this.

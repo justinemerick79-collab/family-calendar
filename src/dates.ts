@@ -48,6 +48,8 @@ export const longDay = (day: Day) => format(day, { weekday: 'long', month: 'long
 /** 13 for January 13. */
 export const dayOfMonth = (day: Day) => Number(day.slice(8));
 
+export const eventCount = (n: number) => `${n} event${n === 1 ? '' : 's'}`;
+
 export function formatTime(time: string): string {
   const [h, m] = time.split(':').map(Number) as [number, number];
   return `${h % 12 || 12}${m ? `:${pad(m)}` : ''} ${h < 12 ? 'AM' : 'PM'}`;

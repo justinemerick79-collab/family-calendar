@@ -1,3 +1,5 @@
+import type { Sky } from './forecast';
+
 /** Drawn here because text symbols such as ⚙ look different on each device. */
 const Icon = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -61,3 +63,19 @@ export const NotesIcon = () => (
     <path d="M5.5 3.5h13a1.5 1.5 0 0 1 1.5 1.5v9.5l-6 6H5.5A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5ZM20 14.5h-6v6M8 8.5h8M8 12.5h4" />
   </Icon>
 );
+
+const CLOUD = 'M7.3 17.5a4 4 0 0 1-.4-8 5.6 5.6 0 0 1 10.8 1.3 3.4 3.4 0 0 1-.4 6.7Z';
+const LOW_CLOUD = 'M8.6 19.5a3.5 3.5 0 0 1-.3-7 4.9 4.9 0 0 1 9.4 1.1 3 3 0 0 1-.3 5.9Z';
+const HIGH_CLOUD = 'M7.3 14.5a4 4 0 0 1-.4-8 5.6 5.6 0 0 1 10.8 1.3 3.4 3.4 0 0 1-.4 6.7Z';
+const SKIES: Record<Exclude<Sky, 'sun' | 'moon'>, string[]> = {
+  cloud: [CLOUD],
+  'sun-cloud': [LOW_CLOUD, 'M5.2 10.6a4 4 0 0 1 6.4-3.6M8.8 1.8v1.7M2.4 4.4l1.2 1.2M.9 10.8h1.7M15.2 4.4 14 5.6'],
+  'moon-cloud': [LOW_CLOUD, 'M5.2 11.2A5.4 5.4 0 0 1 9 2.6a5 5 0 0 0 4.6 5.2'],
+  fog: ['M4 7h11M8 11.5h12M4 16h10M17.5 16H20M8 20.5h8'],
+  rain: [HIGH_CLOUD, 'M8.5 18l-1 3M12.7 18l-1 3M16.9 18l-1 3'],
+  snow: [HIGH_CLOUD, 'M8 18v.01M12.2 18v.01M16.4 18v.01M10 21.3v.01M14.3 21.3v.01'],
+  storm: [HIGH_CLOUD, 'M12.8 13.2l-2.6 4.2h3.6l-2.4 4.1'],
+};
+/** The sky, in the color of the text: colors are for events. */
+export const SkyIcon = ({ sky }: { sky: Sky }) =>
+  sky === 'sun' ? <SunIcon /> : sky === 'moon' ? <MoonIcon /> : <Icon>{SKIES[sky].map((d) => <path key={d} d={d} />)}</Icon>;
