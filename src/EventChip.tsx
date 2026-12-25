@@ -14,13 +14,12 @@ interface Props {
 
 /** An event, always in the same words: what, when, where, and whose. */
 export function EventChip({ event, now, onClick, compact }: Props) {
-  const { fill, ink } = colorOf(event.colorId);
   const past = isPast(event, now);
   const name = ['chip', compact && 'compact', compact?.runsIn && 'runs-in', compact?.runsOn && 'runs-on', past && 'past'].filter(Boolean).join(' ');
   return (
     <button
       className={name}
-      style={{ '--fill': fill, ...(!past && { background: fill, color: ink }) } as CSSProperties}
+      style={{ '--fill': colorOf(event.colorId).fill } as CSSProperties}
       onClick={(e) => {
         e.stopPropagation();
         onClick();

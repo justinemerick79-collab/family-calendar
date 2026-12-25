@@ -11,13 +11,15 @@ Change both looks together. Never write a color in JSX.
 | `--rail` | The navigation | Anything else |
 | `--person-1` to `--person-8` | Person badges, always round with a white letter | Same in both looks |
 | `--panel` | Sidebar, sheets, keyboard | |
-| `--cell`, `--outside`, `--today` | A day, a day of another month, today | Other highlights |
-| `--raised` | A button that is not pressed | Cards |
-| `--field`, `--edge` | A field, and the border of a field or box (3:1 or more) | Decoration |
+| `--cell` | A day | |
+| `--mark`, `--on-mark` | Today, and nothing else: a circle, or its word. Text in this color needs a white sheet behind it | Errors, buttons, events |
+| `--raised` | A button that is not pressed, and a field | Cards |
+| `--edge` | The border of a check box (3:1 or more) | Decoration, fields |
 | `--line` | A quiet divider. It has low contrast, so it never carries meaning | The border of a control |
 | `--text`, `--quiet` | Words; support words | |
-| `--accent`, `--on-accent` | The main action and today | Events, status |
-| `--pick`, `--on-pick` | The pressed or chosen state | |
+| `--accent`, `--on-accent` | The main action | Today, events, status |
+| `--pick` | The outline of a chosen button, and the fill of a finished check | |
+| `--on-pick` | The tick on that fill, and the words of the Undo bar | |
 | `--danger`, `--on-danger`, `--warning` | Delete; the banner | |
 | `--note` | A note | |
 
@@ -33,13 +35,12 @@ So an event looks a little softer here than in Google Calendar, but it stays the
 | Google ID | 11 | 4 | 6 | 5 | 2 | 10 | 7 | 9 | 1 | 3 | 8 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Name | Red | Pink | Orange | Yellow | Light green | Green | Light blue | Blue | Lavender | Purple | Gray |
-| OKLCH hue | 22 | 5 | 58 | 92 | 168 | 145 | 232 | 266 | 288 | 322 | none |
 
-- Each color has three shades: `--cat-N` (fill), `--cat-N-ink` (words on the fill) and `--cat-N-dot` (a small shape, stronger).
-  `colorOf` in `src/categories.ts` gives them. OKLCH lightness and chroma: light fill .885 .075, words .29 .06, dot .6 .17;
-  dark fill .41 .075, words .95 .025, dot .76 .12. Words on a fill have 7:1 or more.
+- Each color has two shades: `--cat-N` (fill) and `--cat-N-dot` (a small shape, stronger). `colorOf` in `src/categories.ts` gives them.
+- Words on a fill are `--text`, 7:1 or more. The time and place are the same color at 76%, 5:1 or more. A past event has 55% of its fill
+  and `--quiet` words, 5:1 or more. These hold in both looks.
+- The light fills are pale on purpose. **Check them on the real wall:** if they wash out, make each fill one step stronger.
 - A test checks that each dot has 3:1 contrast in both looks.
-- All fills in one theme have the same lightness, so no category looks more important than another one.
 - An event with no category uses the gray with a slight blue tint.
 - Pairs that are close: Red and Pink, Green and Light green, Blue and Lavender. Do not make both of a pair a default category.
 - Color is never the only sign. The category name shows when the event opens.
@@ -48,23 +49,29 @@ So an event looks a little softer here than in Google Calendar, but it stays the
 
 Sizes use `rem`. One `rem` is 28 px on the wall, 18 px on a laptop and 17 px on a phone.
 
-| Role | Size | Weight |
-|---|---|---|
-| Clock (wall) | 5.6 | 650 |
-| Month or week title | 2.1 (phone 1.6) | 700 |
-| Date in the sidebar | 1.5 | 400 |
-| Event on a card, list item | 1.12 | 650, with the time at 500 |
-| Body, buttons, forms | 1 | 600 for buttons |
-| Event line in a month | 0.88 | 600 |
-| Smallest text | 0.85. On the wall never below 24 px, on a phone never below 13 px | |
+| Role | Family | Size | Weight |
+|---|---|---|---|
+| Clock (wall) | Serif | 5 | 400 |
+| Page title | Serif | 2.35 (phone 2.1) | 400 |
+| Title of a sheet or part | Serif | 2 | 400 |
+| Date in the sidebar, day in the week, person's name | Serif | 1.65 (laptop smaller) | 400 |
+| Group title in a sheet | Serif | 1.6 | 400 |
+| Names of the days above a month | Serif | 1.35 | 400 |
+| Event on a card, list item | Figtree | 1.12 | 650, with the time at 500 |
+| Body, buttons, forms | Figtree | 1 | 600 for buttons |
+| Event line in a month | Figtree | 0.92 | 500 |
+| Smallest text | Figtree | 0.85. On the wall never below 24 px, on a phone never below 13 px | |
 
-- One font family, Figtree, in `src/assets/`. `index.html` names the file, so `sw.js` keeps it. Do not use a font service: the wall must work with no connection, and a font service would see each visit.
+- **The serif** (`--serif`, Source Serif 4) says where you are and whose it is. It has one weight. Never use it bold, for an action, for a
+  number that a person counts, or for the words of an event.
+- Both fonts are in `src/assets/`. `index.html` names the files, so `sw.js` keeps them. Do not use a font service: the wall must work with no connection, and a font service would see each visit.
 - Times and the clock use `font-variant-numeric: tabular-nums`.
 
 ## Space, shape and motion
 
 - **Space:** steps of 4 px. Related things are close. Groups are two times as far apart. Use `--gap`.
-- **Radius:** buttons are fully round, a field 14 px, an event card 16 px, a chore 20 px, a person's column 24 px, a sheet 28 px. A month line is 0.65rem. Days have lines and no radius.
+- **Radius:** larger for larger things. Fully round: buttons, month lines, chore rows. Field 0.6rem, event card 1rem, a person's column 1.7rem, a sheet 2.3rem. Days have lines, and the rail has square places.
+- **Field:** `label.field` is the box, with the name inside at the top. It gets a dark outline while a person types.
 - **Shadow:** none on the page. One soft shadow under a sheet in the light theme only.
 - **Motion:** 120 to 180 ms, only as an answer to a touch.
 

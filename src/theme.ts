@@ -14,7 +14,7 @@ const KEY = 'family-calendar-look';
 const DAY_STARTS = 7;
 const NIGHT_STARTS = 19;
 /** The color around the app on a phone: --bg of each look. */
-const BROWSER_COLOR: Record<Look, string> = { light: '#ffffff', dark: '#1b2436' };
+const BROWSER_COLOR: Record<Look, string> = { light: '#ffffff', dark: '#1d2024' };
 
 /** The wall has no day and night setting of its own, so it uses the clock. Other devices follow their own setting. */
 function autoLook(wall: boolean, hour: number, deviceIsDark: boolean): Look {

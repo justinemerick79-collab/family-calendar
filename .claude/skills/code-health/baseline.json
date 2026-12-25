@@ -1,5 +1,5 @@
 {
-  "gzipKb": 309,
-  "reason": "Size on 2026-12-22, after the first sweep. Most of it is the Firebase library. It was 301 KB before stars, the redesign, the new timer and the view of one person.",
+  "gzipKb": 337,
+  "reason": "Size on 2026-12-25. Since 309 KB: recipes, cooking and several timers (7 KB), and the serif font (21 KB). The owner approved the second font, because it is the main part of the new look.",
   "sweptAt": "c3af21be6af98703b844869e041f0dc6a1d98307"
 }

@@ -18,10 +18,10 @@ export const COLORS: Record<string, string> = {
   '8': 'Gray',
 };
 
-/** `fill` and `ink` are for an event with its words. `dot` is stronger, because a small shape needs more contrast. */
+/** `fill` is for an event, with its words on it. `dot` is stronger, because a small shape needs more contrast. */
 export function colorOf(colorId: string | null | undefined) {
   const name = `--cat-${colorId && COLORS[colorId] ? colorId : 'none'}`;
-  return { fill: `var(${name})`, ink: `var(${name}-ink)`, dot: `var(${name}-dot)` };
+  return { fill: `var(${name})`, dot: `var(${name}-dot)` };
 }
 
 export const DEFAULT_CATEGORIES: Category[] = [

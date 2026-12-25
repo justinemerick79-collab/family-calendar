@@ -41,7 +41,8 @@ remaining events and one list at a time.
 
 - **Look (2026-12-22):** soft but bright colors. Light by day, dark at night, with a Light / Dark / Auto control on the
   touchscreen. It must not look "AI generated". The owner first picked "Bright stickers", then
-  asked for a calmer redesign the same day: "Calm sheet", in the design skill. On the wall, Auto is light from 7 AM and dark
+  asked for a calmer redesign the same day. On 2026-12-25 the owner chose "Close to Skylight" (serif titles, coral for today, softer
+  colors), with our own icons and words. It replaces both, and is in the design skill. On the wall, Auto is light from 7 AM and dark
   from 7 PM; other devices follow their own setting.
 
 ## How we work

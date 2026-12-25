@@ -50,7 +50,7 @@ test('a fixed choice stays, also after a reload, and the first paint is right', 
   await page.route('**/src/main.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.reload();
   await expect(html(app)).toHaveAttribute('data-theme', 'dark');
-  await expect(html(app)).toHaveCSS('background-color', 'rgb(27, 36, 54)');
+  await expect(html(app)).toHaveCSS('background-color', 'rgb(29, 32, 36)');
 });
 
 test('the first paint is dark on a wall in Auto at night', async ({ app, page }) => {
@@ -90,7 +90,7 @@ test('dots stand out from the page in both looks', async ({ app, page }) => {
       };
       const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       const ids = [...Array(11).keys()].map((i) => String(i + 1)).concat('none');
-      return Math.min(...ids.flatMap((id) => ['--cell', '--outside', '--today', '--raised', '--panel'].map((back) => ratio(light(`--cat-${id}-dot`), light(back)))));
+      return Math.min(...ids.flatMap((id) => ['--cell', '--raised', '--panel'].map((back) => ratio(light(`--cat-${id}-dot`), light(back)))));
     }, look);
     expect(lowest, look).toBeGreaterThanOrEqual(3);
   }

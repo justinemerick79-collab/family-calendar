@@ -18,7 +18,7 @@ The parts are in `src/`. Change the part, and do not make a second one.
 - `useChipsThatFit` calculates the number from the line height. If you change `.chip.compact`, change that function too.
 - One line has the time, then the title. The title is cut with "…". Full words are one tap away.
 - **An event of several days is one bar.** It says its name on its first day and again in a new week. If the bar moves to another line, it says its name there.
-- Past days have quiet numbers.
+- The number is at the top right, under the name of its day. Today is a coral circle. Past days have quiet numbers.
 - A phone shows dots, four maximum. The dots need 3:1 contrast.
 - Days of other months are quiet but readable.
 
@@ -87,6 +87,7 @@ The parts are in `src/`. Change the part, and do not make a second one.
 
 - One tap checks an item. A checked item goes to the bottom, with a line through it. "Clear checked" removes it.
 - After an add, the field is empty and ready for the next item.
+- A chore is a round row with its check at the right. Groceries keep the check at the left.
 - Each person has a tinted group with their badge, name and a pill such as "1 of 3" that fills. In the large area the groups stand side by side.
 - Chores are grouped by person, children first. Late ones come first with the word "Overdue"; ones for later in the day come last. A checked chore keeps its place. A finished group folds to one line after 5 seconds. A second tap takes back a check, so only "Skip" and "Remove" have an Undo bar. "Who did it?" is one tap, with no confirm button. Weekly stars for children are approved (private spec 005). Never rank the children.
 
