@@ -61,7 +61,7 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
     onGoals([{ stars: 0, reward: '', ...goal, id: goalId(child.id, week), personId: child.id, from: week, paused }, ...(next ? [{ ...next, paused }] : [])]);
 
   return (
-    <Sheet title={`${child.name}: stars`} onClose={onClose}>
+    <Sheet kind={parent ? 'panel' : 'card'} title={`${child.name}: stars`} onClose={onClose}>
       {goal?.paused ? <p>Stars are paused. Chores still work.</p> : (
         <>
           <p className="star-total"><Progress total={total} goal={goal} /></p>

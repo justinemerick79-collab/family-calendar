@@ -200,7 +200,7 @@ function MealSheet({ meal, recipes, others, onClose, onChange }: { meal: Meal; r
         <RecipeLink link={meal.link} />
         {meal.removed
           ? <button onClick={() => andClose({ removed: false })}>Bring back</button>
-          : !isWall() && <button className="danger" onClick={() => andClose({ removed: true })}>Remove meal</button>}
+          : !isWall() && <button className="lose" onClick={() => andClose({ removed: true })}>Remove meal</button>}
       </div>
     </Sheet>
   );

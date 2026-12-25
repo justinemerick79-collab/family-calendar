@@ -80,6 +80,7 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
   if (step === 'form') {
     return (
       <Sheet
+        key="panel"
         title={!event ? 'New event' : series ? 'Edit whole series' : 'Edit event'}
         onClose={onClose}
         action={<button className="primary" disabled={busy || !online} onClick={save}>{busy ? 'Saving…' : online ? 'Save' : 'Offline'}</button>}
@@ -90,11 +91,40 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
     );
   }
 
-  const which = step === 'edit-which' || step === 'delete-which';
-  const deleting = step === 'delete-which';
+  if (step === 'delete-which') {
+    return (
+      <Sheet key="ask" kind="ask" title={`Delete ${event!.title}?`} onClose={() => setStep('details')}>
+        {alert}
+        <p className="detail">{whenText(event!)}</p>
+        <div className="answers" role="group" aria-label="Confirm delete">
+          {event!.seriesId ? (
+            <>
+              <button className="danger" disabled={busy || !online} onClick={() => remove(event!.id)}>Delete just this one</button>
+              <button className="danger" disabled={busy || !online} onClick={() => remove(event!.seriesId!)}>Delete whole series, past and future</button>
+            </>
+          ) : (
+            <button className="danger" disabled={busy || !online} onClick={() => remove(event!.id)}>Yes, delete it</button>
+          )}
+          <button disabled={busy} onClick={() => setStep('details')}>Keep it</button>
+        </div>
+      </Sheet>
+    );
+  }
+
   const category = categories.find((c) => c.colorId === event!.colorId)?.name;
   return (
-    <Sheet title={event!.title} onClose={onClose}>
+    <Sheet
+      key="card"
+      kind="card"
+      title={event!.title}
+      onClose={onClose}
+      action={step === 'details' && (
+        <div className="row">
+          <button disabled={!online} onClick={() => setStep(event!.seriesId ? 'edit-which' : 'form')}>Edit</button>
+          <button className="lose" disabled={!online} onClick={() => setStep('delete-which')}>Delete</button>
+        </div>
+      )}
+    >
       {alert}
       <p className="detail"><b>{whenText(event!)}</b></p>
       {category && <p className="detail"><i style={{ background: colorOf(event!.colorId).dot }} />{category}</p>}
@@ -102,27 +132,11 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
       {event!.location && <p className="detail">{event!.location}</p>}
       {event!.notes && <p className="detail notes">{event!.notes}</p>}
       {event!.seriesId && <p className="quiet">Repeats</p>}
-      {!which && (
-        <div className="row">
-          <button className="primary" disabled={!online} onClick={() => setStep(event!.seriesId ? 'edit-which' : 'form')}>Edit</button>
-          <button className="danger" disabled={!online} onClick={() => setStep('delete-which')}>Delete</button>
-        </div>
-      )}
-      {which && (
-        <div className="row" role="group" aria-label={deleting ? 'Confirm delete' : 'What to edit'}>
-          {event!.seriesId ? (
-            <>
-              <button className={deleting ? 'danger' : 'primary'} disabled={busy || !online} onClick={() => (deleting ? remove(event!.id) : setStep('form'))}>
-                {deleting ? 'Delete just this one' : 'Just this one'}
-              </button>
-              <button className={deleting ? 'danger' : 'primary'} disabled={busy || !online} onClick={() => (deleting ? remove(event!.seriesId!) : editSeries())}>
-                {deleting ? 'Delete whole series, past and future' : 'Whole series'}
-              </button>
-            </>
-          ) : (
-            <button className="danger" disabled={busy || !online} onClick={() => remove(event!.id)}>Yes, delete it</button>
-          )}
-          <button disabled={busy} onClick={() => setStep('details')}>{deleting ? 'Keep it' : 'Back'}</button>
+      {step === 'edit-which' && (
+        <div className="row" role="group" aria-label="What to edit">
+          <button className="primary" disabled={busy || !online} onClick={() => setStep('form')}>Just this one</button>
+          <button className="primary" disabled={busy || !online} onClick={editSeries}>Whole series</button>
+          <button disabled={busy} onClick={() => setStep('details')}>Back</button>
         </div>
       )}
     </Sheet>
@@ -146,56 +160,52 @@ function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
   const unnamed = form.colorId && !categories.some((c) => c.colorId === form.colorId);
   const choices = [{ colorId: null, name: 'None' }, ...categories, ...(unnamed ? [{ colorId: form.colorId, name: COLORS[form.colorId!] ?? 'Other' }] : [])];
   return (
-    <div className="form">
-      <div>
-        <label className="field">Title
-          <input value={form.title} maxLength={300} enterKeyHint="done" onChange={(e) => set({ title: e.target.value })} />
-        </label>
-        <div className="field" role="group" aria-label="Category">Category
-          <div className="options">
-            {choices.map((c) => (
-              <button key={c.colorId ?? 'none'} aria-pressed={form.colorId === c.colorId} onClick={() => set({ colorId: c.colorId })}>
-                <i style={{ background: colorOf(c.colorId).dot }} />{c.name}
-              </button>
-            ))}
-          </div>
+    <>
+      <label className="field">Title
+        <input value={form.title} maxLength={300} enterKeyHint="done" onChange={(e) => set({ title: e.target.value })} />
+      </label>
+      <div className="field"><button className="toggle" role="switch" aria-checked={form.allDay} onClick={() => set({ allDay: !form.allDay })}>All day<b>{form.allDay ? 'Yes' : 'No'}</b></button></div>
+      <div className="field" role="group" aria-label="Starts">Starts
+        <div className="when-row">
+          <DateField label="Start date" value={form.startDay} disabled={fixedDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} />
+          {!form.allDay && <TimeField label="Start time" value={form.startTime} onChange={(t) => setForm(moveStart(form, form.startDay, t))} />}
         </div>
-        <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
-        <label className="field">Location
-          <input value={form.location} maxLength={1000} onChange={(e) => set({ location: e.target.value })} />
-        </label>
-        <label className="field">Notes
-          <textarea rows={3} value={form.notes} maxLength={8000} onChange={(e) => set({ notes: e.target.value })} />
-        </label>
       </div>
-      <div>
-        <div className="field"><button className="toggle" role="switch" aria-checked={form.allDay} onClick={() => set({ allDay: !form.allDay })}>All day<b>{form.allDay ? 'Yes' : 'No'}</b></button></div>
-        <div className="field" role="group" aria-label="Starts">Starts
-          <div className="when-row">
-            <DateField label="Start date" value={form.startDay} disabled={fixedDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} />
-            {!form.allDay && <TimeField label="Start time" value={form.startTime} onChange={(t) => setForm(moveStart(form, form.startDay, t))} />}
-          </div>
+      <div className="field" role="group" aria-label="Ends">Ends
+        <div className="when-row">
+          <DateField label="End date" value={form.endDay} disabled={fixedDay} onChange={(endDay) => set({ endDay })} />
+          {!form.allDay && <TimeField label="End time" value={form.endTime} onChange={(endTime) => set({ endTime })} />}
         </div>
-        <div className="field" role="group" aria-label="Ends">Ends
-          <div className="when-row">
-            <DateField label="End date" value={form.endDay} disabled={fixedDay} onChange={(endDay) => set({ endDay })} />
-            {!form.allDay && <TimeField label="End time" value={form.endTime} onChange={(endTime) => set({ endTime })} />}
-          </div>
-        </div>
-        {!isOccurrence && (
-          <div className="field" role="group" aria-label="Repeats">Repeats
-            {fixedDay ? (
-              <p className="quiet">This event has its own repeat pattern. Change its days or pattern in Google Calendar.</p>
-            ) : (
-              <div className="options">
-                {REPEATS.filter(([value]) => !(isSeries && value === 'none')).map(([value, label]) => (
-                  <button key={value} aria-pressed={form.repeat === value} onClick={() => set({ repeat: value })}>{label}</button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
-    </div>
+      {!isOccurrence && (
+        <div className="field" role="group" aria-label="Repeats">Repeats
+          {fixedDay ? (
+            <p className="quiet">This event has its own repeat pattern. Change its days or pattern in Google Calendar.</p>
+          ) : (
+            <div className="options">
+              {REPEATS.filter(([value]) => !(isSeries && value === 'none')).map(([value, label]) => (
+                <button key={value} aria-pressed={form.repeat === value} onClick={() => set({ repeat: value })}>{label}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="field" role="group" aria-label="Category">Category
+        <div className="options">
+          {choices.map((c) => (
+            <button key={c.colorId ?? 'none'} aria-pressed={form.colorId === c.colorId} onClick={() => set({ colorId: c.colorId })}>
+              <i style={{ background: colorOf(c.colorId).dot }} />{c.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
+      <label className="field">Location
+        <input value={form.location} maxLength={1000} onChange={(e) => set({ location: e.target.value })} />
+      </label>
+      <label className="field">Notes
+        <textarea rows={3} value={form.notes} maxLength={8000} onChange={(e) => set({ notes: e.target.value })} />
+      </label>
+    </>
   );
 }

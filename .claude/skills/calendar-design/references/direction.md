@@ -24,8 +24,8 @@ the clock, names. Figtree says what to do. One coral circle marks today. At nigh
 **The owner kept these on purpose:** event color is the category, "+ Add" is in the top bar, Save is at the top of a form, people are letters
 and not photos, the sidebar is always there, and no small labels in capital letters.
 
-**Order of the work.** Step 1, the look: built 2026-12-25. Step 2: an event opens in a card next to it, and a form opens in a panel at the
-right, with the wall keyboard at its left. Step 3: the week in two rows of four boxes. Before steps 2 and 3 are built, the old patterns are true.
+**Order of the work.** Step 1, the look, and step 2, the dialogs: built 2026-12-25. Step 3: the week in two rows of four boxes. Before step 3 is
+built, the week has seven columns.
 
 ## The brief (owner, 2026-12-22)
 

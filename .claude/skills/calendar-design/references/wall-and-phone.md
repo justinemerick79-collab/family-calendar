@@ -16,7 +16,7 @@ One pixel is about 0.23 mm (110 pixels in one inch).
   Most-used actions stay between the middle and the top right. Nothing important sits in the bottom corners.
 - **Children** may touch it. A tap by mistake must be easy to go back from. Delete always asks.
 - **Fingers:** targets of 76 px or more, with 8 px or more between them. No target at the outer 12 px: the frame is in the way.
-- **Keyboard:** the built-in keyboard takes the lower 500 px. The field and Save stay visible above it.
+- **Keyboard:** the built-in keyboard takes the lower 500 px, at the left of a form panel. The full form and Save stay visible. In a list it has the full width, and the field stays above it.
 - **Reflections:** the glass is glossy. Large dark areas act as a mirror by day, so light is the day theme. Avoid thin, light lines and pale gray words.
 - **Night:** no large white areas. The dark theme has no pure white fill, and the wall must not light up the room.
 - **Always on:** the same bright shape in the same place for months can mark some screens. Prefer calm, large areas. Check the panel type when the owner buys it.

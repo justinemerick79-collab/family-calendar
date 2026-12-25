@@ -168,7 +168,7 @@ function useChoreLog(backend: Backend, since: Day) {
 
 function WhoDidIt({ text, onClose, onChoose }: { text: string; onClose: () => void; onChoose: (person: string) => void }) {
   return (
-    <Sheet title="Who did it?" onClose={onClose}>
+    <Sheet kind="card" title="Who did it?" onClose={onClose}>
       <p className="detail">{text}</p>
       <div className="options"><PeopleButtons value={[]} onChange={([person]) => onChoose(person!)} /></div>
     </Sheet>

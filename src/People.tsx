@@ -149,15 +149,15 @@ function PersonSheet({ person, onClose, onSave, onRemove }: {
         </div>
       </div>
       {person?.removed && <div className="row"><button onClick={() => onRemove(false)}>Bring back</button></div>}
-      {person && !person.removed && !asking && <div className="row"><button className="danger" onClick={() => setAsking(true)}>Remove person</button></div>}
-      {asking && (
-        <>
+      {person && !person.removed && <div className="row"><button className="lose" onClick={() => setAsking(true)}>Remove person</button></div>}
+      {person && asking && (
+        <Sheet kind="ask" title={`Remove ${person.name}?`} onClose={() => setAsking(false)}>
           <p>Old events keep this badge. New ones do not offer it.</p>
-          <div className="row">
+          <div className="answers">
             <button className="danger" onClick={() => onRemove(true)}>Yes, remove</button>
             <button onClick={() => setAsking(false)}>Keep</button>
           </div>
-        </>
+        </Sheet>
       )}
     </Sheet>
   );

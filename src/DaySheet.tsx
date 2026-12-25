@@ -9,7 +9,7 @@ export function DaySheet({ online, now, day, events, dinner, onClose, onEvent, o
   const { only } = useContext(OnlyContext);
   const list = eventsOn(events, day);
   return (
-    <Sheet title={longDay(day)} onClose={onClose} action={<button className="primary" disabled={!online} onClick={onAdd}>+ Add</button>}>
+    <Sheet kind="card" title={longDay(day)} onClose={onClose} action={<button className="primary" disabled={!online} onClick={onAdd}>+ Add</button>}>
       {dinner}
       {only && <p className="quiet">Only {only.name} and the whole family.</p>}
       <div className="cards">

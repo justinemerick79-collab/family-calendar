@@ -9,7 +9,7 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 
 ## Layout
 - Rail (148px), calendar (about 2412px), sidebar (880px). The widths are `--rail-width` and `--sidebar-width` in `src/styles.css`.
-  The rail opens a list in the large area; the clock and today's events always stay. Rail added 2026-12-22 with the redesign.
+  The rail opens a list in the large area; the clock and today's events always stay, except behind an open form panel (owner, 2026-12-25). Rail added 2026-12-22 with the redesign.
 - Big touch targets, text readable across a room, high contrast. Phones collapse to one column.
 
 ## Data
@@ -89,7 +89,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Editing a whole series moves its first date by as many days as the tapped occurrence moved (`toSeriesForm`). The repeat
   rule is sent only when it must change, so patterns the app does not understand are never overwritten.
 - New events get their id in the browser, so retrying a save cannot create a duplicate.
-- Dialog actions sit at the top, so nothing moves under a finger when the wall keyboard opens or closes.
+- Dialogs (`src/Sheet.tsx`) have three kinds: a card next to the tapped thing to look, a panel at the right to change, a question in the
+  center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.
 - Lists live in Firestore: `grocery`, `chores`, `notes`. Changes made offline are kept on the device and sent later, so never
   wait for a list write to finish before updating the screen. Event changes are disabled offline.
 - People live in Firestore `people` and use the list code. An event holds only their IDs, in Google's hidden

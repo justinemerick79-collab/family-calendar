@@ -92,7 +92,8 @@
   --timer: #ff6f61;
   --star: #ffcf4d;
   --overlay: rgb(0 0 0 / 55%);
-  --sheet-shadow: none;
+  /* A card has no dim layer behind it, so in the dark it needs an edge. */
+  --sheet-shadow: 0 0 0 2px #4a5057, 0 8px 40px rgb(0 0 0 / 60%);
 
   --cat-1: #494371; --cat-1-dot: #ada4f9;
   --cat-2: #135742; --cat-2-dot: #56c9a2;
@@ -134,6 +135,8 @@ button:disabled { opacity: 0.55; }
 button[aria-pressed='true'], .toggle[aria-checked='true'] { background: var(--panel); box-shadow: inset 0 0 0 0.11rem var(--pick); }
 .primary { background: var(--accent); color: var(--on-accent); }
 .danger { background: var(--danger); color: var(--on-danger); }
+/* The way to a delete is quiet. The delete itself is red. */
+.lose { color: var(--danger); }
 :focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
 .link { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 1rem; border-radius: 999px; background: var(--raised); color: var(--text); font-weight: 600; text-decoration: none; }
 .icon { font-size: 1.6em; line-height: 1; padding: 0 0.5rem; }
@@ -339,17 +342,30 @@ p.dinner-line { min-height: 0; padding: 0; }
 .keyboard-open .today-part { display: none; }
 .keyboard-open .lists-part { margin-bottom: var(--keyboard); }
 
-/* Dialogs: fixed to the top, so nothing jumps when the wall keyboard opens. */
-.overlay { position: fixed; inset: 0; background: var(--overlay); padding: 24px 24px calc(24px + var(--keyboard)); display: flex; justify-content: center; align-items: flex-start; }
-.sheet { width: min(1900px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--panel); box-shadow: var(--sheet-shadow); border-radius: 2.3rem; outline: none; }
+/* Dialogs. Sheet.tsx says what each shape is for. */
+.overlay { position: fixed; inset: 0; }
+.overlay.panel { background: var(--overlay); }
+/* A second panel is like a next page: the calendar must not get darker. */
+.overlay.panel ~ .overlay.panel { background: none; }
+.overlay.ask { display: grid; place-items: center; padding: var(--gap); background: var(--overlay); }
+.sheet { display: flex; flex-direction: column; background: var(--panel); box-shadow: var(--sheet-shadow); outline: none; }
+/* As wide as the sidebar on the wall, so that it covers no part of the calendar. */
+.panel > .sheet { position: absolute; inset: 0 0 0 auto; width: max(var(--sidebar-width), 30rem); border-radius: 2.3rem 0 0 2.3rem; }
+.card > .sheet { position: absolute; left: var(--x); top: var(--y); width: min(28rem, 100%); max-height: calc(100% - 24px); border-radius: 2.3rem; }
+.ask > .sheet { width: min(28rem, 100%); max-height: 100%; padding-top: 0.6rem; border-radius: 2.3rem; text-align: center; }
 .sheet > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.8rem; }
 .sheet > header h2 { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .sheet > header > span { width: 4rem; }
+/* The buttons first, then the title with the full width, because a title can be long. */
+.card > .sheet > header { flex-wrap: wrap; }
+.card > .sheet > header h2 { order: 1; flex-basis: 100%; padding: 0 0.4rem; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
+.ask > .sheet > header { justify-content: center; }
+.answers { display: grid; gap: 0.5rem; margin-top: 0.4rem; }
 .sheet-body { overflow-y: auto; padding: 0.5rem 1.2rem 1.2rem; display: grid; gap: 0.8rem; align-content: start; }
+.sheet-body > .field { margin: 0; }
 .detail { font-size: 1.2rem; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
 .field { display: block; margin-bottom: 0.9rem; color: var(--quiet); font-weight: 650; }
 .field > * { color: var(--text); }
 .options { margin-top: 0.25rem; }
@@ -374,14 +390,16 @@ textarea { resize: none; }
 .picker-hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.25rem; }
 .picker-hours + .picker-hours { border-top: 2px solid var(--line); padding-top: 0.4rem; }
 .picker-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; }
-.category-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.5rem 1.5rem; }
+.category-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem 1.5rem; }
 .category-names label { display: flex; align-items: center; }
 
 /* Wall keyboard */
 .keyboard-open { --keyboard: 500px; }
-.keyboard { position: fixed; z-index: 1; bottom: 0; left: 0; right: 0; height: 500px; padding: 12px; display: grid; gap: 10px; background: var(--panel); border-top: 2px solid var(--line); touch-action: none; }
+.keyboard { position: fixed; z-index: 1; bottom: 0; left: 0; right: 0; height: 500px; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; background: var(--panel); border-top: 2px solid var(--line); touch-action: none; }
+/* Next to a panel, never over it. */
+body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 30rem); }
 .keyboard > div { display: flex; justify-content: center; gap: 10px; }
-.keyboard button { border-radius: 14px; width: 140px; height: 100%; padding: 0; min-height: 0; font-size: 1.35rem; touch-action: none; }
+.keyboard button { border-radius: 14px; width: 140px; min-width: 0; height: 100%; padding: 0; min-height: 0; font-size: 1.35rem; touch-action: none; }
 .keyboard .wide { width: 215px; }
 .keyboard .space { width: 640px; }
 
@@ -422,7 +440,6 @@ textarea { resize: none; }
   .weekdays { font-size: 1.1rem; padding-bottom: 0; }
   .date { font-size: 1.3rem; }
   .rail button { font-size: 0.8rem; }
-  .sheet { width: min(1100px, 100%); }
   .clock, .timer-digits { font-size: 3.6rem; }
   .cook-steps li { font-size: 1.5rem; }
   .cook-steps button { font-size: 1.05rem; }
@@ -505,9 +522,11 @@ textarea { resize: none; }
   .cook-steps li { grid-template-columns: 1.3em minmax(0, 1fr); font-size: 1.3rem; }
   .cook-steps li > :nth-child(3) { grid-column: 2; justify-self: start; }
 
-  .overlay { padding: 0; }
-  .sheet { min-height: 100dvh; max-height: 100dvh; border-radius: 0; }
-  .form { grid-template-columns: minmax(0, 1fr); }
+  .panel > .sheet { width: 100%; border-radius: 0; }
+  .sheet > header h2 { font-size: 1.7rem; }
+  /* A card comes up from the bottom, near the thumb. */
+  .overlay.card { display: flex; align-items: flex-end; background: var(--overlay); }
+  .card > .sheet { position: static; width: 100%; max-height: 85dvh; border-radius: 1.7rem 1.7rem 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .when-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .when-row input { padding: 0.5rem; }
 }

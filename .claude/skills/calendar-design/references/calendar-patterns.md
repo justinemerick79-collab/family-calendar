@@ -11,6 +11,22 @@ The parts are in `src/`. Change the part, and do not make a second one.
 | Which day is free? | Month | An empty day is empty. Do not fill it with hints |
 | What is on that day? | Day sheet | All events of the day in time order, and "+ Add" for that day |
 
+## Dialogs (`Sheet.tsx`)
+
+The shape tells a person what a dialog is for. Choose by the job, and do not make a fourth kind.
+
+| The person wants to | `kind` | Wall and laptop | Phone |
+|---|---|---|---|
+| Look, or choose from a few things | `card` | Next to the tapped thing, no dim layer. A tap outside closes it | Up from the bottom, dim behind |
+| Add or change | `panel` | At the right, full height, dim behind. Only Close and Save close it | The full page |
+| Lose something for good | `ask` | In the center: what is lost, one red button, one gray button. A tap outside means no | Same |
+
+- Things that have an Undo bar, or that can come back, do not ask.
+- The button that leads to a delete has red words (`.lose`). Only the button that deletes is red.
+- An event that opens from a day's card stays at the same side of that day.
+- A panel on top of a panel is a next page. Close goes back one page.
+- On the wall, the panel covers the sidebar and nothing of the calendar. The keyboard opens at its left. The clock comes back when the panel closes (owner, 2026-12-25).
+
 ## Month (`MonthView.tsx`)
 
 - The full day is one target and opens the day sheet. A line opens its event.
@@ -42,11 +58,11 @@ The parts are in `src/`. Change the part, and do not make a second one.
 
 ## Add and edit (`EventSheet.tsx`)
 
-- The title gets the focus first. A good event needs only a title and a time.
+- A good event needs only a title and a time, so these are first. The form is one column.
 - The start time moves the end time with it. The end is never before the start.
 - Show the choices as buttons, not as a menu that opens.
 - **A repeating event asks one question:** "Just this one" or "Whole series". Ask before the form opens, not after Save.
-- Delete asks one time, in the same place, and says what goes: "Delete whole series, past and future".
+- Delete asks one time, in the center, and says what goes: "Delete whole series, past and future".
 - If a save fails, keep all that the person typed.
 - No event changes with no connection. The button says "Offline", and lists still work.
 

@@ -40,16 +40,15 @@ function NoteSheet({ note, onClose, onSave, onDelete }: { note: Note | null; onC
     <Sheet title={note ? 'Edit note' : 'New note'} onClose={onClose} action={<button className="primary" disabled={!text.trim()} onClick={() => onSave(text.trim())}>Save</button>}>
       <textarea aria-label="Note" rows={8} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} />
       {note && (
-        <div className="row">
-          {confirming ? (
-            <>
-              <button className="danger" onClick={() => onDelete(note.id)}>Yes, delete it</button>
-              <button onClick={() => setConfirming(false)}>Keep it</button>
-            </>
-          ) : (
-            <button className="danger" onClick={() => setConfirming(true)}>Delete note</button>
-          )}
-        </div>
+        <div className="row"><button className="lose" onClick={() => setConfirming(true)}>Delete note</button></div>
+      )}
+      {note && confirming && (
+        <Sheet kind="ask" title="Delete this note?" onClose={() => setConfirming(false)}>
+          <div className="answers">
+            <button className="danger" onClick={() => onDelete(note.id)}>Yes, delete it</button>
+            <button onClick={() => setConfirming(false)}>Keep it</button>
+          </div>
+        </Sheet>
       )}
     </Sheet>
   );

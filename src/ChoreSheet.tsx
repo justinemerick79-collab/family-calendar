@@ -79,7 +79,7 @@ export function ChoreSheet({ chore, today, isOld, onClose, onSave, onRemove, onS
       {chore && (
         <div className="row">
           {onSkip && <button onClick={onSkip}>Skip this time</button>}
-          <button className="danger" onClick={() => onRemove(chore.id)}>Remove chore</button>
+          <button className="lose" onClick={() => onRemove(chore.id)}>Remove chore</button>
         </div>
       )}
     </Sheet>
