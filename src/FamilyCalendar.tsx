@@ -4,7 +4,7 @@ import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { readPlace, savePlace, type Place } from './cooking';
 import { CookView } from './CookView';
-import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, type Day } from './dates';
+import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, weekRange, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
 import { dinnerName, type Dinner } from './dinners';
@@ -160,7 +160,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           <DinnerPlan plan={dinners} recipes={recipes} today={today} onDay={onDinner} />
         </main> : <main className="calendar">
           <header className="toolbar">
-            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : weekTitle(days)}</h1>
+            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}</h1>
             <PersonPicker />
             <div className="group">
               <button className="icon" onClick={() => move(-1)} aria-label={`Previous ${view}`}>‹</button>
@@ -192,7 +192,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             </p>
           )}
           <div className="view" {...swipe} aria-busy={!shown.events}>
-            {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} />}
+            {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
         <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={<Timer open={timerOpen} onOpen={setTimerOpen} />} dinners={dinners} onDinner={() => onDinner(today)} />
@@ -250,12 +250,6 @@ function lastUpdated(at: number, today: Day) {
   const d = new Date(at);
   const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   return toDay(d) === today ? time : `${format(toDay(d), { month: 'short', day: 'numeric' })}, ${time}`;
-}
-
-function weekTitle(days: Day[]) {
-  const [a, b] = [days[0]!, days.at(-1)!];
-  const end = a.slice(0, 7) === b.slice(0, 7) ? format(b, { day: 'numeric' }) : format(b, { month: 'short', day: 'numeric' });
-  return `${format(a, { month: 'short', day: 'numeric' })} – ${end}, ${b.slice(0, 4)}`;
 }
 
 /** A sideways swipe moves to the next or previous month or week. */

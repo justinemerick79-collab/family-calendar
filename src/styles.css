@@ -214,14 +214,16 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 }
 
 /* Week */
-.week { height: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 2px solid var(--line); }
-.week-day { background: var(--cell); border-right: 2px solid var(--line); display: flex; flex-direction: column; min-height: 0; cursor: pointer; }
-.week-day:last-child { border-right: 0; }
-.week-head { background: none; border-radius: 0; padding: 0.5rem 0.8rem; text-align: left; font-size: 1.65rem; line-height: 1.2; }
+.week { height: 100%; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--line); }
+.week-day { background: var(--cell); border: solid var(--line); border-width: 0 2px 2px 0; display: flex; flex-direction: column; min-height: 0; cursor: pointer; }
+.week-day:nth-child(4) { border-right-width: 0; }
+.week-day:nth-child(n + 5) { border-bottom-width: 0; }
+.week-head { flex: none; background: none; border-radius: 0; padding: 0.5rem 0.8rem 0.2rem; text-align: left; font-size: 1.65rem; line-height: 1.2; }
 .week-head b { font-weight: 400; }
 .week-head small { display: block; font-family: Figtree, sans-serif; min-height: 1.35em; color: var(--quiet); font-size: 0.88rem; font-weight: 500; }
-.past .week-head { color: var(--quiet); }
-.today .week-head b { display: inline-grid; place-content: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--mark); color: var(--on-mark); }
+.past .week-head, .week-next { color: var(--quiet); }
+.week-next { display: flex; flex-direction: column; justify-content: flex-start; }
+.today .week-head b { display: inline-grid; place-content: center; width: 1.4em; height: 1.4em; margin-block: -0.2em; border-radius: 50%; background: var(--mark); color: var(--on-mark); }
 .week-day .cards { padding: 0.35rem; overflow-y: auto; }
 /* max-content: a full day scrolls, and never presses its cards together. */
 .cards { display: grid; grid-auto-rows: max-content; gap: 0.15rem; align-content: start; container-type: inline-size; }
@@ -436,7 +438,7 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   :root { --sidebar-width: 26%; --rail-width: 92px; font-size: 18px; --touch: 48px; --gap: 14px; }
   /* No room next to the title, so the names have their own row. */
   .toolbar .picker-people { order: 1; flex-basis: 100%; }
-  .week-head { padding: 0.4rem 0.5rem; font-size: 1.2rem; }
+  .week-head { padding: 0.4rem 0.5rem 0.1rem; font-size: 1.2rem; }
   .weekdays { font-size: 1.1rem; padding-bottom: 0; }
   .date { font-size: 1.3rem; }
   .rail button { font-size: 0.8rem; }
@@ -491,10 +493,11 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .dots { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
   .dots i { width: 8px; height: 8px; margin: 0; }
 
-  .week { height: auto; grid-template-columns: minmax(0, 1fr); }
+  .week { height: auto; grid-template: none; }
+  .week-next { display: none; }
   .cell { padding: 0.15rem; }
   .day-number { margin-right: auto; text-align: center; }
-  .week-day { border-right: 0; border-bottom: 2px solid var(--line); padding-bottom: 0.3rem; }
+  .week .week-day { border-width: 0 0 2px; padding-bottom: 0.3rem; }
   .phone-only { display: block; }
   .timer-small .timer-face { width: 56px; height: 56px; }
   .timer-small .timer-digits { font-size: 1rem; text-align: center; }

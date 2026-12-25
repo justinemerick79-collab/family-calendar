@@ -40,7 +40,7 @@ test('deletes one date of a weekly event and keeps the others', async ({ app, pa
   await app.sheet().getByRole('button', { name: 'Delete' }).click();
   await app.sheet().getByRole('button', { name: 'Delete just this one' }).click();
   await expect(practice).toHaveCount(0);
-  await page.getByRole('button', { name: 'Next week' }).click();
+  await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await expect(practice).toHaveCount(1);
 });
 
@@ -95,7 +95,7 @@ test('moves by one week and one month, and comes back to today', async ({ app, p
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Week', exact: true }).click();
   await expect(title).toHaveText('Jan 10 – 16, 2027');
-  await page.getByRole('button', { name: 'Next week' }).click();
+  await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await expect(title).toHaveText('Jan 17 – 23, 2027');
   await page.getByRole('button', { name: 'Previous week' }).click();
   await page.getByRole('button', { name: 'Previous week' }).click();

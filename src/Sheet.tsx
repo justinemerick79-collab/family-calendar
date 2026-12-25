@@ -26,7 +26,8 @@ addEventListener('click', ({ target }) => {
 
 const SPACE = 12;
 
-/** Puts a card at the right of the tapped thing, or at its left, and always fully on the screen. styles.css ignores this on phones. */
+/** Puts a card at the right of the tapped thing, or at its left, and always fully on the screen.
+ * It covers the clock and today's events only if there is no other place. styles.css ignores this on phones. */
 function usePlace(panel: RefObject<HTMLElement | null>, isCard: boolean) {
   useLayoutEffect(() => {
     const el = panel.current;
@@ -36,7 +37,9 @@ function usePlace(panel: RefObject<HTMLElement | null>, isCard: boolean) {
       const center = (innerWidth - width) / 2;
       const right = tapped ? tapped.right + SPACE : center;
       const left = tapped ? tapped.left - SPACE - width : center;
-      const x = right + width + SPACE <= innerWidth ? right : left >= SPACE ? left : center;
+      const fits = (edge: number) => right + width + SPACE <= edge;
+      const sidebar = document.querySelector('.sidebar')?.getBoundingClientRect().left ?? innerWidth;
+      const x = fits(sidebar) ? right : left >= SPACE ? left : fits(innerWidth) ? right : center;
       el.style.setProperty('--x', `${Math.max(0, x)}px`);
       el.style.setProperty('--y', `${Math.max(SPACE, Math.min(tapped?.top ?? SPACE, innerHeight - height - SPACE))}px`);
     };

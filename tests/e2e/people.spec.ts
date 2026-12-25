@@ -69,7 +69,7 @@ test('one date of a series can be for a different person', async ({ app, page })
   await app.sheet().getByRole('button', { name: 'Whole series' }).click();
   await expect(who(app).getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'Next week' }).click();
+  await page.getByRole('button', { name: 'Next week', exact: true }).click();
   await expect(practice.locator('.badge')).toHaveText(['A']);
 });
 

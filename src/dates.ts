@@ -157,3 +157,10 @@ export function toSeriesForm(form: EventForm, tapped: CalEvent, series: CalEvent
   const startDay = addDays(formFromEvent(series).startDay, moved);
   return { ...form, startDay, endDay: addDays(startDay, daysBetween(form.startDay, form.endDay)) };
 }
+
+/** "Jan 10 – 16", or "Jan 31 – Feb 6". */
+export function weekRange(days: Day[]) {
+  const [a, b] = [days[0]!, days.at(-1)!];
+  const end = a.slice(0, 7) === b.slice(0, 7) ? format(b, { day: 'numeric' }) : format(b, { month: 'short', day: 'numeric' });
+  return `${format(a, { month: 'short', day: 'numeric' })} – ${end}`;
+}

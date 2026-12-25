@@ -7,7 +7,7 @@ The parts are in `src/`. Change the part, and do not make a second one.
 | Question | View | The rule |
 |---|---|---|
 | What is next? | Sidebar "Today" | Always visible on the wall. Finished events leave |
-| How does this week look? | Week | Times and places are readable. Days are in columns on the wall and stacked on phones |
+| How does this week look? | Week | Times and places are readable. Two rows of four boxes on the wall, one column on phones |
 | Which day is free? | Month | An empty day is empty. Do not fill it with hints |
 | What is on that day? | Day sheet | All events of the day in time order, and "+ Add" for that day |
 
@@ -23,6 +23,7 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 
 - Things that have an Undo bar, or that can come back, do not ask.
 - The button that leads to a delete has red words (`.lose`). Only the button that deletes is red.
+- A card does not cover the clock and today's events, unless the calendar has no room for it. This can occur on a laptop.
 - An event that opens from a day's card stays at the same side of that day.
 - A panel on top of a panel is a next page. Close goes back one page.
 - On the wall, the panel covers the sidebar and nothing of the calendar. The keyboard opens at its left. The clock comes back when the panel closes (owner, 2026-12-25).
@@ -40,6 +41,10 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 
 ## Week (`WeekView.tsx`)
 
+- **Two rows of four boxes,** so that a title has room. The eighth box shows the dates of the next week and goes there. Phones do not have it.
+- Each box has the day, the number of events, then the cards. An empty day stays empty: that is an answer.
+- A tap on the date opens the day. **A tap on an empty place adds an event on that day.** With no connection it opens the day, because events cannot change.
+- About four cards fit in a box on the wall. A longer day scrolls, and the number of events says that there is more.
 - Cards in time order, not a grid of hours. A family has few events, and an hour grid is mostly empty.
 - Think again about an hour grid only if the family asks "who is free at four?". Then make it a new view with a spec.
 - Two events at the same time stand one after the other. If a clash matters, say it in words.
