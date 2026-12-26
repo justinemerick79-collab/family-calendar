@@ -1,7 +1,7 @@
 import { signOut } from 'firebase/auth';
 import { collection, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { READING_MS, type CalEvent, type ReadRequest, type SaveRequest } from '../functions/src/types';
+import { READING_MS, type CalEvent, type Holiday, type ReadRequest, type SaveRequest } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
@@ -17,6 +17,7 @@ const call = <In, Out>(name: string, timeout = 20_000) => {
   return async (input: In) => (await run(input)).data;
 };
 const list = call<{ from: string; to: string }, { events: CalEvent[] }>('listEvents');
+const holidays = call<null, { holidays: Holiday[] }>('listHolidays');
 const get = call<{ id: string }, { event: CalEvent }>('getEvent');
 const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
@@ -34,6 +35,7 @@ async function askWeather(url: string, parts: Record<string, string>): Promise<u
 
 export const live: Backend = {
   listEvents: async (from, to) => (await list({ from, to })).events,
+  listHolidays: async () => (await holidays(null)).holidays,
   getEvent: async (id) => (await get({ id })).event,
   saveEvent: async (request) => void (await save(request)),
   deleteEvent: async (id) => void (await remove({ id })),

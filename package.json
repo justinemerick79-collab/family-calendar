@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "test:rules": "firebase emulators:exec --only firestore,hosting --project demo-family-calendar \"vitest run tests/rules.test.ts tests/hosting.test.ts\"",
-    "test": "TZ=America/Los_Angeles vitest run tests/calendar.test.ts tests/cooking.test.ts tests/day.test.ts tests/dinners.test.ts tests/night.test.ts tests/recipe.test.ts tests/weather.test.ts",
+    "test": "TZ=America/Los_Angeles vitest run tests/calendar.test.ts tests/cooking.test.ts tests/day.test.ts tests/dinners.test.ts tests/holidays.test.ts tests/night.test.ts tests/recipe.test.ts tests/weather.test.ts",
     "test:e2e": "playwright test",
     "qa": "node scripts/qa.mjs",
     "prepare": "git config core.hooksPath .githooks"

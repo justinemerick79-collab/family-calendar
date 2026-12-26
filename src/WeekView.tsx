@@ -1,6 +1,9 @@
+import { useContext } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { addDays, dayOfMonth, daysFrom, eventCount, eventsOn, format, longDay, weekRange, type Day } from './dates';
 import { EventChip } from './EventChip';
+import { Holiday } from './Holiday';
+import { HolidayContext } from './useHolidays';
 
 interface Props {
   days: Day[];
@@ -16,13 +19,14 @@ interface Props {
 
 /** Two rows of four boxes, with the cards in time order. The last box goes to the next seven days. On phones, the days are one column. */
 export function WeekView({ days, events, today, now, onDay, onEvent, onAdd, onNext }: Props) {
+  const holidays = useContext(HolidayContext);
   return (
     <div className="week">
       {days.map((day) => ({ day, list: eventsOn(events, day) })).map(({ day, list }) => (
         <section key={day} className={`week-day${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => (onAdd ?? onDay)(day)}>
-          <button className="week-head" aria-label={longDay(day)} onClick={(e) => { e.stopPropagation(); onDay(day); }}>
+          <button className="week-head" aria-label={holidays.has(day) ? `${longDay(day)}, ${holidays.get(day)}` : longDay(day)} onClick={(e) => { e.stopPropagation(); onDay(day); }}>
             <span>{format(day, { weekday: 'short' })}</span> <b>{dayOfMonth(day)}</b>
-            <small>{list.length > 0 && eventCount(list.length)}</small>
+            <small><Holiday day={day} />{list.length > 0 && <span>{eventCount(list.length)}</span>}</small>
           </button>
           <div className="cards">
             {list.map((e) => (

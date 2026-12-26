@@ -7,6 +7,8 @@ import { Sheet } from './Sheet';
 import type { LookChoice } from './theme';
 import { WeatherSettings } from './Weather';
 import type { Town } from './forecast';
+import { HOLIDAY_CHOICES } from './holidays';
+import type { FamilyHolidays } from './useHolidays';
 import type { FamilyNight } from './useNight';
 import { isWall, setWall } from './wall';
 
@@ -16,13 +18,14 @@ interface Props {
   backend: Backend;
   town: Town | null | undefined;
   night: FamilyNight;
+  holidays: FamilyHolidays;
   categories: Category[];
   look: LookChoice;
   onLook: (look: LookChoice) => void;
   onClose: () => void;
 }
 
-export function SettingsSheet({ backend, town, night, categories, look, onLook, onClose }: Props) {
+export function SettingsSheet({ backend, town, night, holidays, categories, look, onLook, onClose }: Props) {
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(categories.map((c) => [c.colorId, c.name])));
   const [error, setError] = useState('');
 
@@ -57,6 +60,11 @@ export function SettingsSheet({ backend, town, night, categories, look, onLook, 
       <div className="field" role="group" aria-label="Look">Look
         <div className="options">
           {LOOKS.map(([value, label]) => <button key={value} aria-pressed={look === value} onClick={() => onLook(value)}>{label}</button>)}
+        </div>
+      </div>
+      <div className="field" role="group" aria-label="US holidays">US holidays
+        <div className="options">
+          {HOLIDAY_CHOICES.map(([value, label]) => <button key={value} aria-pressed={holidays.choice === value} onClick={() => holidays.choose(value)}>{label}</button>)}
         </div>
       </div>
       <div className="row">

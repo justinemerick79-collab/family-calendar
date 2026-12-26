@@ -1,4 +1,4 @@
-import type { CalEvent, EventDraft, ReadRecipe } from '../functions/src/types';
+import type { CalEvent, EventDraft, Holiday, ReadRecipe } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
@@ -181,6 +181,23 @@ function madeUpWeather() {
   };
 }
 
+/** The real ones around the time of the tests. December 24 has two. */
+const HOLIDAYS: Holiday[] = [
+  { day: '2026-12-25', name: 'Christmas Day', isPublic: true },
+  { day: '2027-01-01', name: 'New Year\'s Day', isPublic: true },
+  { day: '2027-01-18', name: 'Martin Luther King Jr. Day', isPublic: true },
+  { day: '2027-02-14', name: 'Valentine\'s Day', isPublic: false },
+  { day: '2027-07-04', name: 'Independence Day', isPublic: true },
+  { day: '2027-07-05', name: 'Independence Day (observed)', isPublic: true },
+  { day: '2027-10-11', name: 'Columbus Day', isPublic: true },
+  { day: '2027-10-31', name: 'Halloween', isPublic: false },
+  { day: '2027-11-25', name: 'Thanksgiving Day', isPublic: true },
+  { day: '2027-11-26', name: 'Black Friday', isPublic: false },
+  { day: '2027-12-24', name: 'Christmas Eve', isPublic: false },
+  { day: '2027-12-24', name: 'Christmas Day (observed)', isPublic: true },
+  { day: '2027-12-25', name: 'Christmas Day', isPublic: true },
+];
+
 export const demo: Backend = {
   watchChoreLog(_since, onChange) {
     notifyLog = onChange;
@@ -232,6 +249,11 @@ export const demo: Backend = {
     return [...store.values()]
       .flatMap((e) => (e.seriesId ? [e] : occurrences(e, a, b).filter((o) => o.id === e.id || !store.has(o.id))))
       .filter((e) => !removed.has(e.id));
+  },
+  async listHolidays() {
+    await wait();
+    if (asked('noholidays')) throw new Error('No answer.');
+    return HOLIDAYS;
   },
   async getEvent(id) {
     await wait();

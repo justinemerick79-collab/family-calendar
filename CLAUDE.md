@@ -79,10 +79,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 ```
 
 ## How it fits together
-- `functions/src/index.ts`: callables `listEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
+- `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -141,6 +141,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Weather: it comes from Open-Meteo.com (owner's choice, 2026-12-25), with no key and no function: each device asks it directly. All rules are in
   `src/forecast.ts` (pure): it checks the answer, and old weather never looks new. The town is in Firestore `settings/weather`, rounded to about 1 km. It is **never**
   in this repo: tests use Springfield. The credits "Weather by Open-Meteo.com" and "Places by GeoNames" must stay.
+- US holidays (owner, 2026-12-25): the function `listHolidays` reads Google's public holiday file, and never the family calendar. `functions/src/holidays.ts` (pure)
+  reads the file. Each device keeps a copy for a day (`src/useHolidays.ts`), and its own choice: All, Public only or None. A failure says nothing on the screen.
+  A holiday is not an event: it has no color, is not counted, and cannot be opened.
 - "Today" is as tall as its content, up to two thirds of the sidebar. On the wall an event there is one line, without its place.
 - The week for chores and stars starts on **Monday**. The month starts on Sunday, and the week view with today.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a

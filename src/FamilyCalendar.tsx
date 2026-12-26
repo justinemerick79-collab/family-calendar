@@ -27,6 +27,7 @@ import { useTemporary } from './useTemporary';
 import { useWeather } from './useWeather';
 import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
+import { HolidayContext, useHolidays } from './useHolidays';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
@@ -83,6 +84,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     // The day view goes back to the current hour, so also to today.
     if (view === 'day') setPicked(null);
   }, [view]));
+  const holidays = useHolidays(backend);
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
   const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(anchor, view === 'week' ? 7 : 1)), [view, anchor]);
@@ -125,6 +127,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   return (
     <PeopleContext value={people}>
     <OnlyContext value={{ only, show: setOnlyId }}>
+    <HolidayContext value={holidays.names}>
       <div className={`layout${sidebar.closed ? ' no-sidebar' : ''}`} data-section={section}>
         <nav className="rail" aria-label="Sections">
           <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
@@ -234,8 +237,9 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       }} />}
       {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
-      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} categories={categories} look={choice} onLook={choose} onClose={close} />}
+      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
+    </HolidayContext>
     </OnlyContext>
     </PeopleContext>
   );

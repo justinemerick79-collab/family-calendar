@@ -3,6 +3,7 @@ import type { CalEvent } from '../functions/src/types';
 import { formatTime, pad, toTime, type Day } from './dates';
 import { blocksOf, columnsOf, DAY_MINUTES, isLong, minutesOf } from './dayGrid';
 import { EventChip } from './EventChip';
+import { Holiday } from './Holiday';
 import { Badge, byAge, OnlyContext, PeopleContext } from './People';
 import { useWide } from './useWide';
 import { isWall } from './wall';
@@ -67,6 +68,7 @@ export function DayView({ day, today, now, events = [], onEvent, onAdd, asked }:
   return (
     <div className="day" ref={box} role="region" aria-label="Hours" tabIndex={0} style={{ '--columns': columns.length } as React.CSSProperties}>
       <div className="day-head" ref={head}>
+        <Holiday day={day} />
         {!single && (
           <div className="day-row day-names">
             {columns.map(({ person }) => <div key={person?.id ?? ''}>{person ? <><Badge person={person} /><span>{person.name}</span></> : <span>Family</span>}</div>)}

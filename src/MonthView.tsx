@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { colorOf } from './categories';
 import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, type Day } from './dates';
 import { EventChip } from './EventChip';
+import { Holiday } from './Holiday';
+import { HolidayContext } from './useHolidays';
 
 interface Props {
   days: Day[];
@@ -16,6 +18,7 @@ interface Props {
 
 export function MonthView({ days, month, events, today, now, onDay, onEvent }: Props) {
   const rows = days.length / 7;
+  const holidays = useContext(HolidayContext);
   const grid = useRef<HTMLDivElement>(null);
   const room = useRoom(grid, rows);
   const linesOf = (list: CalEvent[]) => (list.length > most(room) ? list.slice(0, Math.max(0, most(room) - 1)) : list);
@@ -33,12 +36,15 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
           const before = n % 7 ? linesOf(barsFirst(eventsOn(events, addDays(day, -1)))) : [];
           const bars = visible.filter(isBar).length;
           const lines = visible.length < list.length ? 1 : linesEach(room, bars, visible.length - bars);
-          const label = `${longDay(day)}, ${list.length} event${list.length === 1 ? '' : 's'}`;
+          const label = `${longDay(day)}, ${list.length} event${list.length === 1 ? '' : 's'}${holidays.has(day) ? `, ${holidays.get(day)}` : ''}`;
           return (
             <div key={day} className={`cell${day.startsWith(month) ? '' : ' outside'}${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => onDay(day)}>
-              <button className="day-number" aria-label={label} aria-current={day === today ? 'date' : undefined}>
-                {dayOfMonth(day)}
-              </button>
+              <div className="cell-top">
+                <Holiday day={day} />
+                <button className="day-number" aria-label={label} aria-current={day === today ? 'date' : undefined}>
+                  {dayOfMonth(day)}
+                </button>
+              </div>
               <div className="chips">
                 {visible.map((e, line) => {
                   const { first, last } = eventDays(e);

@@ -4,6 +4,7 @@ import type { Backend } from './backend';
 import { DinnerLine } from './DinnerPlan';
 import { eventCount, eventsOn, longDay, toDay } from './dates';
 import { EventChip } from './EventChip';
+import { Holiday } from './Holiday';
 import { OnlyContext, PersonPicker } from './People';
 import { SharedList } from './SharedList';
 import type { ListName } from './lists';
@@ -48,6 +49,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
         <div className="now-part">
           <Clock now={now} />
           <p className="date">{longDay(today)}</p>
+          <Holiday day={today} />
           <Weather weather={weather} now={now} />
         </div>
         {timer}

@@ -6,6 +6,7 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/https';
 import { GoogleAuth } from 'google-auth-library';
 import { draftProblem, fromGoogle, toGoogle, type GoogleEvent } from './google.js';
+import { HOLIDAYS_URL, readHolidays } from './holidays.js';
 import { checkRequest, mayRead, needsCheck, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
 import { freeName, READING_MS, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
 
@@ -82,6 +83,19 @@ export const listEvents = onCall(async (request) => {
     return { events: items.map(fromGoogle) };
   } catch (error) {
     throw calendarError(error);
+  }
+});
+
+/** US holidays, some years back and ahead. It reads only Google's public file, and never the family calendar. */
+export const listHolidays = onCall(async (request) => {
+  await requireFamily(request);
+  try {
+    const answer = await fetch(HOLIDAYS_URL, { signal: AbortSignal.timeout(15_000) });
+    if (!answer.ok) throw new Error(`The holiday calendar answered ${answer.status}.`);
+    return { holidays: readHolidays(await answer.text()) };
+  } catch (error) {
+    logger.error('Holidays failed', error);
+    throw new HttpsError('unavailable', 'The holiday calendar did not answer.');
   }
 });
 

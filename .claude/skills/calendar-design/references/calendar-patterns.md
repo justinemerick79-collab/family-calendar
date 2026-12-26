@@ -61,6 +61,12 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - Today opens with the current hour one third from the top. Another day opens at its first event, or at 7 AM.
 - A tap on an empty place adds an event at that hour, for that person. With no connection it does nothing.
 
+## Holidays (`Holiday.tsx`)
+
+- The name belongs to the date, so it stands with the date: next to the number in a month, under it in a week, above the names in a day.
+- It is plain words, with no color and no box, because it is not an event. A long name ends with "…"; the day card has it in full.
+- A month on a phone has no room. There the name is on the day card.
+
 ## Events (`EventChip.tsx`)
 
 - A card: title, then the time range and the place on one line. "All day" replaces the time.
