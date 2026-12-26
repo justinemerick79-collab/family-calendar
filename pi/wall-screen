@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Runs on the Raspberry Pi: turns the wall screen off at night. A touch wakes it. install.sh puts it there.
+"""Runs on the Raspberry Pi: makes the wall screen dark at night. A touch wakes it. install.sh puts it there.
+
+Dark is a black picture at the lowest brightness. The picture must not stop: 24 seconds later this screen cuts the power of its own
+touch panel, and then no touch can wake it (seen 2026-12-25).
 
 The family chooses the hours in Settings. The calendar page on this computer sends them here, and a file keeps them for a start with no wifi.
 For a test, give other values: wall-screen 14:00 15:00 0.2 (from, until, minutes with no touch). Then it does not listen.
 """
-import fcntl, glob, http.server, json, os, re, select, subprocess, sys, threading, time
+import ctypes, fcntl, glob, http.server, json, os, re, select, signal, subprocess, sys, threading, time
 
 # src/night.ts has the same first hours, and the same rules as read_hours.
 FIRST = {'on': True, 'from': '22:00', 'until': '06:00'}
@@ -12,7 +15,9 @@ QUIET_MINUTES = float(sys.argv[3]) if len(sys.argv) > 3 else 5
 SITE = 'https://family-calendar-23f1b.web.app'
 PORT = 8477
 KEPT = os.path.expanduser('~/.local/state/wall-screen.json')
-WAKE_SECONDS = 3  # The screen needs about this long to light up. Taps in that time do nothing.
+DAY_LIGHT = os.path.expanduser('~/.local/state/wall-brightness')
+USUAL_LIGHT = 80  # Percent, if the file is gone too.
+WAKE_SECONDS = 3  # The screen needs about this long to light up after a start. Taps in that time do nothing.
 EVIOCGRAB = 0x40044590  # Linux: only this program gets the touches of the device.
 
 
@@ -102,9 +107,112 @@ def screen():
     return None, False
 
 
-def turn(name, on):
-    choice = ['--on', '--preferred'] if on else ['--off']
-    return subprocess.run(['wlr-randr', '--output', name, *choice], timeout=10, check=False).returncode == 0
+def turn_on(name):
+    return subprocess.run(['wlr-randr', '--output', name, '--on', '--preferred'], timeout=10, check=False).returncode == 0
+
+
+class Light:
+    """The brightness of the screen, over the HDMI cable (DDC/CI). Every step can fail, and then the black picture must do."""
+
+    def __init__(self, path=DAY_LIGHT):
+        self.path = path
+
+    def talk(self, name, *data, answer=False):
+        bus = os.path.realpath(glob.glob(f'/sys/class/drm/card*-{name}/ddc')[0]).rsplit('-', 1)[1]
+        text = [0x51, 0x80 | len(data), *data]
+        check = 0x6E
+        for byte in text:
+            check ^= byte
+        file = os.open('/dev/i2c-' + bus, os.O_RDWR)
+        try:
+            fcntl.ioctl(file, 0x0703, 0x37)  # Linux: the address of the screen's settings.
+            os.write(file, bytes([*text, check]))
+            time.sleep(0.06)
+            return os.read(file, 11) if answer else None
+        finally:
+            os.close(file)
+            time.sleep(0.06)
+
+    def read(self, name):
+        """The brightness, or None. A screen that is busy or asleep answers with random bytes, so the check sum must be right."""
+        for _ in range(4):
+            try:
+                got = self.talk(name, 0x01, 0x10, answer=True)
+            except (OSError, IndexError):
+                continue
+            check = 0x50
+            for byte in got:
+                check ^= byte
+            if check == 0 and got[2:5] == b'\x02\x00\x10':
+                return got[8] << 8 | got[9]
+        return None
+
+    def write(self, name, value):
+        for _ in range(4):
+            try:
+                self.talk(name, 0x03, 0x10, 0, value)
+            except (OSError, IndexError):
+                continue
+            if self.read(name) == value:
+                return True
+        return False
+
+    def dim(self, name):
+        """Keep the brightness of the day in a file first: the screen itself remembers 0, also after a power cut."""
+        now = self.read(name)
+        if now:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            with open(self.path, 'w') as file:
+                file.write(str(now))
+        return self.write(name, 0)
+
+    def restore(self, name):
+        """Only from 0. Any other brightness was chosen by a person with the buttons of the screen."""
+        now = self.read(name)
+        if now != 0:
+            return now is not None
+        try:
+            with open(self.path) as file:
+                day = int(file.read())
+        except (OSError, ValueError):
+            day = USUAL_LIGHT
+        return self.write(name, day if 0 < day <= 100 else USUAL_LIGHT)
+
+
+def show_black():
+    """A black window over everything, in its own program. It closes when that program ends."""
+    import gi
+    gi.require_version('Gdk', '3.0')
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gdk, Gtk
+    style = Gtk.CssProvider()
+    style.load_from_data(b'window { background: #000000; }')
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, 800)
+    window = Gtk.Window(title='Night')
+    window.set_decorated(False)
+    window.connect('realize', lambda w: w.get_window().set_cursor(Gdk.Cursor.new_for_display(w.get_display(), Gdk.CursorType.BLANK_CURSOR)))
+    window.fullscreen()
+    window.show_all()
+    Gtk.main()
+
+
+class Black:
+    """The black window, open or not."""
+
+    def __init__(self):
+        self.window = None
+
+    def open(self):
+        if self.window is None or self.window.poll() is not None:
+            # Linux: end the window too if this program ends, so that it can never stay over the calendar.
+            end_together = lambda: ctypes.CDLL(None).prctl(1, signal.SIGKILL)
+            self.window = subprocess.Popen([sys.executable, os.path.abspath(__file__), 'black'], preexec_fn=end_together)
+
+    def close(self):
+        if self.window:
+            self.window.kill()
+            self.window.wait()
+            self.window = None
 
 
 class Touch:
@@ -160,11 +268,13 @@ def main():
             listen(hours)
         except OSError as problem:
             print('No new hours can come in:', problem, file=sys.stderr)  # The screen matters more.
-    touch = Touch()
+    touch, light, black = Touch(), Light(), Black()
     last_touch = time.monotonic()
     woke = 0.0
     # At the start, and when the screen was away, "on" can be left over from before: the desktop shows nothing until we turn it on.
     sure = False
+    # None: the brightness is not known yet, or the last change of it failed. The next try is after a minute.
+    dimmed, next_try = None, 0.0
     while True:
         touch.look()
         if touch.wait(1):
@@ -172,21 +282,26 @@ def main():
         now = time.monotonic()
         rest = is_night(time.strftime('%H:%M'), hours.now) and now - last_touch > QUIET_MINUTES * 60
 
-        # Also after a change that we did not make: some screens leave and come back when their picture stops.
+        # Also at night: without a picture the screen turns its touch panel off.
         name, is_on = screen()
         sure = sure and bool(name)
+        if name and not (is_on and sure):
+            sure = turn_on(name)
+            woke, dimmed, next_try = time.monotonic(), None, 0.0
+        if rest != bool(black.window):
+            next_try = 0.0
         if rest:
             touch.hold(True)
-            if name and is_on:
-                turn(name, False)
+            black.open()
         else:
-            if name and not (is_on and sure):
-                sure = turn(name, True)
-                woke = time.monotonic()
-            # Give the touches back when the screen is lit and no finger is on it.
-            if touch.held and now - woke > WAKE_SECONDS and now - last_touch > 0.4:
-                touch.hold(False)
+            black.close()
+        if name and sure and dimmed != rest and now >= next_try:
+            done = light.dim(name) if rest else light.restore(name)
+            dimmed, next_try = (rest if done else None), now + 60
+        # Give the touches back when the screen is lit and no finger is on it.
+        if not rest and touch.held and now - woke > WAKE_SECONDS and now - last_touch > 0.4:
+            touch.hold(False)
 
 
 if __name__ == '__main__':
-    main()
+    show_black() if sys.argv[1:] == ['black'] else main()

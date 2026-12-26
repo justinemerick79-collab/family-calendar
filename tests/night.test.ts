@@ -36,6 +36,46 @@ test('the app and the Pi accept the same hours', () => {
   expect(read).toEqual([good, ...texts.slice(1).map(() => null)]);
 });
 
+test('at night the brightness goes to 0, and the one of the day comes back, also after a power cut', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'light-')), 'state', 'brightness');
+  const seen = python(`
+now, broken = 65, False
+def talk(self, name, *data, answer=False):
+    global now
+    if broken: raise OSError()
+    if not answer:
+        now = data[3]
+        return
+    got = [0x6e, 0x88, 2, 0, 0x10, 0, 0, 100, 0, now]
+    check = 0x50
+    for byte in got: check ^= byte
+    return bytes([*got, check])
+screen.Light.talk = talk
+def light(): return screen.Light(${JSON.stringify(path)})
+seen = []
+def see(done): seen.append([done, now])
+see(light().restore('x'))
+see(light().dim('x'))
+see(light().dim('x'))
+see(light().restore('x'))
+now = 30
+see(light().restore('x'))
+import os
+os.remove(${JSON.stringify(path)}); now = 0
+see(light().restore('x'))
+broken = True
+see(light().dim('x'))
+screen.Light.talk = lambda *a, **b: bytes(range(11))
+see(light().restore('x'))
+print(json.dumps(seen))`);
+  // Not touched, dark, dark again, back, chosen by a person, no file, no answer, random bytes.
+  expect(seen).toEqual([[true, 65], [true, 0], [true, 0], [true, 65], [true, 30], [true, 80], [false, 80], [false, 80]]);
+});
+
+test('the picture never stops, because the touch panel would lose its power', () => {
+  expect(readFileSync('pi/wall-screen', 'utf8')).not.toContain('--off');
+});
+
 test('the Pi takes hours from our site only, and keeps them for the next start', async () => {
   const path = join(mkdtempSync(join(tmpdir(), 'night-')), 'state', 'hours.json');
   const start = `${LOAD}
