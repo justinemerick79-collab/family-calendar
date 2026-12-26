@@ -104,13 +104,15 @@ export interface EventForm {
   repeat: Repeat;
 }
 
-export function newForm(day: Day, now: Date): EventForm {
+/** `at` = a person tapped an hour, maybe in the column of one person. */
+export function newForm(day: Day, now: Date, at?: { time: string; people: string[] }): EventForm {
   // Next full hour, but never past 10 PM so the default end stays on the same day.
   const hour = Math.min(now.getHours() + 1, 22);
-  return {
+  const form: EventForm = {
     title: '', allDay: false, startDay: day, startTime: `${pad(hour)}:00`, endDay: day, endTime: `${pad(hour + 1)}:00`,
     location: '', notes: '', colorId: null, people: [], repeat: 'none',
   };
+  return at ? { ...moveStart(form, day, at.time), people: at.people } : form;
 }
 
 export function formFromEvent(event: CalEvent): EventForm {

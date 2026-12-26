@@ -48,9 +48,18 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - Each box has the day, the number of events, then the cards. An empty day stays empty: that is an answer.
 - A tap on the date opens the day. **A tap on an empty place adds an event on that day.** With no connection it opens the day, because events cannot change.
 - The time and the place share one line. About five cards fit in a box on the wall. A longer day scrolls, and the number of events says that there is more.
-- Cards in time order, not a grid of hours. A family has few events, and an hour grid is mostly empty.
-- Think again about an hour grid only if the family asks "who is free at four?". Then make it a new view with a spec.
+- Cards in time order, not a grid of hours. A family has few events, and an hour grid is mostly empty. The day view has the hours.
 - Two events at the same time stand one after the other. If a clash matters, say it in words.
+
+## Day (`DayView.tsx`)
+
+- **It answers "who is free at four?".** "Family" is the first column, then each person in the order of Settings. The names stay in sight.
+- An event is in the column of each of its people. In the column of one person it has no badge. Phones have one column, with badges.
+- An hour is about 96 px on the wall, so half a day shows with no scroll. An event of less than 30 minutes has the height of 30.
+- Events at the same time share the width. All-day events, and events of 24 hours or more, are above the hours.
+- **The line for now** is coral, and has the time at its left. It never goes through the words of an event.
+- Today opens with the current hour one third from the top. Another day opens at its first event, or at 7 AM.
+- A tap on an empty place adds an event at that hour, for that person. With no connection it does nothing.
 
 ## Events (`EventChip.tsx`)
 

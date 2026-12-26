@@ -88,6 +88,8 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   }
   await page.getByRole('button', { name: 'Week', exact: true }).click();
   await check('week');
+  await page.getByRole('button', { name: 'Day', exact: true }).click();
+  await check('day');
   await page.getByRole('button', { name: '+ Add' }).click();
   await check('event form');
   await app.sheet().getByRole('button', { name: 'Close' }).click();

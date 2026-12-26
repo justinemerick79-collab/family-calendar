@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
-import { addDays, addMonths, daysFrom, format, monthDays, toDay, weekRange, type Day } from './dates';
+import { addDays, addMonths, daysFrom, eventsOn, format, longDay, monthDays, toDay, weekRange, type Day } from './dates';
 import { DaySheet } from './DaySheet';
+import { DayView } from './DayView';
 import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
 import { dinnerName, type Dinner } from './dinners';
 import { EventSheet } from './EventSheet';
@@ -29,7 +30,10 @@ import { useEvents } from './useEvents';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
-type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent } | { kind: 'new'; day: Day; dinner?: boolean } | { kind: 'dinner'; day: Day } | { kind: 'meals' } | { kind: 'settings' };
+type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent } | { kind: 'new'; day: Day; dinner?: boolean; at?: { time: string; people: string[] } } | { kind: 'dinner'; day: Day } | { kind: 'meals' } | { kind: 'settings' };
+
+type View = 'day' | 'week' | 'month';
+const VIEWS: [View, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
 
 const NOBODY: Person[] = [];
 const LIST_ICONS = { grocery: GroceriesIcon, chores: ChoresIcon, notes: NotesIcon };
@@ -42,9 +46,10 @@ const UNDO_MS = 5000;
 export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [now, setNow] = useState(() => new Date());
   const today = toDay(now);
-  const [view, setView] = useState<'month' | 'week'>('month');
+  const [view, setView] = useState<View>('month');
   // null = follow today, so the calendar moves on by itself at midnight.
   const [picked, setPicked] = useState<Day | null>(null);
+  const [asked, setAsked] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
   const [timerOpen, setTimerOpen] = useState<TimerOpen>(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
@@ -71,20 +76,28 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     return () => clearInterval(timer);
   }, []);
   const cooking = open?.kind === 'dinner';
-  useWhenLeft(isWall() && (cooking || section !== 'calendar' || onlyId !== null), cooking, useCallback(() => {
+  useWhenLeft(isWall() && (cooking || section !== 'calendar' || onlyId !== null || (view === 'day' && picked !== null)), cooking, useCallback(() => {
     setOpen((last) => (last?.kind === 'dinner' ? null : last));
     setSection('calendar');
     setOnlyId(null);
-  }, []));
+    // The day view goes back to the current hour, so also to today.
+    if (view === 'day') setPicked(null);
+  }, [view]));
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
-  const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(anchor, 7)), [view, anchor]);
+  const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(anchor, view === 'week' ? 7 : 1)), [view, anchor]);
   // More days than the screen shows, so that there is a copy for the days after midnight if the connection is lost.
-  const shown = useEvents(backend, useMemo(() => (view === 'month' ? days : daysFrom(anchor, 14)), [view, days, anchor]));
-  const todays = useEvents(backend, useMemo(() => daysFrom(today, 7), [today]));
+  // One day loads its full month, so that the next days show at once.
+  const loaded = useEvents(backend, useMemo(() => (view === 'week' ? daysFrom(anchor, 14) : monthDays(anchor)), [view, anchor]));
+  const week = useMemo(() => daysFrom(today, 7), [today]);
+  const todays = useEvents(backend, week);
+  const shown = view === 'day' && !loaded.events && week.includes(anchor) ? todays : loaded;
 
-  const move = (n: number) => setPicked(view === 'month' ? addMonths(anchor, n) : addDays(anchor, 7 * n));
-  const show = (next: 'month' | 'week') => {
+  const move = (n: number) => {
+    const next = view === 'month' ? addMonths(anchor, n) : addDays(anchor, view === 'week' ? 7 * n : n);
+    setPicked(view === 'day' && next === today ? null : next);
+  };
+  const show = (next: View) => {
     if (days.includes(today)) setPicked(null);
     setView(next);
   };
@@ -94,7 +107,8 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     close();
     // What was just saved must not be hidden.
     if (!isFor(forPeople, only)) setOnlyId(null);
-    void shown.refresh();
+    // Not `shown`: that can be the copy of the next seven days.
+    void loaded.refresh();
     void todays.refresh();
   };
 
@@ -154,18 +168,17 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           {dinnerError}
           <DinnerPlan plan={dinners} recipes={recipes} today={today} onDay={onDinner} />
         </main> : <main className="calendar">
-          <header className="toolbar">
-            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}</h1>
+          <header className="toolbar" data-view={view}>
+            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : view === 'day' ? (sidebar.wide ? longDay(anchor) : format(anchor, { weekday: 'short', month: 'long', day: 'numeric' })) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}</h1>
             {nowBar}
             <PersonPicker />
             <div className="group">
               <button className="icon" onClick={() => move(-1)} aria-label={`Previous ${view}`}>‹</button>
-              <button onClick={() => setPicked(null)}>Today</button>
+              <button onClick={() => { setPicked(null); setAsked(asked + 1); }}>Today</button>
               <button className="icon" onClick={() => move(1)} aria-label={`Next ${view}`}>›</button>
             </div>
             <div className="group segmented" role="group" aria-label="View">
-              <button aria-pressed={view === 'month'} onClick={() => show('month')}>Month</button>
-              <button aria-pressed={view === 'week'} onClick={() => show('week')}>Week</button>
+              {VIEWS.map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => show(value)}>{label}</button>)}
             </div>
             <div className="group">
               <button className="primary" disabled={!online} onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
@@ -185,11 +198,13 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           {online && shown.error && (
             <p className="banner" role="alert">
               {shown.events ? 'Could not refresh. Showing the last events loaded.' : 'Could not load events.'} {shown.error}{' '}
-              <button onClick={() => void shown.refresh()}>Try again</button>
+              <button onClick={() => void (loaded.refresh(), todays.refresh())}>Try again</button>
             </p>
           )}
           <div className="view" {...swipe} aria-busy={!shown.events}>
-            {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
+            {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} />
+              : view === 'day' ? <DayView day={anchor} today={today} now={now} asked={asked} events={shown.events && eventsOn(events, anchor)} onEvent={views.onEvent} onAdd={online ? (at) => setOpen({ kind: 'new', day: anchor, at }) : undefined} />
+              : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
         {!sidebar.closed && <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
@@ -204,6 +219,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           categories={categories}
           event={open.kind === 'event' ? open.event : null}
           day={open.kind === 'new' ? open.day : today}
+          at={open.kind === 'new' ? open.at : undefined}
           today={today}
           asDinner={open.kind === 'new' && Boolean(open.dinner)}
           plan={dinners}
@@ -253,7 +269,7 @@ function lastUpdated(at: number, today: Day) {
   return toDay(d) === today ? time : `${format(toDay(d), { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
-/** A sideways swipe moves to the next or previous month or week. */
+/** A sideways swipe moves to the next or previous day, week or month. */
 function useSwipe(move: (n: number) => void) {
   const start = useRef<{ x: number; y: number } | null>(null);
   return {

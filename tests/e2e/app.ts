@@ -22,7 +22,12 @@ export class App {
   day = (name: string) => this.page.getByRole('button', { name: new RegExp(`${name}, \\d+ event`) });
 }
 
-export const test = base.extend<{ app: App }>({
+export const test = base.extend<{ app: App }, { apart: void }>({
+  // When five Chromes start together on this Mac, about one in 30 opens and never answers. 400 ms apart, none of 215 did (2026-12-25).
+  apart: [async ({}, use, info) => {
+    await new Promise((done) => setTimeout(done, info.parallelIndex * 400));
+    await use();
+  }, { scope: 'worker', auto: true }],
   app: async ({ page }, use, info) => {
     const problems: string[] = [];
     page.on('pageerror', (error) => problems.push(error.message));

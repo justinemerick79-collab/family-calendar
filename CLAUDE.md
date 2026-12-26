@@ -101,6 +101,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   rule is sent only when it must change, so patterns the app does not understand are never overwritten.
 - The week view loads 14 days and "Today" loads 7, so that there is a copy for the days after midnight if the wifi is out. `fromOtherRanges` in
   `src/savedEvents.ts` puts a range together from other copies. If one day is missing it shows nothing, because an empty day means a free day.
+- The day view (owner, 2026-12-25) has the hours, one column for the family and one for each person. `src/dayGrid.ts` (pure) says which column and which
+  place. Phones and narrow windows have one column. It loads the full month, so that the next days show at once. On the wall it goes back
+  to today and the current hour after 3 minutes with no touch, and follows it.
 - New events get their id in the browser, so retrying a save cannot create a duplicate.
 - Dialogs (`src/Sheet.tsx`) have three kinds: a card next to the tapped thing to look, a panel at the right to change, a question in the
   center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.

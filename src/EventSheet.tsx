@@ -17,6 +17,8 @@ interface Props {
   /** null = add a new event on `day`. */
   event: CalEvent | null;
   day: Day;
+  /** The hour that a person tapped in the day view, and whose column it was. */
+  at: { time: string; people: string[] } | undefined;
   today: Day;
   /** A new item starts as a dinner. A person can change it to an event, and back. */
   asDinner: boolean;
@@ -36,9 +38,9 @@ const newId = () => crypto.randomUUID().replaceAll('-', '');
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, event, day, today, asDinner, plan, recipes, onClose, onChanged }: Props) {
+export function EventSheet({ backend, online, categories, event, day, at, today, asDinner, plan, recipes, onClose, onChanged }: Props) {
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
-  const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date())));
+  const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
   const [isDinner, setIsDinner] = useState(asDinner);
   const [link, setLink] = useState('');
   // Set when the whole series is being edited.

@@ -194,6 +194,8 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 .dots { display: none; }
 
 .chip { display: block; background: var(--fill); width: 100%; min-height: var(--touch); padding: 0.5rem 0.8rem; text-align: left; border-radius: 1rem; overflow-wrap: anywhere; }
+/* Only a block between the hours needs this box. */
+.words { display: contents; }
 .chip .when { font-weight: 500; }
 .chip:not(.past) .when, .chip:not(.past) .where { color: color-mix(in srgb, var(--text) 76%, var(--fill)); }
 /* What is over steps back, and stays readable. */
@@ -240,6 +242,33 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .today .week-head b { display: inline-grid; place-content: center; width: 1.4em; height: 1.4em; margin-block: -0.2em; border-radius: 50%; background: var(--mark); color: var(--on-mark); }
 .week-day .cards { padding: 0.35rem; overflow-y: auto; }
 /* max-content: a full day scrolls, and never presses its cards together. */
+/* Day */
+.day { --hours: 80px; --hour: 3.43rem; height: 100%; overflow-y: auto; border-top: 2px solid var(--line); }
+/* A sideways swipe is for the next day, so the browser must not take it as a scroll. */
+.day, .day-long { touch-action: pan-y; }
+.day-row { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); padding-left: var(--hours); }
+.day-head { position: sticky; top: 0; z-index: 3; background: var(--bg); border-bottom: 2px solid var(--line); }
+.day-names > div { min-width: 0; padding: 0.4rem 0.6rem; font: 400 1.35rem/1.3 var(--serif); }
+.day-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-names .badge { margin-right: 0.4em; font-family: Figtree, sans-serif; font-size: 0.6em; vertical-align: 0.2em; }
+/* Three lines, then it scrolls. */
+.day-long { max-height: calc(3 * var(--long) + 0.5rem); overflow-y: auto; --long: max(44px, 2rem); }
+.day-long > div { min-width: 0; padding: 0.15rem 0.2rem; container-type: inline-size; }
+.day-long .chip { min-height: calc(var(--long) - 0.1rem); margin-bottom: 0.1rem; align-items: center; }
+.day-hours { position: relative; height: calc(24 * var(--hour)); background: repeating-linear-gradient(var(--line) 0 2px, transparent 2px var(--hour)); }
+.hour { position: absolute; left: 0; width: var(--hours); padding: 0.2rem 0.4rem 0 0; color: var(--quiet); font-size: 0.86rem; line-height: 1.2; text-align: right; white-space: nowrap; }
+.day-column { position: relative; min-width: 0; border-left: 2px solid var(--line); cursor: pointer; }
+/* The edge in the color of the page keeps two events apart. */
+.chip.block { position: absolute; display: flex; align-items: flex-start; gap: 0.3rem; min-width: 0; min-height: 0; padding: 0.06rem 0.5rem; border-radius: 0.5rem; box-shadow: inset 0 0 0 1px var(--bg); overflow: hidden; }
+/* Only full lines: round() takes away the part of a line that has no room. The line for now stops at the words: they are in front of it, with
+   the color of the event. */
+.block .words { position: relative; z-index: 2; background: inherit; display: block; flex: 0 1 auto; min-width: 0; line-height: 1.2rem; max-height: round(down, 100%, 1.2rem); overflow: hidden; }
+.chip.block .what { font-size: 1rem; line-height: 1.2rem; }
+.block .when, .block .where { font-size: 0.92rem; }
+.chip.block > .badges { position: relative; z-index: 2; order: 1; float: none; margin: 0.1rem 0 0 auto; }
+.now-line { position: absolute; left: 0; right: 0; z-index: 1; height: 0; border-top: 4px solid var(--mark); translate: 0 -2px; pointer-events: none; }
+.now-line b { position: absolute; left: 0; top: 0; translate: 0 -50%; width: var(--hours); border-radius: 999px; background: var(--mark); color: var(--on-mark); font-size: 0.86rem; line-height: 1.4rem; text-align: center; }
+
 .cards { display: grid; grid-auto-rows: max-content; gap: 0.15rem; align-content: start; container-type: inline-size; }
 @container (max-width: 9rem) {
   .chip:not(.compact) { padding: 0.35rem 0.5rem; font-size: 0.88rem; }
@@ -483,10 +512,14 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
 @media (min-width: 2601px) {
   .today-part .chip { display: flex; align-items: center; gap: 0.6rem; padding-block: 0.3rem; }
   .today-part .chip > .badges { order: 1; float: none; margin: 0; }
-  .today-part .chip > .what { flex: 1; min-width: 0; }
-  .today-part .chip > .when { order: 2; flex: none; }
-  .today-part .chip > .where { display: none; }
+  .today-part .chip .what { flex: 1; min-width: 0; }
+  .today-part .chip .when { order: 2; flex: none; }
+  .today-part .chip .where { display: none; }
 }
+
+/* With many names, the length of the date would decide if they fit. Then the arrows would move from day to day. */
+.toolbar[data-view='day']:has(.picker-people > :nth-child(4)) .picker-people, .toolbar[data-view='week']:has(.picker-people > :nth-child(5)) .picker-people,
+.toolbar:has(.picker-people > :nth-child(6)) .picker-people { order: 1; flex-basis: 100%; }
 
 /* Laptops and tablets: everything scaled down. */
 @media (max-width: 2600px) {
@@ -537,6 +570,9 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .toolbar { gap: 0.5rem; }
   .toolbar h1 { flex-basis: 100%; font-size: 2.1rem; }
   .toolbar .group:last-child { margin-left: auto; }
+  /* The tools stand next to the arrows, so that three views and "+ Add" fit in one row. */
+  .toolbar .segmented, .toolbar .segmented + .group { order: 1; }
+  .toolbar .picker-people { order: 2; }
   .toolbar button, .picker-people button { padding: 0 0.7rem; }
   .lists-part .picker-people { margin-bottom: var(--gap); }
   .sidebar { display: block; border: 0; }
@@ -553,6 +589,8 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .dots { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
   .dots i { width: 8px; height: 8px; margin: 0; }
 
+  /* From the title bar to the bottom bar. */
+  .day { --hours: 58px; --hour: 88px; height: max(20rem, calc(100dvh - 310px - env(safe-area-inset-bottom))); }
   .week { height: auto; grid-template: none; }
   .week-next { display: none; }
   .cell { padding: 0.15rem; }
