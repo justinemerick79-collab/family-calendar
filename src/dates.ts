@@ -75,6 +75,9 @@ export function eventsOn(events: CalEvent[], day: Day): CalEvent[] {
 
 export const isPast = (event: CalEvent, now: Date) => (event.allDay ? eventDays(event).last < toDay(now) : new Date(event.end) <= now);
 
+/** "4:30p": for a narrow day of the month. */
+export const shortTime = (time: string) => formatTime(time).replace(/ ([AP])M/, (_, half: string) => half.toLowerCase());
+
 /** "9:30 – 10:15 AM", or "11 AM – 1 PM" across noon. */
 export function timeRange(event: CalEvent): string {
   if (event.allDay) return 'All day';

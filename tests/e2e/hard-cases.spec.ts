@@ -81,6 +81,11 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   await page.locator('.weather').click();
   await check('weather');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
+  if (app.isWall) {
+    await page.getByRole('button', { name: 'Hide sidebar' }).click();
+    await check('closed sidebar');
+    await page.getByRole('button', { name: 'Show sidebar' }).click();
+  }
   await page.getByRole('button', { name: 'Week', exact: true }).click();
   await check('week');
   await page.getByRole('button', { name: '+ Add' }).click();

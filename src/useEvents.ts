@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Backend } from './backend';
-import { readSavedEvents, saveEvents } from './savedEvents';
+import { fromOtherRanges, readSavedEvents, saveEvents } from './savedEvents';
 import { addDays, toDate, type Day } from './dates';
 
 const REFRESH_MS = 60_000;
@@ -42,5 +42,7 @@ export function useEvents(backend: Backend, days: Day[]) {
     };
   }, [refresh]);
 
-  return { events: ranges[key]?.events, loadedAt: ranges[key]?.at, error, refresh };
+  const known = ranges[key];
+  const shown = useMemo(() => known ?? fromOtherRanges({ ...ranges, ...readSavedEvents() }, first, last), [known, ranges, first, last]);
+  return { events: shown?.events, loadedAt: shown?.at, error, refresh };
 }

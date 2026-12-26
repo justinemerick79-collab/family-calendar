@@ -17,7 +17,8 @@ interface Props {
 export function MonthView({ days, month, events, today, now, onDay, onEvent }: Props) {
   const rows = days.length / 7;
   const grid = useRef<HTMLDivElement>(null);
-  const fits = useChipsThatFit(grid, rows);
+  const room = useRoom(grid, rows);
+  const linesOf = (list: CalEvent[]) => (list.length > most(room) ? list.slice(0, Math.max(0, most(room) - 1)) : list);
   return (
     <div className="month">
       <div className="weekdays" aria-hidden="true">
@@ -27,9 +28,11 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
       </div>
       <div className="month-grid" ref={grid} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
         {days.map((day, n) => {
-          const list = eventsOn(events, day);
-          const visible = linesOf(list, fits);
-          const before = n % 7 ? linesOf(eventsOn(events, addDays(day, -1)), fits) : [];
+          const list = barsFirst(eventsOn(events, day));
+          const visible = linesOf(list);
+          const before = n % 7 ? linesOf(barsFirst(eventsOn(events, addDays(day, -1)))) : [];
+          const bars = visible.filter(isBar).length;
+          const lines = visible.length < list.length ? 1 : linesEach(room, bars, visible.length - bars);
           const label = `${longDay(day)}, ${list.length} event${list.length === 1 ? '' : 's'}`;
           return (
             <div key={day} className={`cell${day.startsWith(month) ? '' : ' outside'}${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => onDay(day)}>
@@ -41,7 +44,7 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
                   const { first, last } = eventDays(e);
                   // The bar says its name again in a new week, or where it moves to another line.
                   const joins = before[line]?.id === e.id;
-                  return <EventChip key={e.id} event={e} now={now} compact={{ runsIn: first < day, runsOn: day < last, named: !joins }} onClick={() => onEvent(e)} />;
+                  return <EventChip key={e.id} event={e} now={now} compact={{ runsIn: first < day, runsOn: day < last, named: !joins, lines: isBar(e) ? 1 : lines }} onClick={() => onEvent(e)} />;
                 })}
                 {visible.length < list.length && <span className="more">+{list.length - visible.length} more</span>}
               </div>
@@ -58,24 +61,31 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
   );
 }
 
-const linesOf = (list: CalEvent[], fits: number) => (list.length > fits ? list.slice(0, Math.max(0, fits - 1)) : list);
+const isBar = (e: CalEvent) => {
+  const { first, last } = eventDays(e);
+  return first < last;
+};
+/** Bars at the top, or a taller event above one would break it between two days. */
+const barsFirst = (list: CalEvent[]) => [...list.filter(isBar), ...list.filter((e) => !isBar(e))];
 
-/**
- * How many event lines fit in a cell at the current size. 2 px is the line between days, 1.75rem is the day number and padding,
- * and 1.4rem is one line. Keep them in step with .month-grid, .cell and .chip.compact.
- */
-function useChipsThatFit(grid: React.RefObject<HTMLDivElement | null>, rows: number) {
-  const [fits, setFits] = useState(3);
+/** Heights in rem, with the space below. Keep them in step with .chips, .more and .chip.compact. */
+const heightOf = (lines: number) => 1.15 * lines + 0.25;
+const most = (room: number) => Math.max(1, Math.floor(room / heightOf(1)));
+/** How many lines each event can use when all of them must fit. */
+const linesEach = (room: number, bars: number, others: number) => [3, 2].find((n) => bars * heightOf(1) + others * heightOf(n) <= room) ?? 1;
+
+/** The height for events in a cell, in rem. 2 px is the line between days, and 1.75rem is the day number and padding, as in .cell. */
+function useRoom(grid: React.RefObject<HTMLDivElement | null>, rows: number) {
+  const [room, setRoom] = useState(4.5);
   useEffect(() => {
     const el = grid.current;
     if (!el) return;
     const observer = new ResizeObserver(() => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const cell = el.clientHeight / rows - 2;
-      setFits(Math.max(1, Math.floor((cell - 1.75 * rem) / (1.4 * rem))));
+      setRoom((el.clientHeight / rows - 2) / rem - 1.75);
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, [grid, rows]);
-  return fits;
+  return room;
 }

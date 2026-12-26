@@ -28,7 +28,7 @@ export function Weather({ weather: { town, weather, failed, again }, now }: { we
             <span className="weather-more">
               {shown.today && <span>High {degrees(shown.today.high)}, low {degrees(shown.today.low)}</span>}
               {shown.chance && <span><span className="sr-only">. </span>{shown.chance}</span>}
-              {shown.from && <span><span className="sr-only">. </span>{shown.from}</span>}
+              {shown.from && <span className="from"><span className="sr-only">. </span>{shown.from}</span>}
             </span>
           </>
         ) : 'No weather'}

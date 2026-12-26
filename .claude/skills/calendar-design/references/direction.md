@@ -22,7 +22,7 @@ the clock, names. Figtree says what to do. One coral circle marks today. At nigh
 | A field is one calm box with its name inside | Fewer lines in a form |
 
 **The owner kept these on purpose:** event color is the category, "+ Add" is in the top bar, Save is at the top of a form, people are letters
-and not photos, the sidebar is always there, and no small labels in capital letters.
+and not photos, and no small labels in capital letters.
 
 **Order of the work.** All three steps were built 2026-12-25: the look, the dialogs, and the week in two rows of four boxes.
 

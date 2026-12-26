@@ -14,7 +14,7 @@ interface Props {
   onNext: () => void;
 }
 
-/** Two rows of four boxes, with the cards in time order. The last box goes to the next week. On phones, the days are one column. */
+/** Two rows of four boxes, with the cards in time order. The last box goes to the next seven days. On phones, the days are one column. */
 export function WeekView({ days, events, today, now, onDay, onEvent, onAdd, onNext }: Props) {
   return (
     <div className="week">
@@ -31,7 +31,7 @@ export function WeekView({ days, events, today, now, onDay, onEvent, onAdd, onNe
           </div>
         </section>
       ))}
-      <button className="week-head week-next" onClick={onNext}>Next week ›<small>{weekRange(daysFrom(addDays(days.at(-1)!, 1), 7))}</small></button>
+      <button className="week-head week-next" onClick={onNext}>Next 7 days ›<small>{weekRange(daysFrom(addDays(days.at(-1)!, 1), 7))}</small></button>
     </div>
   );
 }

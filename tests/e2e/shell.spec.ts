@@ -39,7 +39,8 @@ test('what is over looks different from what is next', async ({ app, page }) => 
   await page.clock.setSystemTime(new Date('2027-01-13T11:00:00-08:00'));
   await page.clock.runFor(6000);
   await page.getByRole('button', { name: 'Week', exact: true }).click();
-  await expect(page.locator('.week .chip.past')).toHaveText([/Soccer practice/, /Dentist/]);
+  await expect(page.locator('.week .chip.past')).toHaveText([/Dentist/]);
+  await expect(page.locator('.week .chip').filter({ hasText: 'Lunch with Sam' })).not.toHaveClass(/past/);
 });
 
 test('no part of a phone form is under the bottom bar', async ({ app, page }) => {

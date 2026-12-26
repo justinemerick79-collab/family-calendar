@@ -224,6 +224,7 @@ export const demo: Backend = {
   },
   async listEvents(from, to) {
     await wait();
+    if (!navigator.onLine) throw new Error('No connection.');
     const [a, b] = [Date.parse(from), Date.parse(to)];
     return [...store.values()]
       .flatMap((e) => (e.seriesId ? [e] : occurrences(e, a, b).filter((o) => o.id === e.id || !store.has(o.id))))

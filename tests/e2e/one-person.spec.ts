@@ -15,7 +15,7 @@ test('one person shows with the events of the whole family, and everyone comes b
   await expect(week.getByText('Dentist')).toBeVisible();
   await expect(week.getByText('Movie night')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Today for Sam' })).toBeVisible();
-  await page.getByRole('button', { name: 'Tuesday, January 12' }).click();
+  await page.getByRole('button', { name: 'Tuesday, January 19' }).click();
   await expect(app.sheet()).toContainText('Only Sam and the whole family.');
   await expect(app.sheet()).toContainText('Nothing planned.');
   await app.sheet().getByRole('button', { name: 'Close' }).click();

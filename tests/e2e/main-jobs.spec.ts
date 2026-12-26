@@ -94,10 +94,10 @@ test('moves by one week and one month, and comes back to today', async ({ app, p
   await expect(title).toHaveText('December 2026');
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Week', exact: true }).click();
-  await expect(title).toHaveText('Jan 10 – 16, 2027');
+  await expect(title).toHaveText('Jan 13 – 19, 2027');
   await page.getByRole('button', { name: 'Next week', exact: true }).click();
-  await expect(title).toHaveText('Jan 17 – 23, 2027');
+  await expect(title).toHaveText('Jan 20 – 26, 2027');
   await page.getByRole('button', { name: 'Previous week' }).click();
   await page.getByRole('button', { name: 'Previous week' }).click();
-  await expect(title).toHaveText('Jan 3 – 9, 2027');
+  await expect(title).toHaveText('Jan 6 – 12, 2027');
 });

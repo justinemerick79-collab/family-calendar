@@ -28,6 +28,13 @@ interface Props {
   onDinner: () => void;
 }
 
+const Clock = ({ now }: { now: Date }) => <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>;
+
+/** What stays of the sidebar while it is closed. It stands next to the title. */
+export const NowBar = ({ now, weather, timer }: Pick<Props, 'now' | 'weather' | 'timer'>) => (
+  <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} />{timer}</div>
+);
+
 /** Clock, weather, the timer while it runs, today's dinner and events and, next to the calendar, one shared list at a time. */
 export function Sidebar({ backend, now, events, onEvent, list, onList, showList, timer, weather, dinners, onDinner }: Props) {
   const { only } = useContext(OnlyContext);
@@ -39,7 +46,7 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
     <aside className="sidebar">
       <div className="today-part">
         <div className="now-part">
-          <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
+          <Clock now={now} />
           <p className="date">{longDay(today)}</p>
           <Weather weather={weather} now={now} />
         </div>

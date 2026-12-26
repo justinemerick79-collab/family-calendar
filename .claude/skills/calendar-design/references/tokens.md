@@ -60,7 +60,7 @@ Sizes use `rem`. One `rem` is 28 px on the wall, 18 px on a laptop and 17 px on 
 | Names of the days above a month | Serif | 1.35 | 400 |
 | Event on a card, list item | Figtree | 1.12 | 650, with the time at 500 |
 | Body, buttons, forms | Figtree | 1 | 600 for buttons |
-| Event line in a month | Figtree | 0.92 | 500 |
+| Event in a month | Figtree | 1, with the time at 0.88 | 600, with the time at 500 |
 | Smallest text | Figtree | 0.85. On the wall never below 24 px, on a phone never below 13 px | |
 
 - **The serif** (`--serif`, Source Serif 4) says where you are and whose it is. It has one weight. Never use it bold, for an action, for a
@@ -71,7 +71,7 @@ Sizes use `rem`. One `rem` is 28 px on the wall, 18 px on a laptop and 17 px on 
 ## Space, shape and motion
 
 - **Space:** steps of 4 px. Related things are close. Groups are two times as far apart. Use `--gap`.
-- **Radius:** larger for larger things. Fully round: buttons, month lines, chore rows. Field 0.6rem, event card 1rem, a person's column 1.7rem, a sheet 2.3rem. Days have lines, and the rail has square places.
+- **Radius:** larger for larger things. Fully round: buttons, chore rows. Event in a month 0.5rem, field 0.6rem, event card 1rem, a person's column 1.7rem, a sheet 2.3rem. Days have lines, and the rail has square places.
 - **Field:** `label.field` is the box, with the name inside at the top. It gets a dark outline while a person types.
 - **Shadow:** none on the page. One soft shadow under a sheet in the light theme only.
 - **Motion:** 120 to 180 ms, only as an answer to a touch.

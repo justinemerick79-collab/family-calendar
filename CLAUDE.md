@@ -9,7 +9,8 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 
 ## Layout
 - Rail (148px), calendar (about 2412px), sidebar (880px). The widths are `--rail-width` and `--sidebar-width` in `src/styles.css`.
-  The rail opens a list in the large area; the clock and today's events always stay, except behind an open form panel (owner, 2026-12-25). Rail added 2026-12-22 with the redesign.
+  The rail opens a list in the large area; the clock and today's events stay, except behind an open form panel (owner, 2026-12-25).
+  A button in the title bar closes the sidebar. The clock, weather and timers then stand next to the title (owner, 2026-12-25). The choice is saved on the device (`src/useSidebar.ts`). Rail added 2026-12-22 with the redesign.
 - Big touch targets, text readable across a room, high contrast. Phones collapse to one column.
 
 ## Data
@@ -35,7 +36,9 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
   are displayed but managed in Google Calendar.
 - The wall gets a touch keyboard built into the app. Phones use their own.
 
-Assumptions shown to the owner and not corrected: weeks start on Sunday; 12-hour times; the wall stays signed in as one
+The week view starts with today, and goes on by seven days (owner, 2026-12-25). The month starts on Sunday.
+
+Assumptions shown to the owner and not corrected: 12-hour times; the wall stays signed in as one
 of the two accounts, with no PIN; the sidebar shows a clock, today's
 remaining events and one list at a time.
 
@@ -92,6 +95,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Google stores all-day end dates as the day after; forms use the last day. Only `src/dates.ts` converts.
 - Editing a whole series moves its first date by as many days as the tapped occurrence moved (`toSeriesForm`). The repeat
   rule is sent only when it must change, so patterns the app does not understand are never overwritten.
+- The week view loads 14 days and "Today" loads 7, so that there is a copy for the days after midnight if the wifi is out. `fromOtherRanges` in
+  `src/savedEvents.ts` puts a range together from other copies. If one day is missing it shows nothing, because an empty day means a free day.
 - New events get their id in the browser, so retrying a save cannot create a duplicate.
 - Dialogs (`src/Sheet.tsx`) have three kinds: a card next to the tapped thing to look, a panel at the right to change, a question in the
   center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.
@@ -130,7 +135,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   `src/forecast.ts` (pure): it checks the answer, and old weather never looks new. The town is in Firestore `settings/weather`, rounded to about 1 km. It is **never**
   in this repo: tests use Springfield. The credits "Weather by Open-Meteo.com" and "Places by GeoNames" must stay.
 - "Today" is as tall as its content, up to two thirds of the sidebar. On the wall an event there is one line, without its place.
-- The week for chores and stars starts on **Monday**. The calendar starts on Sunday.
+- The week for chores and stars starts on **Monday**. The month starts on Sunday, and the week view with today.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
   server can have the new page without its files. `tests/hosting.test.ts` checks this.
 - `public/sw.js` lets the app open with no connection (network first, saved copy as the fallback). `useAutoUpdate` reloads when a

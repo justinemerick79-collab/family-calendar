@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { draftProblem, fromGoogle, readRepeat, toGoogle } from '../functions/src/google';
 import type { CalEvent } from '../functions/src/types';
-import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, timeRange, toDraft, toSeriesForm } from '../src/dates';
+import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, shortTime, timeRange, toDraft, toSeriesForm } from '../src/dates';
 import { badgeText } from '../src/badges';
 import { choreWeek, checksOf, EVERY_DAY, inOrder, isFinished, isLater, readChore, recordId, turnFor, type Chore, type ChoreRecord } from '../src/chores';
 import type { Person } from '../src/lists';
+import { fromOtherRanges } from '../src/savedEvents';
 import { goalFor, rewardId, rewardOwed, starsByDay, weekTotal, type Goal } from '../src/stars';
 
 // Run with TZ=America/Los_Angeles (see package.json) so clock changes are covered.
@@ -26,6 +27,25 @@ test('an event shows on every day it covers, all-day first', () => {
   expect(eventsOn([late, trip], '2026-12-21').map((e) => e.id)).toEqual(['trip1', 'event1']);
   expect(eventsOn([late, trip], '2026-12-22').map((e) => e.id)).toEqual(['trip1']);
   expect(eventsOn([late, trip], '2026-12-23')).toEqual([]);
+});
+
+test('a week that was never loaded comes from the newest copies of its days', () => {
+  const old = timed('2026-12-22T09:00:00-08:00', '2026-12-22T10:00:00-08:00', { title: 'Old' });
+  const trip = timed('2026-12-23', '2026-12-26', { id: 'trip1', allDay: true });
+  const ranges = {
+    '2026-12-20/2026-12-24': { events: [old, trip], at: 1 },
+    '2026-12-22/2026-12-23': { events: [{ ...old, title: 'New' }, trip], at: 3 },
+    '2026-12-24/2026-12-27': { events: [trip], at: 2 },
+  };
+  expect(fromOtherRanges(ranges, '2026-12-21', '2026-12-27')).toEqual({ events: [{ ...old, title: 'New' }, trip], at: 1 });
+  const moved = timed('2026-12-25T09:00:00-08:00', '2026-12-25T10:00:00-08:00', { title: 'Moved' });
+  expect(fromOtherRanges({ ...ranges, '2026-12-24/2026-12-27': { events: [moved], at: 4 } }, '2026-12-21', '2026-12-27')?.events).toEqual([moved, trip]);
+  // A day that nobody loaded must not look free.
+  expect(fromOtherRanges(ranges, '2026-12-22', '2026-12-28')).toBeUndefined();
+});
+
+test('short times for a month', () => {
+  expect(['00:00', '09:30', '12:00', '16:30'].map(shortTime)).toEqual(['12a', '9:30a', '12p', '4:30p']);
 });
 
 test('all-day end dates are inclusive in the form and exclusive in Google', () => {

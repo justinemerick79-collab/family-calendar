@@ -58,6 +58,13 @@ export const DinnerIcon = () => (
     <path d="M7.5 3v18M4.5 3v5a3 3 0 0 0 6 0V3M17.5 21V3c-2.4 1.6-3.4 5-3.4 10h3.4" />
   </Icon>
 );
+/** The page with its sidebar. */
+export const SidebarIcon = () => (
+  <Icon>
+    <rect x="3" y="4.5" width="18" height="15" rx="3" />
+    <path d="M14.5 4.5v15" />
+  </Icon>
+);
 export const TrashIcon = () => (
   <Icon>
     <path d="M4 6.5h16M9.5 6.5V4.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2.3M6 6.5l.9 12.6a1.7 1.7 0 0 0 1.7 1.6h6.8a1.7 1.7 0 0 0 1.7-1.6L18 6.5M10 10.8v5.7M14 10.8v5.7" />

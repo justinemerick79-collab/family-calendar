@@ -2,19 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
-import { addDays, addMonths, daysFrom, format, monthDays, startOfWeek, toDay, weekRange, type Day } from './dates';
+import { addDays, addMonths, daysFrom, format, monthDays, toDay, weekRange, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
 import { dinnerName, type Dinner } from './dinners';
 import { EventSheet } from './EventSheet';
-import { CalendarIcon, ChoresIcon, DinnerIcon, GroceriesIcon, MoonIcon, NotesIcon, SettingsIcon, SunIcon, TimerIcon } from './Icons';
+import { CalendarIcon, ChoresIcon, DinnerIcon, GroceriesIcon, MoonIcon, NotesIcon, SettingsIcon, SidebarIcon, SunIcon, TimerIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { isFor, OnlyContext, PeopleContext, PersonPicker } from './People';
 import { SettingsSheet } from './SettingsSheet';
 import type { ListName, Person } from './lists';
 import { SharedList } from './SharedList';
-import { LISTS, Sidebar } from './Sidebar';
+import { LISTS, NowBar, Sidebar } from './Sidebar';
 import { useLook } from './theme';
 import { Timer, type TimerOpen } from './Timer';
 import { useDinners } from './useDinners';
@@ -23,7 +23,7 @@ import { useOnline } from './useOnline';
 import { useRecipes } from './useRecipes';
 import { useTemporary } from './useTemporary';
 import { useWeather } from './useWeather';
-import { useWide } from './useWide';
+import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
@@ -54,13 +54,15 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [onlyId, setOnlyId] = useState<string | null>(null);
   const only = people.find((p) => p.id === onlyId && !p.removed) ?? null;
   const online = useOnline();
-  const large = useWide() && section === 'lists';
+  const sidebar = useSidebar();
+  const large = sidebar.wide && section === 'lists';
   const dinners = useDinners(backend, today);
   const recipes = useRecipes(backend);
   const weather = useWeather(backend);
   const [removed, setRemoved] = useTemporary<Dinner | null>(null, UNDO_MS);
   const { look, choice, choose, toggle } = useLook(now);
-  const anchor = picked ?? today;
+  // A week with today in it always starts with today, also when it was opened some days ago.
+  const anchor = picked && !(view === 'week' && daysFrom(picked, 7).includes(today)) ? picked : today;
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 5000);
@@ -74,11 +76,12 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   }, []));
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
-  const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(startOfWeek(anchor), 7)), [view, anchor]);
-  const shown = useEvents(backend, days);
-  const todays = useEvents(backend, useMemo(() => [today], [today]));
+  const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(anchor, 7)), [view, anchor]);
+  // More days than the screen shows, so that there is a copy for the days after midnight if the connection is lost.
+  const shown = useEvents(backend, useMemo(() => (view === 'month' ? days : daysFrom(anchor, 14)), [view, days, anchor]));
+  const todays = useEvents(backend, useMemo(() => daysFrom(today, 7), [today]));
 
-  const move = (n: number) => setPicked(view === 'month' ? addMonths(anchor, n) : addDays(startOfWeek(anchor), 7 * n));
+  const move = (n: number) => setPicked(view === 'month' ? addMonths(anchor, n) : addDays(anchor, 7 * n));
   const show = (next: 'month' | 'week') => {
     if (days.includes(today)) setPicked(null);
     setView(next);
@@ -97,13 +100,16 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   const onDinner = (day: Day) => setOpen(dinners.dinners?.has(day) ? { kind: 'dinner', day } : { kind: 'new', day, dinner: true });
+  const timer = <Timer open={timerOpen} onOpen={setTimerOpen} />;
+  const nowBar = sidebar.closed && <NowBar now={now} weather={weather} timer={timer} />;
+  const sidebarButton = sidebar.wide && <button className="icon" onClick={sidebar.toggle} aria-label={sidebar.closed ? 'Show sidebar' : 'Hide sidebar'}><SidebarIcon /></button>;
   const dinnerProblem = dinners.error || recipes.error;
   const dinnerError = dinnerProblem && <p className="banner" role="alert">Dinner: {dinnerProblem}</p>;
 
   return (
     <PeopleContext value={people}>
     <OnlyContext value={{ only, show: setOnlyId }}>
-      <div className="layout" data-section={section}>
+      <div className={`layout${sidebar.closed ? ' no-sidebar' : ''}`} data-section={section}>
         <nav className="rail" aria-label="Sections">
           <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
           <button aria-pressed={section === 'dinner'} onClick={() => setSection('dinner')}><DinnerIcon />Dinner</button>
@@ -131,19 +137,24 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         {large ? <main className="calendar board">
           <header className="toolbar">
             <h1>{LISTS.find(([name]) => name === list)![1]}</h1>
+            {nowBar}
             {list === 'chores' && <PersonPicker />}
+            {sidebarButton}
           </header>
           <SharedList backend={backend} now={now} list={list} />
         </main> : section === 'dinner' ? <main className="calendar board">
           <header className="toolbar">
             <h1>Dinner</h1>
+            {nowBar}
             <button onClick={() => setOpen({ kind: 'meals' })}>All meals</button>
+            {sidebarButton}
           </header>
           {dinnerError}
           <DinnerPlan plan={dinners} recipes={recipes} today={today} onDay={onDinner} />
         </main> : <main className="calendar">
           <header className="toolbar">
             <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}</h1>
+            {nowBar}
             <PersonPicker />
             <div className="group">
               <button className="icon" onClick={() => move(-1)} aria-label={`Previous ${view}`}>‹</button>
@@ -157,6 +168,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             <div className="group">
               <button className="primary" disabled={!online} onClick={() => setOpen({ kind: 'new', day: days.includes(today) ? today : anchor })}>+ Add</button>
             </div>
+            {sidebarButton}
             <div className="group phone-tools">
               <button className="icon" onClick={() => setTimerOpen('new')} aria-label="Timer"><TimerIcon /></button>
               <button className="icon" onClick={() => setOpen({ kind: 'settings' })} aria-label="Settings"><SettingsIcon /></button>
@@ -178,7 +190,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             {view === 'month' ? <MonthView {...views} month={anchor.slice(0, 7)} /> : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={<Timer open={timerOpen} onOpen={setTimerOpen} />} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />
+        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />

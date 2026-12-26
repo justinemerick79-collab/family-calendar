@@ -111,9 +111,10 @@ test('a badge does not push the title out of a narrow month cell', async ({ app,
   await page.setViewportSize({ width: 1280, height: 720 });
   await app.open();
   const line = page.locator('.month .chip').filter({ hasText: 'Soccer practice' }).first().locator('.line');
-  await expect(line.locator('.when')).toHaveCSS('position', 'absolute');
+  const cut = () => line.locator('.what').evaluate((el) => el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 1);
+  expect(await cut()).toBe(false);
   await page.setViewportSize({ width: 3440, height: 1440 });
-  await expect(line.locator('.when')).toHaveCSS('position', 'static');
+  expect(await cut()).toBe(false);
 });
 
 test('Escape closes only the dialog on top', async ({ app, page }) => {

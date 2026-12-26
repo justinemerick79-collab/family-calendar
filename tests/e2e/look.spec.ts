@@ -103,3 +103,19 @@ test('"+3 more" is never cut off', async ({ app, page }) => {
   await expect(page.getByText('+3 more')).toBeVisible();
   expect(cut).toBe(0);
 });
+
+test('event names in the month are full, and a time is never cut in half', async ({ app, page }) => {
+  if (!app.isWall) return;
+  await app.open();
+  const cutNames = page.locator('.month .line .what').evaluateAll((all) => all.filter((el) => el.scrollHeight > el.clientHeight + 2).map((el) => el.textContent));
+  expect(await cutNames).toEqual(['Quarterly report due to the whole team']);
+  for (const size of [{ width: 3440, height: 1440 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    const half = await page.locator('.month .line .when').evaluateAll((all) => all.filter((el) => {
+      const [time, line] = [el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()];
+      const inside = time.top < line.bottom - 1;
+      return inside && (time.bottom > line.bottom + 2 || time.right > line.right + 1);
+    }).length);
+    expect(half, `${size.width}`).toBe(0);
+  }
+});

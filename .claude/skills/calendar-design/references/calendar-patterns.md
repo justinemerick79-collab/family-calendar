@@ -31,27 +31,30 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 ## Month (`MonthView.tsx`)
 
 - The full day is one target and opens the day sheet. A line opens its event.
-- Show as many lines as fit, then **"+3 more"**. Never cut a line in half and never scroll inside a day.
-- `useChipsThatFit` calculates the number from the line height. If you change `.chip.compact`, change that function too.
-- One line has the time, then the title. The title is cut with "…". Full words are one tap away.
+- **The title is first and complete** (owner, 2026-12-25). An event uses up to three lines: two for its title, and one for its short time ("4:30p").
+  All events of a day get the same number of lines, as many as fit. On a full day each has one line.
+- Show as many events as fit, then **"+3 more"**. Never cut a line in half and never scroll inside a day.
+- `heightOf` in `MonthView.tsx` has the height of an event. If you change `.chip.compact`, change it too.
+- If the time has no room, it goes away completely. Never show half of a time.
 - **An event of several days is one bar.** It says its name on its first day and again in a new week. If the bar moves to another line, it says its name there.
+  Bars are always one line, and above the other events.
 - The number is at the top right, under the name of its day. Today is a coral circle. Past days have quiet numbers.
 - A phone shows dots, four maximum. The dots need 3:1 contrast.
 - Days of other months are quiet but readable.
 
 ## Week (`WeekView.tsx`)
 
-- **Two rows of four boxes,** so that a title has room. The eighth box shows the dates of the next week and goes there. Phones do not have it.
+- **Two rows of four boxes,** so that a title has room. The first box is today (owner, 2026-12-25). The eighth box shows the dates of the next seven days and goes there. Phones do not have it.
 - Each box has the day, the number of events, then the cards. An empty day stays empty: that is an answer.
 - A tap on the date opens the day. **A tap on an empty place adds an event on that day.** With no connection it opens the day, because events cannot change.
-- About four cards fit in a box on the wall. A longer day scrolls, and the number of events says that there is more.
+- The time and the place share one line. About five cards fit in a box on the wall. A longer day scrolls, and the number of events says that there is more.
 - Cards in time order, not a grid of hours. A family has few events, and an hour grid is mostly empty.
 - Think again about an hour grid only if the family asks "who is free at four?". Then make it a new view with a spec.
 - Two events at the same time stand one after the other. If a clash matters, say it in words.
 
 ## Events (`EventChip.tsx`)
 
-- A card: title, then the time range, then the place. "All day" replaces the time. A month line keeps the time first, because the start is what a person scans for.
+- A card: title, then the time range and the place on one line. "All day" replaces the time.
 - Badges sit at the right.
 - **All-day and multi-day events come first** in a day. A month joins them in one bar; the week repeats the card.
 - A past event is quiet and still readable. It leaves the sidebar, but not the month or week.
@@ -76,6 +79,8 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - The rail has the places at the top and the tools (Timer, look, Settings) at the bottom. On a phone it is the bottom bar, and the tools are next to "+ Add".
 - "Today" has up to two thirds of the sidebar, and the list has the rest. On the wall, an event in "Today" is one line: title, badges, time.
   Its place shows after a tap (owner, 2026-12-25). Six events and the dinner fit with no scroll.
+- The last button of the title bar closes and opens the sidebar (wall and laptop). It is always in the same bar. While the sidebar is closed, the clock,
+  the weather and the timers stand next to the title. Today's list and the dinner do not show there. The wall never opens the sidebar by itself.
 - A list from the rail takes the place of the calendar. The clock and "Today" stay. The sidebar also has the lists, for a quick look.
 - The wall goes back to the calendar after 3 minutes without a touch, but never while a form or the keyboard is open.
 

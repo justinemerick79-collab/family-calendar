@@ -147,6 +147,7 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 
 /* Layout */
 .layout { display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--sidebar-width); height: 100dvh; }
+.layout.no-sidebar { grid-template-columns: var(--rail-width) minmax(0, 1fr); }
 .rail { display: flex; flex-direction: column; background: var(--rail); }
 /* Square places, from edge to edge. The chosen one joins the page. The second size keeps all eight in sight on a low screen. */
 .rail button { min-width: 0; height: min(var(--rail-width), 12dvh); display: grid; align-content: center; justify-items: center; gap: 0.2rem; padding: 0; border-radius: 0; background: none; color: var(--quiet); font-size: 0.86rem; line-height: 1.2; }
@@ -160,6 +161,13 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .toolbar h1 { flex: 1; font-size: 2.35rem; line-height: 1.1; white-space: nowrap; }
+/* The clock and the weather, while the sidebar is closed. */
+.toolbar h1:has(+ .now-bar) { flex: none; }
+.now-bar { flex: 1; display: flex; align-items: center; gap: calc(var(--gap) * 1.5); margin-left: var(--gap); padding-left: calc(var(--gap) * 2); border-left: 2px solid var(--line); }
+.now-bar .clock { font-size: 2.35rem; line-height: 1.1; }
+.now-bar .weather { width: auto; min-height: var(--touch); margin: 0; display: flex; align-items: center; gap: 0.6rem; text-align: left; }
+.now-bar .weather-now { font-size: 1.7rem; }
+.now-bar .weather-more { display: block; font-size: 0.86rem; line-height: 1.25; }
 .group { display: flex; gap: 0.35rem; }
 .picker-people { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 /* One choice of two, in one shape. */
@@ -190,28 +198,34 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 .chip:not(.past) .when, .chip:not(.past) .where { color: color-mix(in srgb, var(--text) 76%, var(--fill)); }
 /* What is over steps back, and stays readable. */
 .chip.past { background: color-mix(in srgb, var(--fill) 55%, var(--cell)); color: var(--quiet); }
-.chip:not(.compact) > span { display: block; }
-.chip:not(.compact) .what { font-size: 1.12em; line-height: 1.25; font-weight: 650; }
+.chip:not(.compact) .what { display: block; font-size: 1.12em; line-height: 1.25; font-weight: 650; }
 .chip .where { font-weight: 450; }
-.chip.compact { display: flex; align-items: center; gap: 0.25rem; min-height: 0; height: 1.3rem; line-height: 1.3rem; padding: 0 0.5rem; border-radius: 999px; font-size: 0.92rem; font-weight: 500; }
+.chip .where::before { content: ', '; }
+/* MonthView.tsx says how many lines fit, from these heights. */
+.chip.compact { display: flex; align-items: flex-start; gap: 0.25rem; min-height: 1.3rem; line-height: 1.15rem; padding: 0.075rem 0.45rem; border-radius: 0.5rem; font-weight: 600; }
 /* An event of several days is one bar, to the edge of each day. */
 .compact.runs-in { width: auto; margin-left: -0.25rem; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .compact.runs-on { width: auto; margin-right: -0.25rem; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.line { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The time stands after the title, or on the next line. If that line has no room, the full time drops out of sight, never a part of it. */
+.line { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 0.4rem; max-height: calc(var(--lines) * 1.15rem); overflow: hidden; }
+.line .what { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: min(var(--lines), 2); }
+.line .when { flex: none; font-size: 0.88rem; }
+
+/* In a narrow day of a laptop, long words need smaller letters next to a badge. The lines keep their height. */
+@container (max-width: 9rem) {
+  .chip.compact { font-size: 0.85rem; }
+  .line .when { font-size: 0.85rem; }
+}
 
 /* Who: always round and always with a letter, so that it does not look like a category. */
 .badge { display: inline-grid; place-content: center; flex: none; min-width: 1.6em; height: 1.6em; padding: 0 0.3em; border-radius: 0.8em; box-shadow: 0 0 0 2px var(--panel); color: #fff; font-size: 0.8em; font-weight: 750; line-height: 1; }
 button > .badge, .names .badge { margin-right: 0.5em; }
 .chip .badges { display: flex; align-items: center; gap: 0.3em; }
 .chip:not(.compact) > .badges { display: flex; float: right; margin: 0.55em 0 0 0.5em; }
-.compact .badge { height: 1.35em; min-width: 1.35em; }
+.compact .badge { height: 1.15rem; min-width: 1.15rem; }
 .names { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
 button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* In a narrow cell the title matters more than the time. Screen readers still get the time. */
-@container (max-width: 11rem) {
-  .compact:has(.badges) .when { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
 
 /* Week */
 .week { height: 100%; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--line); }
@@ -457,6 +471,13 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
 .timers:has(:nth-child(2)) .timer-face { flex: none; width: 90px; height: 90px; }
 .timers:has(:nth-child(2)) .timer-digits { font-size: 2.6rem; }
 
+/* In the title bar there is room for the disc and the time. */
+.now-bar .timers, .now-bar .timers:has(:nth-child(2)) { display: flex; margin: 0; gap: 0.6rem; }
+.now-bar .timers .timer-small { width: auto; gap: 0.5rem; padding: 0 0.9rem 0 0.4rem; }
+.now-bar .timers .timer-small .timer-face { width: calc(var(--touch) - 16px); height: calc(var(--touch) - 16px); }
+.now-bar .timers .timer-small .timer-digits { font-size: 1.35rem; }
+.now-bar .timer-small small { max-width: 9rem; margin: 0; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* Only the wall: one line for each event, so that a full day fits. The place shows after a tap. */
 @media (min-width: 2601px) {
   .today-part .chip { display: flex; align-items: center; gap: 0.6rem; padding-block: 0.3rem; }
@@ -479,6 +500,8 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .weather { width: 100%; min-height: var(--touch); display: flex; align-items: center; gap: 0.8rem; margin: -1rem 0 1rem; padding: 0; text-align: left; }
   .weather-now { font-size: 1.7rem; }
   .weather-more { display: flex; flex-wrap: wrap; gap: 0 0.8em; }
+  .now-bar .clock { font-size: 2rem; }
+  .now-bar .weather-more > :not(.from) { display: none; }
   .rail button { font-size: 0.8rem; }
   .clock, .timer-digits { font-size: 3.6rem; }
   .timer-step .timer-face { width: 56px; height: 56px; }
