@@ -12,6 +12,7 @@ import { CalendarIcon, ChoresIcon, DinnerIcon, GroceriesIcon, MoonIcon, NotesIco
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { isFor, OnlyContext, PeopleContext, PersonPicker } from './People';
+import { SeasonArt } from './Season';
 import { SettingsSheet } from './SettingsSheet';
 import type { ListName, Person } from './lists';
 import { SharedList } from './SharedList';
@@ -24,6 +25,7 @@ import { useNight } from './useNight';
 import { useOnline } from './useOnline';
 import { useRecipes } from './useRecipes';
 import { useTemporary } from './useTemporary';
+import { useSeason } from './useSeason';
 import { useWeather } from './useWeather';
 import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
@@ -67,6 +69,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const recipes = useRecipes(backend);
   const weather = useWeather(backend);
   const night = useNight(backend);
+  const season = useSeason(today);
   const [removed, setRemoved] = useTemporary<Dinner | null>(null, UNDO_MS);
   const { look, choice, choose, toggle } = useLook(now);
   // A week with today in it always starts with today, also when it was opened some days ago.
@@ -119,7 +122,8 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
 
   const onDinner = (day: Day) => setOpen(dinners.dinners?.has(day) ? { kind: 'dinner', day } : { kind: 'new', day, dinner: true });
   const timer = <Timer open={timerOpen} onOpen={setTimerOpen} />;
-  const nowBar = sidebar.closed && <NowBar now={now} weather={weather} timer={timer} />;
+  const art = <SeasonArt season={season.season} place="title" />;
+  const nowBar = sidebar.closed && <NowBar now={now} weather={weather} timer={timer}>{art}</NowBar>;
   const sidebarButton = sidebar.wide && <button className="icon" onClick={sidebar.toggle} aria-label={sidebar.closed ? 'Show sidebar' : 'Hide sidebar'}><SidebarIcon /></button>;
   const dinnerProblem = dinners.error || recipes.error;
   const dinnerError = dinnerProblem && <p className="banner" role="alert">Dinner: {dinnerProblem}</p>;
@@ -147,6 +151,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               </button>
             );
           })}
+          <SeasonArt season={season.season} place="rail" />
           <div className="rail-tools">
             <button onClick={() => setTimerOpen('new')}><TimerIcon />Timer</button>
             <button onClick={toggle} aria-label={look === 'dark' ? 'Use light look' : 'Use dark look'}>{look === 'dark' ? <><SunIcon />Light</> : <><MoonIcon />Dark</>}</button>
@@ -155,7 +160,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         </nav>
         {large ? <main className="calendar board">
           <header className="toolbar">
-            <h1>{LISTS.find(([name]) => name === list)![1]}</h1>
+            <h1>{LISTS.find(([name]) => name === list)![1]}{!nowBar && art}</h1>
             {nowBar}
             {list === 'chores' && <PersonPicker />}
             {sidebarButton}
@@ -163,7 +168,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           <SharedList backend={backend} now={now} list={list} />
         </main> : section === 'dinner' ? <main className="calendar board">
           <header className="toolbar">
-            <h1>Dinner</h1>
+            <h1>Dinner{!nowBar && art}</h1>
             {nowBar}
             <button onClick={() => setOpen({ kind: 'meals' })}>All meals</button>
             {sidebarButton}
@@ -172,7 +177,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           <DinnerPlan plan={dinners} recipes={recipes} today={today} onDay={onDinner} />
         </main> : <main className="calendar">
           <header className="toolbar" data-view={view}>
-            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : view === 'day' ? (sidebar.wide ? longDay(anchor) : format(anchor, { weekday: 'short', month: 'long', day: 'numeric' })) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}</h1>
+            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : view === 'day' ? (sidebar.wide ? longDay(anchor) : format(anchor, { weekday: 'short', month: 'long', day: 'numeric' })) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}{!nowBar && art}</h1>
             {nowBar}
             <PersonPicker />
             <div className="group">
@@ -237,7 +242,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       }} />}
       {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
-      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} categories={categories} look={choice} onLook={choose} onClose={close} />}
+      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
     </HolidayContext>
     </OnlyContext>

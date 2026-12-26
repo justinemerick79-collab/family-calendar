@@ -144,6 +144,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - US holidays (owner, 2026-12-25): the function `listHolidays` reads Google's public holiday file, and never the family calendar. `functions/src/holidays.ts` (pure)
   reads the file. Each device keeps a copy for a day (`src/useHolidays.ts`), and its own choice: All, Public only or None. A failure says nothing on the screen.
   A holiday is not an event: it has no color, is not counted, and cannot be opened.
+- The look of the season (owner, 2026-12-25): `src/seasons.ts` (pure) says which look a day has, from the date only. `src/Season.tsx` has our own drawings, and
+  `src/styles.css` two colors for each look: the rail by day and by night. Only the rail, the title bar and the clock change. The drawings use only free space
+  in the title, so they never move a button or take an event line. On or Off is a choice of each device (`src/useSeason.ts`).
 - "Today" is as tall as its content, up to two thirds of the sidebar. On the wall an event there is one line, without its place.
 - The week for chores and stars starts on **Monday**. The month starts on Sunday, and the week view with today.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a

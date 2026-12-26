@@ -1,5 +1,5 @@
 {
-  "gzipKb": 337,
-  "reason": "Size on 2026-12-25. Since 309 KB: recipes, cooking and several timers (7 KB), and the serif font (21 KB). The owner approved the second font, because it is the main part of the new look.",
+  "gzipKb": 356,
+  "reason": "Size on 2026-12-25. Since 337 KB: the seasonal looks with 60 drawings of our own (9 KB), and the Day view, night hours, the sidebar that closes and US holidays (10 KB).",
   "sweptAt": "c3af21be6af98703b844869e041f0dc6a1d98307"
 }

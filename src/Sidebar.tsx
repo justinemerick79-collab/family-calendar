@@ -32,8 +32,8 @@ interface Props {
 const Clock = ({ now }: { now: Date }) => <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>;
 
 /** What stays of the sidebar while it is closed. It stands next to the title. */
-export const NowBar = ({ now, weather, timer }: Pick<Props, 'now' | 'weather' | 'timer'>) => (
-  <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} />{timer}</div>
+export const NowBar = ({ now, weather, timer, children }: Pick<Props, 'now' | 'weather' | 'timer'> & { children: ReactNode }) => (
+  <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} />{timer}{children}</div>
 );
 
 /** Clock, weather, the timer while it runs, today's dinner and events and, next to the calendar, one shared list at a time. */

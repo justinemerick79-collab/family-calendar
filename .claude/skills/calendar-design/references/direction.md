@@ -40,6 +40,9 @@ Take the shape, order and calm from that world. **Do not draw it.** No fake pape
 What only this app has: the family's own words, in five to eleven colors that they named, around one clear "today".
 That is the decoration. The controls and the lines stay quiet.
 
+**The season (owner, 2026-12-25)** is the one exception. The rail, the title bar and the clock get the colors of the month or the holiday, with our own
+drawings: flat fills, one dark outline, no gradient, no glow, no emoji. The days, events, badges and buttons never change. Nothing moves.
+
 ## Signs of generic design
 
 Refuse these. Each one is a default that appears in any product.

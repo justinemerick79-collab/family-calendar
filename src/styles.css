@@ -631,3 +631,75 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .when-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .when-row input { padding: 0.5rem; }
 }
+
+/* The look of the season: colors and drawings around the calendar, never on the days. tests/seasons.test.ts measures the words on them. */
+[data-season='january'] { --day: #dcebf5; --night: #17242e; }
+[data-season='february'] { --day: #e6e6f4; --night: #1f2032; }
+[data-season='march'] { --day: #dff0ea; --night: #15271f; }
+[data-season='april'] { --day: #e2e9f7; --night: #19223a; }
+[data-season='may'] { --day: #e6f2d9; --night: #1e2914; }
+[data-season='june'] { --day: #fdf0c6; --night: #2c2510; }
+[data-season='july'] { --day: #d6eff2; --night: #122a2e; }
+[data-season='august'] { --day: #fbe8c8; --night: #2d2212; }
+[data-season='september'] { --day: #f7e2dc; --night: #2e1c18; }
+[data-season='october'] { --day: #f8e4d0; --night: #2c1f15; }
+[data-season='november'] { --day: #ece3d6; --night: #26201a; }
+[data-season='december'] { --day: #dde7ee; --night: #19222b; }
+[data-season='newyear'] { --day: #e5e2f6; --night: #201d38; }
+[data-season='valentine'] { --day: #fae0e6; --night: #311820; }
+[data-season='patrick'] { --day: #d5eed8; --night: #122b19; }
+[data-season='easter'] { --day: #ede3f5; --night: #281e33; }
+[data-season='independence'] { --day: #dbe6f7; --night: #17213b; }
+[data-season='halloween'] { --day: #e7def3; --night: #231a31; }
+[data-season='thanksgiving'] { --day: #f6e3c6; --night: #2e2010; }
+[data-season='christmas'] { --day: #d9eadb; --night: #14271b; }
+:root[data-season] {
+  --rail: var(--day);
+  --band: color-mix(in srgb, var(--rail) 48%, #ffffff);
+  --ink: color-mix(in srgb, var(--rail) 22%, #1d1420);
+  --orange: #ea8a3a; --red: #d04a40; --yellow: #efbd4b; --green: #55a262; --blue: #5b8fd0; --purple: #7f62b5; --pink: #ee9db2; --brown: #8f6a45; --white: #ffffff;
+}
+:root[data-theme='dark'][data-season] {
+  --rail: var(--night);
+  --band: color-mix(in srgb, var(--rail) 96%, #ffffff);
+  --ink: color-mix(in srgb, var(--rail) 45%, #000000);
+  --orange: #dd7f35; --red: #cc5349; --yellow: #dcae4a; --green: #4f9a5e; --blue: #5c89c8; --purple: #8f70c8; --pink: #d98aa0; --brown: #9a7350; --white: #e8e9ec;
+}
+/* The band is made from the space that is there already, so the days keep their height. */
+[data-season] .toolbar { margin: calc(-1 * var(--gap)) calc(-1 * var(--gap)) calc(-0.6 * var(--gap)); padding: var(--gap) var(--gap) calc(0.6 * var(--gap)); background: var(--band); }
+[data-season] .toolbar h1 { align-self: stretch; display: flex; align-items: center; }
+/* A button keeps the color that it stands out with: the band has the place of the page. */
+[data-season] .toolbar button:not(.primary, .weather), [data-season] .toolbar .segmented { background: var(--panel); }
+[data-season] .toolbar .segmented button:not([aria-pressed='true']) { background: none; }
+[data-season] .rail button[aria-pressed='true'] { background: var(--band); }
+[data-season] .now-part { margin: calc(var(--gap) * -1.5) calc(var(--gap) * -1.5) calc(var(--gap) * 0.6); padding: calc(var(--gap) * 1.5) calc(var(--gap) * 1.5) 0; background: var(--band); }
+/* On the wall, the space under the band comes from the space under the date, so that a full day still fits. */
+@media (min-width: 2601px) { [data-season] .now-part > :has(+ .weather) { margin-bottom: calc(1.1rem - var(--gap) * 0.6); } }
+[data-season] .now-part + .timers { margin-top: 0; }
+
+.season { pointer-events: none; }
+/* What has no room goes to a second line, and that is cut off. A place that is too small for one drawing has none. */
+.season > div { display: flex; flex-wrap: wrap; justify-content: center; overflow: hidden; }
+.season-title { --draw: 3rem; --down: calc(-0.6 * var(--gap)); align-self: stretch; flex: 1 1 0; min-width: 0; margin-block: calc(-0.6 * var(--gap)) var(--down); container-type: size; }
+.season-title > div { height: 100%; align-items: flex-end; align-content: flex-start; gap: 1.2rem 0.7rem; }
+.season-title svg { margin-top: calc(100cqh - var(--size) * var(--draw) - 0.1rem); }
+.now-bar .season-title { margin-left: calc(-1.5 * var(--gap)); }
+.season-rail { --draw: 3.2rem; flex: 1 1 0; min-height: 0; container-type: size; }
+.season-rail > div { height: 100%; flex-direction: column; align-content: flex-start; gap: 0.6rem; }
+.season-rail svg { margin-inline: calc((var(--rail-width) - var(--size) * var(--draw)) / 2); }
+@container (max-width: 4.5rem) { .season-title svg { display: none; } }
+@container (max-height: 4rem) { .season-rail svg { display: none; } }
+@media (max-width: 900px) {
+  .season-title { --draw: 2.4rem; --down: -0.3rem; }
+  .season-rail { display: none; }
+}
+
+.season svg { flex: none; width: calc(var(--size) * var(--draw)); height: calc(var(--size) * var(--draw)); fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.season .orange { fill: var(--orange); } .season .red { fill: var(--red); } .season .yellow { fill: var(--yellow); } .season .green { fill: var(--green); } .season .blue { fill: var(--blue); }
+.season .purple { fill: var(--purple); } .season .pink { fill: var(--pink); } .season .brown { fill: var(--brown); } .season .white { fill: var(--white); }
+.season .ink { fill: var(--ink); stroke: none; } .season .plain { stroke: none; }
+.season .shine { stroke: var(--white); stroke-width: 3; }
+.season .orangeline { stroke: var(--orange); stroke-width: 4.5; } .season .redline { stroke: var(--red); stroke-width: 4.5; } .season .yellowline { stroke: var(--yellow); stroke-width: 4.5; }
+.season .greenline { stroke: var(--green); stroke-width: 4.5; } .season .blueline { stroke: var(--blue); stroke-width: 4.5; } .season .pinkline { stroke: var(--pink); stroke-width: 4.5; }
+.season .rain { stroke-width: 7; stroke-linecap: butt; }
+.season .cane { stroke-width: 14; stroke-linecap: butt; } .season .cane.inside { stroke: var(--white); stroke-width: 9.6; } .season .cane.stripes { stroke: var(--red); stroke-width: 9.6; stroke-dasharray: 7 7; }

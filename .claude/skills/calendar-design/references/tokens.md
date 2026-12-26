@@ -9,6 +9,8 @@ Change both looks together. Never write a color in JSX.
 |---|---|---|
 | `--bg` | The sheet behind everything | |
 | `--rail` | The navigation | Anything else |
+| `--band` | The title bar and the clock in a seasonal look. It is made from `--rail` | The days, sheets |
+| `--ink`, `--orange` to `--white` | The seasonal drawings | Words, events, controls |
 | `--person-1` to `--person-8` | Person badges, always round with a white letter | Same in both looks |
 | `--panel` | Sidebar, sheets, keyboard | |
 | `--cell` | A day | |
