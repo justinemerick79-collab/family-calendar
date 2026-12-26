@@ -19,6 +19,7 @@ import { useLook } from './theme';
 import { Timer, type TimerOpen } from './Timer';
 import { useDinners } from './useDinners';
 import { useList } from './useList';
+import { useNight } from './useNight';
 import { useOnline } from './useOnline';
 import { useRecipes } from './useRecipes';
 import { useTemporary } from './useTemporary';
@@ -59,6 +60,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const dinners = useDinners(backend, today);
   const recipes = useRecipes(backend);
   const weather = useWeather(backend);
+  const night = useNight(backend);
   const [removed, setRemoved] = useTemporary<Dinner | null>(null, UNDO_MS);
   const { look, choice, choose, toggle } = useLook(now);
   // A week with today in it always starts with today, also when it was opened some days ago.
@@ -216,7 +218,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       }} />}
       {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
-      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} categories={categories} look={choice} onLook={choose} onClose={close} />}
+      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
     </OnlyContext>
     </PeopleContext>

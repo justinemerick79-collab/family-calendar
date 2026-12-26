@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
+import { NightSettings } from './NightSettings';
 import { FamilySettings } from './People';
 import { Sheet } from './Sheet';
 import type { LookChoice } from './theme';
 import { WeatherSettings } from './Weather';
 import type { Town } from './forecast';
+import type { FamilyNight } from './useNight';
 import { isWall, setWall } from './wall';
 
 const LOOKS: [LookChoice, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
@@ -13,13 +15,14 @@ const LOOKS: [LookChoice, string][] = [['auto', 'Auto'], ['light', 'Light'], ['d
 interface Props {
   backend: Backend;
   town: Town | null | undefined;
+  night: FamilyNight;
   categories: Category[];
   look: LookChoice;
   onLook: (look: LookChoice) => void;
   onClose: () => void;
 }
 
-export function SettingsSheet({ backend, town, categories, look, onLook, onClose }: Props) {
+export function SettingsSheet({ backend, town, night, categories, look, onLook, onClose }: Props) {
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(categories.map((c) => [c.colorId, c.name])));
   const [error, setError] = useState('');
 
@@ -49,6 +52,7 @@ export function SettingsSheet({ backend, town, categories, look, onLook, onClose
         ))}
       </div>
       <WeatherSettings backend={backend} town={town} />
+      <NightSettings backend={backend} night={night} />
       <h3>This device</h3>
       <div className="field" role="group" aria-label="Look">Look
         <div className="options">

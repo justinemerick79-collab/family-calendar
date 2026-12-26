@@ -1,0 +1,69 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import { readNight } from '../src/night';
+
+// The program on the Pi has no ".py" in its name, so Python needs help to load it.
+const LOAD = `
+import json, sys, types
+screen = types.ModuleType('screen')
+exec(compile(open('pi/wall-screen').read(), 'pi/wall-screen', 'exec'), screen.__dict__)
+`;
+const python = (code: string) => JSON.parse(execFileSync('python3', ['-c', LOAD + code], { encoding: 'utf8' }));
+const FIRST = { on: true, from: '22:00', until: '06:00' };
+
+test('night is right on both sides of midnight, and never when it is off', () => {
+  const nights = python(`
+def at(times, **hours): return [screen.is_night(t, {'on': True, **hours}) for t in times]
+times = ['22:59', '23:00', '00:00', '05:59', '06:00', '12:00']
+early = ['00:59', '01:00', '04:59', '05:00', '23:00']
+off = {'on': False, 'from': '23:00', 'until': '06:00'}
+print(json.dumps([at(times, **{'from': '23:00', 'until': '06:00'}), at(early, **{'from': '01:00', 'until': '05:00'}), screen.is_night('00:00', off)]))`);
+  expect(nights).toEqual([[false, true, true, true, false, false], [false, true, true, false, false], false]);
+});
+
+test('the app and the Pi accept the same hours', () => {
+  const good = { on: false, from: '21:15', until: '07:00' };
+  const wrong = [{}, { on: true }, { ...good, on: 'yes' }, { ...good, from: '24:00' }, { ...good, from: '9:00' }, { ...good, until: '21:15' }, { ...good, until: 7 }, { ...good, from: '21:15\n' }];
+  expect(readNight({ ...good, more: 1 })).toEqual(good);
+  expect(readNight(undefined)).toEqual(FIRST);
+  for (const data of wrong) expect(readNight(data), JSON.stringify(data)).toEqual(FIRST);
+  const texts = [JSON.stringify({ ...good, more: 1 }), ...wrong.map((data) => JSON.stringify(data)), 'null', '[]', '', '{"on":'];
+  const read = python(`print(json.dumps([screen.read_hours(t) for t in json.loads(${JSON.stringify(JSON.stringify(texts))})]))`);
+  expect(read).toEqual([good, ...texts.slice(1).map(() => null)]);
+});
+
+test('the Pi takes hours from our site only, and keeps them for the next start', async () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'night-')), 'state', 'hours.json');
+  const start = `${LOAD}
+hours = screen.Hours(sys.argv[1])
+server = screen.listen(hours, 0)
+print(server.server_port, flush=True)
+sys.stdin.read()`;
+  const pi = spawn('python3', ['-c', start, path], { stdio: ['pipe', 'pipe', 'inherit'] });
+  try {
+    const port = Number(await new Promise((resolve) => pi.stdout.once('data', resolve)));
+    const send = (body: string, origin?: string) => new Promise((resolve, reject) => {
+      const headers = { 'Content-Length': Buffer.byteLength(body), ...(origin && { Origin: origin }) };
+      request({ host: '127.0.0.1', port, path: '/night', method: 'POST', headers }, (answer) => resolve(answer.resume().statusCode)).on('error', reject).end(body);
+    });
+    const site = 'https://family-calendar-23f1b.web.app';
+    const hours = { on: true, from: '21:00', until: '07:00' };
+    const text = JSON.stringify(hours);
+    expect(await send(text)).toBe(403);
+    expect(await send(text, 'https://example.com')).toBe(403);
+    expect(await send(text, `${site}.example.com`)).toBe(403);
+    expect(await send('{"on":true}', site)).toBe(400);
+    expect(await send(text + ' '.repeat(2000), site)).toBe(400);
+    expect(() => readFileSync(path)).toThrow();
+    expect(await send(text, site)).toBe(204);
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(hours);
+    const next = execFileSync('python3', ['-c', `${LOAD}print(json.dumps([screen.Hours(sys.argv[1]).now, screen.Hours('pi/rc.xml').now]))`, path], { encoding: 'utf8' });
+    expect(JSON.parse(next)).toEqual([hours, FIRST]);
+  } finally {
+    pi.kill();
+  }
+});

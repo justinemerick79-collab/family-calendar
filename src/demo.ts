@@ -5,6 +5,7 @@ import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
 import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
+import { readNight, type Night } from './night';
 import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
 
 /** Made-up events in memory, for checking screens without signing in: `npm run dev`, then open /?demo. */
@@ -152,6 +153,8 @@ const SPRINGFIELDS: Town[] = [
   { name: 'Springfield, Massachusetts', latitude: 42.1, longitude: -72.59 },
 ];
 let town = asked('notown') ? null : SPRINGFIELDS[0]!;
+let night = readNight(undefined);
+let notifyNight: ((night: Night) => void) | undefined;
 let notifyTown: ((town: Town | null) => void) | undefined;
 /** In the format of Open-Meteo: a cold clear morning, rain from 4 PM, and snow in two days. */
 function madeUpWeather() {
@@ -279,6 +282,16 @@ export const demo: Backend = {
     failIfAsked();
     town = next;
     notifyTown?.(town);
+  },
+  watchNight(onChange) {
+    notifyNight = onChange;
+    onChange(night);
+    return () => (notifyNight = undefined);
+  },
+  async saveNight(next) {
+    failIfAsked();
+    night = next;
+    notifyNight?.(night);
   },
   async findTowns(text) {
     await wait();

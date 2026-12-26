@@ -1,19 +1,96 @@
 #!/usr/bin/env python3
 """Runs on the Raspberry Pi: turns the wall screen off at night. A touch wakes it. install.sh puts it there.
 
-For a test, give other values: wall-screen 14:00 15:00 0.2 (from, until, minutes with no touch).
+The family chooses the hours in Settings. The calendar page on this computer sends them here, and a file keeps them for a start with no wifi.
+For a test, give other values: wall-screen 14:00 15:00 0.2 (from, until, minutes with no touch). Then it does not listen.
 """
-import fcntl, glob, os, select, subprocess, sys, time
+import fcntl, glob, http.server, json, os, re, select, subprocess, sys, threading, time
 
-SLEEP_FROM, SLEEP_UNTIL, QUIET_MINUTES = (sys.argv[1:4] + ['22:00', '06:00', '5'][len(sys.argv) - 1:])[:3]
+# src/night.ts has the same first hours, and the same rules as read_hours.
+FIRST = {'on': True, 'from': '22:00', 'until': '06:00'}
+QUIET_MINUTES = float(sys.argv[3]) if len(sys.argv) > 3 else 5
+SITE = 'https://family-calendar-23f1b.web.app'
+PORT = 8477
+KEPT = os.path.expanduser('~/.local/state/wall-screen.json')
 WAKE_SECONDS = 3  # The screen needs about this long to light up. Taps in that time do nothing.
 EVIOCGRAB = 0x40044590  # Linux: only this program gets the touches of the device.
 
 
-def is_night(now):
-    if SLEEP_FROM <= SLEEP_UNTIL:
-        return SLEEP_FROM <= now < SLEEP_UNTIL
-    return now >= SLEEP_FROM or now < SLEEP_UNTIL
+def is_night(now, hours):
+    if not hours['on']:
+        return False
+    if hours['from'] <= hours['until']:
+        return hours['from'] <= now < hours['until']
+    return now >= hours['from'] or now < hours['until']
+
+
+def read_hours(text):
+    """The hours in this text, or None if anything in it is wrong."""
+    try:
+        data = json.loads(text)
+        hours = {name: data[name] for name in FIRST}
+        times = [hours['from'], hours['until']]
+        right = isinstance(hours['on'], bool) and times[0] != times[1] and all(re.fullmatch(r'([01][0-9]|2[0-3]):[0-5][0-9]', t) for t in times)
+        return hours if right else None
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+class Hours:
+    """The hours in use. They come from the page, and before that from the file."""
+
+    def __init__(self, path):
+        self.path = path
+        try:
+            with open(path) as file:
+                self.now = read_hours(file.read()) or FIRST
+        except (OSError, ValueError):
+            self.now = FIRST
+
+    def change(self, hours):
+        if hours == self.now and os.path.exists(self.path):
+            return
+        self.now = hours
+        # A new file that takes the place of the old one: a power cut cannot leave half of it.
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path + '.new', 'w') as file:
+            json.dump(hours, file)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(self.path + '.new', self.path)
+
+
+def listen(hours, port=PORT):
+    """Take new hours from our page only. 127.0.0.1: no other computer can reach this."""
+
+    class Page(http.server.BaseHTTPRequestHandler):
+        timeout = 5
+
+        def do_POST(self):
+            # A browser always says which site a page is from, and a page cannot change it.
+            if self.headers.get('Origin') != SITE:
+                return self.answer(403)
+            size = self.headers.get('Content-Length', '')
+            new = read_hours(self.rfile.read(int(size))) if re.fullmatch('[0-9]{1,3}', size) else None
+            if not new:
+                return self.answer(400)
+            try:
+                hours.change(new)
+            except OSError:
+                return self.answer(500)
+            self.answer(204)
+
+        def answer(self, code):
+            self.send_response(code)
+            self.send_header('Access-Control-Allow-Origin', SITE)
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
 
 
 def screen():
@@ -75,6 +152,14 @@ class Touch:
 
 
 def main():
+    hours = Hours(KEPT)
+    if len(sys.argv) > 2:
+        hours.now = {'on': True, 'from': sys.argv[1], 'until': sys.argv[2]}
+    else:
+        try:
+            listen(hours)
+        except OSError as problem:
+            print('No new hours can come in:', problem, file=sys.stderr)  # The screen matters more.
     touch = Touch()
     last_touch = time.monotonic()
     woke = 0.0
@@ -85,7 +170,7 @@ def main():
         if touch.wait(1):
             last_touch = time.monotonic()
         now = time.monotonic()
-        rest = is_night(time.strftime('%H:%M')) and now - last_touch > float(QUIET_MINUTES) * 60
+        rest = is_night(time.strftime('%H:%M'), hours.now) and now - last_touch > QUIET_MINUTES * 60
 
         # Also after a change that we did not make: some screens leave and come back when their picture stops.
         name, is_on = screen()

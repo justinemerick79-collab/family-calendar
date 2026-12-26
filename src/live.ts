@@ -10,6 +10,7 @@ import { clearSavedEvents } from './savedEvents';
 import { auth, db, functions } from './firebase';
 import type { ListName, Lists } from './lists';
 import { clearSavedWeather, readTown, readTowns } from './forecast';
+import { readNight } from './night';
 
 const call = <In, Out>(name: string, timeout = 20_000) => {
   const run = httpsCallable<In, Out>(functions, name, { timeout });
@@ -22,6 +23,7 @@ const remove = call<{ id: string }, unknown>('deleteEvent');
 const read = call<ReadRequest, unknown>('readRecipe', READING_MS);
 const categoriesDoc = doc(db, 'settings/categories');
 const townDoc = doc(db, 'settings/weather');
+const nightDoc = doc(db, 'settings/night');
 
 /** Open-Meteo needs no key and no account. It gets the place and the internet address of this device, and nothing else. */
 async function askWeather(url: string, parts: Record<string, string>): Promise<unknown> {
@@ -124,6 +126,14 @@ export const live: Backend = {
       // Today, seven more, and one for a copy that is kept past midnight.
       forecast_days: '9',
     }),
+  watchNight: (onChange) =>
+    onSnapshot(
+      nightDoc,
+      // As for the town: with no connection and no copy, nothing is known, and the Pi must keep its last times.
+      (snap) => (snap.exists() || !snap.metadata.fromCache) && onChange(readNight(snap.data())),
+      () => {},
+    ),
+  saveNight: (night) => setDoc(nightDoc, night),
   signOut: () => {
     clearSavedEvents();
     clearSavedWeather();

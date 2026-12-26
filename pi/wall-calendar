@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs on the Raspberry Pi: keeps the calendar open, full screen, on the wall. install.sh puts it there.
-URL='https://family-calendar-23f1b.web.app/?wall'
+URL='https://family-calendar-23f1b.web.app/?wall=pi'
 
 # After a power cut the Pi can be ready before the wifi is. Wait one minute at most: the app also opens with no connection.
 for _ in $(seq 1 20); do
@@ -12,8 +12,10 @@ done
 while true; do
   # --password-store=basic: without it, a question about a "keyring" password can cover the calendar.
   # The next line stops the bubble after a crash. The last one stops a swipe from leaving the page, and zoom with two fingers.
+  # LocalNetworkAccessChecks: without it off, a question covers the calendar when the page gives the night hours to wall-screen.
+  # This browser only ever opens our own site.
   chromium --kiosk --ozone-platform=wayland --enable-wayland-ime --password-store=basic \
-    --no-first-run --noerrdialogs --hide-crash-restore-bubble --disable-features=Translate \
+    --no-first-run --noerrdialogs --hide-crash-restore-bubble --disable-features=Translate,LocalNetworkAccessChecks \
     --overscroll-history-navigation=0 --disable-pinch \
     "$URL"
   sleep 3

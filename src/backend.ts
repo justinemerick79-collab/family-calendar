@@ -5,6 +5,7 @@ import type { Day } from './dates';
 import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
+import type { Night } from './night';
 
 /** Everything the screens need from outside. The live one is live.ts; demo.ts is for local checks. */
 export interface Backend {
@@ -33,5 +34,8 @@ export interface Backend {
   findTowns(text: string): Promise<Town[]>;
   /** The answer as it came; readWeather checks it. */
   getWeather(town: Town): Promise<unknown>;
+  /** When the wall screen turns off. */
+  watchNight(onChange: (night: Night) => void): () => void;
+  saveNight(night: Night): Promise<void>;
   signOut(): void;
 }
