@@ -5,13 +5,15 @@ import { expect, test, type App } from './app';
 const button = (app: App, name: string | RegExp) => app.page.getByRole('button', { name, exact: true });
 const inSheet = (app: App, name: string) => app.sheet().last().getByRole('button', { name, exact: true });
 const tonight = (app: App) => app.page.locator('.sidebar .dinner-line').click();
+/** Opens tonight's recipe. Nothing more to tap. */
 const cook = async (app: App) => {
   await app.open();
   await tonight(app);
-  await button(app, 'Cook').click();
 };
-const step = (app: App, n: number) => app.page.getByRole('region', { name: 'Steps' }).getByRole('listitem').nth(n - 1);
-const strip = (app: App) => app.page.getByRole('group', { name: 'Timers' }).getByRole('button');
+const steps = (app: App) => app.sheet().getByRole('list', { name: 'Instructions' });
+const step = (app: App, n: number) => steps(app).getByRole('listitem').nth(n - 1);
+const box = (app: App, n: number) => step(app, n).getByRole('checkbox');
+const strip = (app: App) => app.page.locator('.timers button');
 const meal = async (app: App, name: string, link?: string) => {
   await app.open();
   await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
@@ -24,28 +26,64 @@ const read = async (app: App) => {
   await expect(app.sheet().last().getByRole('status')).toContainText('Reading the recipe');
   await app.page.clock.runFor(2000);
 };
+/** Plans a saved meal for an empty day in "Dinner", and opens it. */
+const plan = async (app: App, day: string, name: string) => {
+  const row = app.page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: day });
+  await row.click();
+  await inSheet(app, name).click();
+  await inSheet(app, 'Save').click();
+  await row.click();
+};
 const axe = async (app: App) => {
   const { violations } = await new AxeBuilder({ page: app.page }).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
 };
 
-test('all steps are in one list, and the ticks start again the next time', async ({ app, page }) => {
+test('one tap shows the steps, and the ingredients have no boxes', async ({ app, page }) => {
   await cook(app);
   await axe(app);
-  const list = page.getByRole('region', { name: 'Ingredients' });
-  await expect(list.getByRole('checkbox')).toHaveCount(8);
-  await list.getByRole('checkbox', { name: '1 pound ground beef' }).click();
-  await expect(list.getByRole('checkbox', { name: '1 pound ground beef' })).toBeChecked();
-  await expect(page.getByRole('region', { name: 'Steps' }).getByRole('listitem')).toHaveCount(6);
-  await expect(button(app, /^(Next|Back)$/)).toHaveCount(0);
-  await step(app, 6).scrollIntoViewIfNeeded();
-  await expect(step(app, 6)).toBeInViewport({ ratio: 1 });
-  await expect(button(app, 'Close')).toBeInViewport();
-  await button(app, 'Close').click();
-  await expect(page.locator('.month')).toBeVisible();
+  await expect(step(app, 1)).toBeInViewport({ ratio: 1 });
+  await expect(steps(app).getByRole('listitem')).toHaveCount(6);
+  await expect(app.sheet().getByRole('button', { name: /^(Cook|Move|Clear|Leftovers|Eating out|Pizza)$/ })).toHaveCount(0);
+  await expect(app.sheet().getByRole('textbox')).toHaveCount(0);
+  await expect(step(app, 4)).toContainText('½ cup tomato sauce');
+  await expect(step(app, 4).locator('b')).toHaveText(['tomato sauce']);
+  await inSheet(app, 'Ingredients').click();
+  const list = app.sheet().getByRole('region', { name: 'Ingredients' });
+  await expect(list.getByRole('listitem')).toHaveCount(8);
+  await expect(app.sheet().getByRole('checkbox')).toHaveCount(0);
+  await axe(app);
+  await inSheet(app, 'Close').click();
   await tonight(app);
-  await button(app, 'Cook').click();
-  await expect(list.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await expect(step(app, 1)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ingredients' })).toHaveCount(0);
+});
+
+test('a tick brings the next open step to the top, and a second tap takes it away', async ({ app, page }) => {
+  // Low, so that the list is longer than the screen on the wall too.
+  if (app.isWall) await page.setViewportSize({ width: 3440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await cook(app);
+  /** The space between the tabs and a step. */
+  const below = async (n: number) => {
+    const [tabs, item] = [await app.sheet().locator('.recipe-tabs').boundingBox(), await step(app, n).boundingBox()];
+    return item!.y - tabs!.y - tabs!.height;
+  };
+  // Exactly at the edge of the tabs, where a browser can round by a part of a pixel.
+  const isNext = (n: number) => expect.poll(() => below(n).then((space) => space > -1 && space < 30)).toBe(true);
+  await box(app, 1).click();
+  await box(app, 2).click();
+  await isNext(3);
+  const before = await below(3);
+  await box(app, 3).click();
+  await box(app, 3).click();
+  await expect(box(app, 3)).not.toBeChecked();
+  // Out of order: step 1 again goes past the finished step 2.
+  await box(app, 1).click();
+  await expect(box(app, 1)).not.toBeChecked();
+  await box(app, 1).click();
+  await isNext(3);
+  expect(Math.abs((await below(3)) - before)).toBeLessThan(2);
 });
 
 test('each step has its own timer, and they run at the same time', async ({ app, page }) => {
@@ -59,25 +97,28 @@ test('each step has its own timer, and they run at the same time', async ({ app,
   await expect(strip(app)).toHaveCount(2);
   await expect(strip(app).last()).toContainText('Tacos, step 4');
   await axe(app);
-  // The last step can be scrolled above the bar with the timers.
+  if (app.isWall) await expect(strip(app).first()).toBeAttached();
+  // On a phone it would cover the words.
+  else await expect(strip(app).first()).toBeHidden();
   await step(app, 6).scrollIntoViewIfNeeded();
-  await step(app, 6).click({ trial: true });
+  await box(app, 6).click({ trial: true });
 
   // The controls change only the timer that was tapped.
   await step(app, 4).getByRole('button').click();
-  await expect(app.sheet()).toContainText('Tacos, step 4');
+  await expect(app.sheet().last()).toContainText('Tacos, step 4');
   await axe(app);
-  await app.sheet().getByRole('button', { name: 'Pause' }).click();
-  await app.sheet().getByRole('button', { name: 'Make small' }).click();
+  await inSheet(app, 'Pause').click();
+  await inSheet(app, 'Make small').click();
   await page.clock.runFor(60_000);
   await expect(step(app, 4)).toContainText('Paused');
   await expect(step(app, 4)).toContainText(/20:00|19:5\d/);
   await expect(step(app, 2)).toContainText(/6:00|5:5\d/);
   await page.reload();
+  await tonight(app);
   await expect(step(app, 2)).toContainText(/6:00|5:5\d/);
   await expect(step(app, 4)).toContainText('Paused');
   await step(app, 4).getByRole('button').click();
-  await app.sheet().getByRole('button', { name: 'Stop' }).click();
+  await inSheet(app, 'Stop').click();
   await expect(step(app, 4).getByRole('button')).toHaveText('Start 20 min timer');
   await expect(strip(app)).toHaveCount(1);
 });
@@ -85,8 +126,11 @@ test('each step has its own timer, and they run at the same time', async ({ app,
 test('two timers that end together both call, and a missed one still shows at its step', async ({ app, page }) => {
   await cook(app);
   await step(app, 2).getByRole('button').click();
+  // A tick does not stop the timer.
+  await box(app, 2).click();
   await page.clock.runFor(7 * 60_000 + 10_000);
   await step(app, 3).getByRole('button', { name: 'Start 1 min timer' }).click();
+  await box(app, 3).click();
   const up = page.getByRole('dialog', { name: 'Time is up' });
   await page.clock.runFor(51_000);
   await expect(up).toContainText('Tacos, step 2');
@@ -104,33 +148,27 @@ test('two timers that end together both call, and a missed one still shows at it
   await expect(step(app, 3).getByRole('button')).toHaveText('Start 1 min timer');
 });
 
-test('the recipe stays for a reload and for a long wait', async ({ app, page }) => {
+test('the ticks stay for a reload and the recipe for a long wait, and after 4 hours the ticks are gone', async ({ app, page }) => {
   await cook(app);
-  await page.getByRole('checkbox').first().click();
+  await box(app, 1).click();
+  await box(app, 2).click();
   await page.reload();
-  await expect(page.getByRole('checkbox').first()).toBeChecked();
-  await page.clock.runFor(30 * 60_000);
-  await expect(page.locator('.cook')).toBeVisible();
+  await tonight(app);
+  await expect(steps(app).getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await page.clock.fastForward(30 * 60_000);
+  await expect(steps(app)).toBeVisible();
   if (app.isWall) {
-    await page.clock.runFor(31 * 60_000);
+    await page.clock.fastForward(31 * 60_000);
+    await expect(app.sheet()).toHaveCount(0);
     await expect(page.locator('.month')).toBeVisible();
-    return;
   }
   await page.clock.setSystemTime(new Date('2027-01-13T13:00:00-08:00'));
   await page.reload();
-  await expect(page.locator('.month')).toBeVisible();
+  await tonight(app);
+  await expect(steps(app).getByRole('checkbox', { checked: true })).toHaveCount(0);
 });
 
-test('another place ends the cooking', async ({ app, page }) => {
-  await cook(app);
-  if (app.isWall) await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Notes' }).click();
-  else await button(app, 'Close').click();
-  await expect(page.locator('.cook')).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator('.month')).toBeVisible();
-});
-
-test('a reading is checked, corrected and saved, and only then can someone cook', async ({ app, page }) => {
+test('a reading is checked, corrected and saved, and only then the steps show', async ({ app, page }) => {
   await meal(app, 'Chicken and rice');
   // The wall never gets or changes a recipe.
   if (app.isWall) return expect(button(app, /recipe/i)).toHaveCount(0);
@@ -154,16 +192,15 @@ test('a reading is checked, corrected and saved, and only then can someone cook'
   await inSheet(app, 'Close').click();
   await inSheet(app, 'Close').click();
 
-  await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
-  await inSheet(app, 'Chicken and rice').click();
-  await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
-  await button(app, 'Cook').click();
-  await expect(page.getByRole('checkbox')).toHaveText(['6 bone-in chicken thighs', '2 cups long-grain rice', '2 tablespoons olive oil']);
+  await plan(app, 'Thu, Jan 14', 'Chicken and rice');
+  await inSheet(app, 'Ingredients').click();
+  await expect(app.sheet().getByRole('listitem')).toHaveText(['6 bone-in chicken thighs', '2 cups long-grain rice', '2 tablespoons olive oil']);
+  await inSheet(app, 'Instructions').click();
   await step(app, 4).getByRole('button', { name: 'Start 90 min timer' }).click();
   await expect(step(app, 4)).toContainText('1:30:00');
 });
 
-test('a recipe that nobody checked cannot be cooked, and Discard keeps the old one', async ({ app, page }) => {
+test('a recipe that needs a check has no steps yet, and Discard keeps the old one', async ({ app, page }) => {
   if (app.isWall) return;
   await meal(app, 'Tacos');
   await inSheet(app, 'Get recipe again').click();
@@ -177,11 +214,10 @@ test('a recipe that nobody checked cannot be cooked, and Discard keeps the old o
   await inSheet(app, 'Chicken and rice').click();
   await read(app);
   for (let i = 0; i < 3; i++) await inSheet(app, 'Close').click();
-  await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
-  await inSheet(app, 'Chicken and rice').click();
-  await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
+  await plan(app, 'Thu, Jan 14', 'Chicken and rice');
   await expect(inSheet(app, 'Check recipe')).toBeVisible();
-  await expect(inSheet(app, 'Cook')).toHaveCount(0);
+  await expect(steps(app)).toHaveCount(0);
+  await expect(inSheet(app, 'Ingredients')).toHaveCount(0);
 });
 
 test('a page that cannot be read: the pasted text works, and stays after an error', async ({ app, page }) => {
@@ -216,17 +252,16 @@ test('the daily limit says so, and a meal with no link starts with pasted text',
   await expect(app.sheet().last().getByLabel('Paste the recipe here')).toBeVisible();
 });
 
-test('with no connection a person can cook, and cannot get a recipe', async ({ app, context }) => {
+test('with no connection a person can cook and tick, and cannot get a recipe', async ({ app, page, context }) => {
   await app.open();
+  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
   await context.setOffline(true);
-  await tonight(app);
-  await inSheet(app, 'Chicken and rice').click();
-  await tonight(app);
+  await plan(app, 'Thu, Jan 14', 'Chicken and rice');
   if (!app.isWall) await expect(inSheet(app, 'Get recipe')).toBeDisabled();
-  await inSheet(app, 'Tacos').click();
-  await tonight(app);
-  await button(app, 'Cook').click();
-  await expect(step(app, 2)).toContainText('1 pound ground beef');
+  await inSheet(app, 'Close').click();
+  await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
+  await box(app, 2).click();
+  await expect(box(app, 2)).toBeChecked();
 });
 
 const dinners = (app: App) => app.page.getByRole('region', { name: 'Dinners' });
@@ -235,7 +270,7 @@ const paste = async (app: App, text: string) => {
   await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
   await dinners(app).getByRole('button', { name: 'Thu, Jan 14' }).click();
   await app.sheet().getByLabel('What is for dinner?').fill(text);
-  await inSheet(app, 'Add').click();
+  await inSheet(app, 'Save').click();
 };
 
 test('a pasted link becomes a dinner with a name and a recipe, with no other tap', async ({ app, page }) => {
@@ -249,8 +284,8 @@ test('a pasted link becomes a dinner with a name and a recipe, with no other tap
   await page.clock.runFor(2000);
   await expect(day).toHaveText(/Chicken pho$/);
   await day.click();
-  await button(app, 'Cook').click();
-  await expect(page.getByText('From example.com. Not checked')).toBeVisible();
+  await expect(app.sheet().getByText('From example.com. Not checked')).toBeVisible();
+  await expect(step(app, 1)).toBeVisible();
 });
 
 test('a pasted link that needs a person says so, and keeps a name that came with it', async ({ app, page }) => {
@@ -260,8 +295,11 @@ test('a pasted link that needs a person says so, and keeps a name that came with
   const day = dinners(app).getByRole('button', { name: 'Thu, Jan 14' });
   await expect(day).toContainText('Sunday roastCheck the recipe');
   await day.click();
-  await app.sheet().getByLabel('What is for dinner?').fill('https://example.com/blocked');
-  await inSheet(app, 'Add').click();
+  await inSheet(app, 'Remove dinner').click();
+  await day.click();
+  // The link can have its own field.
+  await app.sheet().getByLabel(/Recipe link/).fill('https://example.com/blocked');
+  await inSheet(app, 'Save').click();
   await page.clock.runFor(2000);
   await expect(day).toContainText('BlockedRecipe not read');
 });

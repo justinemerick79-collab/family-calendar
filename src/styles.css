@@ -347,17 +347,19 @@ p.dinner-line { min-height: 0; padding: 0; }
 .recipe-minutes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: var(--quiet); }
 .recipe-minutes input { width: 5rem; color: var(--text); }
 
-/* Cooking: ingredients and all steps. Each step keeps its timer next to its words. */
-.cook-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: calc(var(--gap) * 2); }
-.cook-list, .cook-steps { min-height: 0; overflow-y: auto; }
-.cook-list h2 small { display: inline-block; margin-left: 0.6em; color: var(--quiet); font: 550 1rem Figtree, sans-serif; }
-.cook-list h3 { margin-top: 0.8rem; color: var(--quiet); }
-.cook-list li { display: flex; border-bottom: 2px solid var(--line); }
-.cook-steps li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; align-items: center; gap: 0.4rem var(--gap); padding: 0.9rem 0; border-bottom: 2px solid var(--line); font-size: 1.9rem; }
-.cook-steps p { line-height: 1.3; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
-.cook-number { align-self: start; line-height: 1.3; color: var(--quiet); font-variant-numeric: tabular-nums; }
-.cook-steps button { font-size: 1.2rem; }
-.cook-up { display: flex; align-items: center; gap: var(--gap); font-size: 1.3rem; }
+/* The recipe in the sheet of a dinner. The tabs stay in sight, and a scroll to a step ends below them. */
+.recipe-tabs { position: sticky; z-index: 1; top: -0.5rem; margin: -0.5rem 0; padding: 0.5rem 0; background: var(--panel); }
+.sheet .segmented button { flex: 1; }
+.steps li { display: grid; gap: 0.6rem; padding: 0.8rem 0; border-bottom: 2px solid var(--line); scroll-margin-top: calc(var(--touch) + 1rem); }
+.steps .check { align-items: flex-start; gap: 1rem; padding: 0.2rem 0; border-radius: 0.6rem; font-size: 1.55rem; font-weight: 450; line-height: 1.35; }
+.steps .box { font-size: 1.2rem; }
+.steps b { font-weight: 800; }
+.steps .check[aria-checked='true'] .text { text-decoration: none; }
+.steps .check[aria-checked='true'] b { font-weight: 600; }
+.step-start, .timer-step, .step-up { justify-self: start; margin-left: 2.9rem; }
+.step-up { display: flex; align-items: center; gap: var(--gap); font-size: 1.3rem; }
+.ingredients h3 { margin: 1rem 0 0.2rem; color: var(--quiet); }
+.ingredients li p { padding: 0.7rem 0; border-bottom: 2px solid var(--line); font-size: 1.4rem; overflow-wrap: anywhere; }
 .timer-step { display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 1.2rem 0.5rem 0.6rem; border-radius: 28px; }
 .timer-step .timer-face { width: 96px; height: 96px; }
 .timer-step .timer-digits { font-size: 2.4rem; }
@@ -479,8 +481,6 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .weather-more { display: flex; flex-wrap: wrap; gap: 0 0.8em; }
   .rail button { font-size: 0.8rem; }
   .clock, .timer-digits { font-size: 3.6rem; }
-  .cook-steps li { font-size: 1.5rem; }
-  .cook-steps button { font-size: 1.05rem; }
   .timer-step .timer-face { width: 56px; height: 56px; }
   .timer-step .timer-digits { font-size: 1.6rem; }
   .timer-small .timer-face { width: 76px; height: 76px; }
@@ -541,25 +541,13 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   /* Above the bottom bar, side by side. Many timers scroll sideways. */
   .timers, .timers:has(:nth-child(2)) { position: fixed; z-index: 1; right: var(--gap); bottom: calc(68px + var(--gap) + env(safe-area-inset-bottom)); max-width: calc(100% - 2 * var(--gap)); display: flex; margin: 0; overflow-x: auto; }
   .timer-small { flex: none; width: auto; max-width: 9rem; padding: 0.4rem 0.6rem; flex-direction: column; gap: 0.2rem; background: var(--panel); border: 2px solid var(--line); }
+  /* They would cover the words of a form or a step. A step shows its own timer. */
+  body:has(.overlay.panel) .timers { display: none; }
   .timers:has(:nth-child(2)) .timer-face { width: 40px; height: 40px; }
   .timers:has(:nth-child(2)) .timer-digits { font-size: 1rem; }
 
-  /* Cooking has the full screen, and is one list. The timers have a bar at the bottom, below the list. */
-  .layout[data-section='cook'] { padding: 0; }
-  .layout[data-section='cook'] .rail { display: none; }
-  .layout[data-section='cook'] .timers { right: 0; bottom: 0; width: 100%; max-width: none; height: calc(4.6rem + env(safe-area-inset-bottom)); padding: 0.5rem var(--gap) calc(0.5rem + env(safe-area-inset-bottom)); background: var(--panel); border-top: 2px solid var(--line); }
-  .layout[data-section='cook'] .timer-small { flex-direction: row; max-width: none; gap: 0.6rem; }
-  .layout[data-section='cook'] .timer-small .timer-face { width: 36px; height: 36px; }
-  .layout[data-section='cook'] .timer-digits { text-align: left; }
-  .cook { height: 100dvh; padding-bottom: 0; }
-  .layout:has(.timers) .cook { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
-  .cook .toolbar h1 { flex: 1; min-width: 0; order: 1; flex-basis: 100%; white-space: normal; }
-  .cook .toolbar button { margin-left: auto; }
-  .cook-body { display: block; overflow-y: auto; padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom)); }
-  .cook-list, .cook-steps { overflow: visible; }
-  .cook-steps { margin-top: 1.4rem; }
-  .cook-steps li { grid-template-columns: 1.3em minmax(0, 1fr); font-size: 1.3rem; }
-  .cook-steps li > :nth-child(3) { grid-column: 2; justify-self: start; }
+  .steps .check { font-size: 1.3rem; }
+  .ingredients li p { font-size: 1.2rem; }
 
   .panel > .sheet { width: 100%; border-radius: 0; }
   .sheet > header h2 { font-size: 1.7rem; }

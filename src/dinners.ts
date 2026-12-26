@@ -32,14 +32,6 @@ export const matching = (meals: Meal[], typed: string) => meals.filter((m) => !m
 /** A meal that got a new name has it on all its dinners. */
 export const dinnerName = (dinner: Dinner, meals: Meal[]) => meals.find((m) => m.id === dinner.mealId)?.name ?? dinner.name;
 
-/** The change that moves a dinner. If the new day has one already, the two change places. */
-export function moved(dinners: Map<Day, Dinner>, from: Day, to: Day): { save: Dinner[]; remove: Day[] } {
-  const [dinner, other] = [dinners.get(from), dinners.get(to)];
-  if (!dinner || from === to) return { save: [], remove: [] };
-  const on = (d: Dinner, day: Day) => ({ ...d, id: day, day });
-  return other ? { save: [on(dinner, to), on(other, from)], remove: [] } : { save: [on(dinner, to)], remove: [from] };
-}
-
 /** The link to save, or null if it is not a web page. Other kinds, such as `javascript:`, could run code in the app. */
 export function readLink(text: string): string | null {
   const link = text.trim();

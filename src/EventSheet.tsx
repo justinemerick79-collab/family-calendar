@@ -3,9 +3,12 @@ import type { CalEvent, Repeat } from '../functions/src/types';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
 import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
+import { DinnerFields, saveDinner } from './DinnerPlan';
 import { PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
 import { Sheet } from './Sheet';
+import type { Dinners } from './useDinners';
+import type { Recipes } from './useRecipes';
 
 interface Props {
   backend: Backend;
@@ -14,6 +17,11 @@ interface Props {
   /** null = add a new event on `day`. */
   event: CalEvent | null;
   day: Day;
+  today: Day;
+  /** A new item starts as a dinner. A person can change it to an event, and back. */
+  asDinner: boolean;
+  plan: Dinners;
+  recipes: Recipes;
   onClose: () => void;
   /** After a save, with the people of the event. */
   onChanged: (people?: string[]) => void;
@@ -28,9 +36,11 @@ const newId = () => crypto.randomUUID().replaceAll('-', '');
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, event, day, onClose, onChanged }: Props) {
+export function EventSheet({ backend, online, categories, event, day, today, asDinner, plan, recipes, onClose, onChanged }: Props) {
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date())));
+  const [isDinner, setIsDinner] = useState(asDinner);
+  const [link, setLink] = useState('');
   // Set when the whole series is being edited.
   const [series, setSeries] = useState<CalEvent | null>(null);
   const [id] = useState(() => event?.id ?? newId());
@@ -77,6 +87,35 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
 
   const alert = error && <p className="banner" role="alert">{error}</p>;
 
+  const what = !event && (
+    <div className="group segmented" role="group" aria-label="What to add">
+      {([['Event', false], ['Dinner', true]] as const).map(([label, value]) => (
+        <button key={label} aria-pressed={isDinner === value} disabled={busy} onClick={() => { setIsDinner(value); setError(''); }}>{label}</button>
+      ))}
+    </div>
+  );
+  if (step === 'form' && isDinner) {
+    const chosen = { day: form.startDay, plan, name: form.title, link };
+    return (
+      <Sheet
+        key="panel"
+        title="New dinner"
+        onClose={onClose}
+        action={<button className="primary" disabled={!plan.dinners} onClick={() => {
+          const problem = saveDinner({ ...chosen, today, recipes, online });
+          if (problem) setError(problem);
+          else onClose();
+        }}>Save</button>}
+      >
+        {what}
+        {alert}
+        <div className="field" role="group" aria-label="Day">Day
+          <div className="when-row"><DateField label="Day" value={form.startDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} /></div>
+        </div>
+        <DinnerFields {...chosen} onName={(title) => setForm({ ...form, title })} onLink={setLink} />
+      </Sheet>
+    );
+  }
   if (step === 'form') {
     return (
       <Sheet
@@ -85,6 +124,7 @@ export function EventSheet({ backend, online, categories, event, day, onClose, o
         onClose={onClose}
         action={<button className="primary" disabled={busy || !online} onClick={save}>{busy ? 'Saving…' : online ? 'Save' : 'Offline'}</button>}
       >
+        {what}
         {alert}
         <FormFields form={form} setForm={setForm} categories={categories} isSeries={Boolean(series)} isOccurrence={Boolean(event?.seriesId && !series)} />
       </Sheet>

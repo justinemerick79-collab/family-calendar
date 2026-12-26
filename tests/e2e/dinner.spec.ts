@@ -11,7 +11,7 @@ const start = async (app: App) => {
 };
 const add = async (app: App, name: string) => {
   await app.sheet().getByLabel('What is for dinner?').fill(name);
-  await press(app, 'Add');
+  await press(app, 'Save');
   await expect(app.sheet()).toHaveCount(0);
 };
 const meals = async (app: App) => {
@@ -19,10 +19,19 @@ const meals = async (app: App) => {
   return app.sheet().last();
 };
 
+const remove = async (app: App) => {
+  await press(app, 'Remove dinner');
+  await expect(app.sheet()).toHaveCount(0);
+};
+
 test('tonight is under Today, and a new name is saved as a meal', async ({ app, page }) => {
   await app.open();
   await expect(line(app)).toHaveText('Dinner: Tacos');
   await line(app).click();
+  await remove(app);
+  await expect(line(app)).toHaveText('Dinner: not planned');
+  await line(app).click();
+  await expect(app.sheet().getByRole('button', { name: 'Dinner', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await add(app, 'Lasagna');
   await expect(line(app)).toHaveText('Dinner: Lasagna');
   await place(app, 'Dinner');
@@ -31,12 +40,16 @@ test('tonight is under Today, and a new name is saved as a meal', async ({ app, 
   await expect(page.getByRole('region', { name: 'Dinners' }).locator('button')).toHaveCount(14);
 });
 
-test('a saved meal takes two taps, shows on the day sheet, and typing makes the choices fewer', async ({ app }) => {
+test('a saved meal takes no typing, shows on the day sheet, and typing makes the choices fewer', async ({ app }) => {
   await start(app);
   await row(app, 'Thu, Jan 14').click();
   await app.sheet().getByLabel('What is for dinner?').fill('CHI');
   await expect(app.sheet().getByRole('group', { name: 'Choices' }).getByRole('button')).toHaveText(['Leftovers', 'Eating out', 'Chicken and rice']);
   await press(app, 'Chicken and rice');
+  await expect(app.sheet().getByLabel('What is for dinner?')).toHaveValue('Chicken and rice');
+  // A saved meal has its link already.
+  await expect(app.sheet().getByLabel(/Recipe link/)).toHaveCount(0);
+  await press(app, 'Save');
   await expect(row(app, 'Thu, Jan 14')).toContainText('Chicken and rice');
   await place(app, 'Calendar');
   await app.day('Thursday, January 14').click();
@@ -59,25 +72,52 @@ test('the same name makes no second meal, and a fixed choice makes none', async 
   await expect((await meals(app)).locator('.options button')).toHaveText(['Chicken and rice', 'Pizza', 'Tacos']);
 });
 
-test('a dinner moves to an empty day, and changes places with another', async ({ app }) => {
-  await start(app);
-  await row(app, 'Today').click();
-  await press(app, 'Move');
-  await app.sheet().getByRole('button', { name: 'Thursday, January 14' }).click();
-  await expect(row(app, 'Today')).toContainText('Not planned');
-  await expect(line(app)).toHaveText('Dinner: not planned');
-  await row(app, 'Thu, Jan 14').click();
-  await press(app, 'Move');
-  await expect(app.sheet().getByRole('button', { name: 'Friday, January 15' })).toContainText('Swaps with Pizza');
-  await app.sheet().getByRole('button', { name: 'Friday, January 15' }).click();
+test('"+ Add" can plan a dinner, says what it replaces, and makes no event', async ({ app, page }) => {
+  await app.open();
+  const friday = app.day('Friday, January 15');
+  const before = await friday.getAttribute('aria-label');
+  await friday.click();
+  await press(app, '+ Add');
+  const sheet = app.sheet();
+  await sheet.getByLabel('Title').fill('Taco');
+  await press(app, 'Dinner');
+  await expect(sheet.getByLabel('What is for dinner?')).toHaveValue('Taco');
+  await expect(sheet.getByLabel(/^(Starts|Repeats|Place|Notes)/)).toHaveCount(0);
+  await expect(sheet.getByText('Replaces Pizza')).toBeVisible();
+  await press(app, 'Tacos');
+  await press(app, 'Event');
+  await expect(sheet.getByLabel('Title')).toHaveValue('Tacos');
+  await press(app, 'Dinner');
+  await press(app, 'Save');
+  await expect(sheet).toHaveCount(0);
+  await expect(friday).toHaveAttribute('aria-label', before!);
+  await place(app, 'Dinner');
   await expect(row(app, 'Fri, Jan 15')).toContainText('Tacos');
-  await expect(row(app, 'Thu, Jan 14')).toContainText('Pizza');
+  // An event that exists stays an event.
+  await place(app, 'Calendar');
+  await page.locator('.chip:visible').first().click();
+  await expect(app.sheet().getByRole('button', { name: 'Dinner', exact: true })).toHaveCount(0);
 });
 
-test('Clear can be undone, and the bar is in sight', async ({ app, page }) => {
+test('the form wants a name and a safe link, and Leftovers shows only its name', async ({ app }) => {
+  await start(app);
+  await row(app, 'Thu, Jan 14').click();
+  await press(app, 'Save');
+  await expect(app.sheet().getByRole('alert')).toContainText('Write what is for dinner');
+  await app.sheet().getByLabel('What is for dinner?').fill('Soup');
+  await app.sheet().getByLabel(/Recipe link/).fill('javascript:alert(1)');
+  await press(app, 'Save');
+  await expect(app.sheet().getByRole('alert')).toContainText('https');
+  await press(app, 'Close');
+  await row(app, 'Sat, Jan 16').click();
+  await expect(app.sheet().getByRole('heading', { name: 'Leftovers' })).toBeVisible();
+  await expect(app.sheet().getByRole('button')).toHaveText(['Close', '']);
+});
+
+test('Remove can be undone, and the bar is in sight', async ({ app, page }) => {
   await start(app);
   await row(app, 'Today').click();
-  await press(app, 'Clear');
+  await remove(app);
   await expect(row(app, 'Today')).toContainText('Not planned');
   const undo = page.getByRole('button', { name: 'Undo', exact: true });
   expect(await undo.evaluate((el) => {
@@ -135,7 +175,13 @@ test('dinner is there for one person, with no connection, and after midnight', a
   await expect(line(app)).toHaveText('Dinner: Tacos');
   await context.setOffline(true);
   await line(app).click();
+  await remove(app);
+  await line(app).click();
   await press(app, 'Pizza');
+  await press(app, 'Event');
+  await expect(app.sheet().getByRole('button', { name: 'Offline' })).toBeDisabled();
+  await press(app, 'Dinner');
+  await press(app, 'Save');
   await expect(line(app)).toHaveText('Dinner: Pizza');
   await context.setOffline(false);
   await page.clock.setSystemTime(new Date('2027-01-15T00:01:00-08:00'));

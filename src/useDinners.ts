@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Backend } from './backend';
 import type { Day } from './dates';
-import { dinnersFrom, FIXED_CHOICES, linkIn, moved, nameFromLink, sameName, type Dinner, type Meal } from './dinners';
+import { dinnersFrom, FIXED_CHOICES, linkIn, nameFromLink, sameName, type Dinner, type Meal } from './dinners';
 import { newItemId } from './lists';
 import { useList } from './useList';
 
@@ -46,10 +46,6 @@ export function useDinners(backend: Backend, today: Day) {
       else if (meal.removed) run(backend.changeItem('meals', id, { removed: false }));
       plan(day, id, meal?.name ?? name);
       return undefined;
-    },
-    move(from: Day, to: Day) {
-      const { save, remove } = moved(dinners ?? new Map(), from, to);
-      run(backend.saveDinners(save, remove));
     },
     clear: (day: Day) => run(backend.saveDinners([], [day])),
     putBack: (dinner: Dinner) => run(backend.saveDinners([dinner], [])),

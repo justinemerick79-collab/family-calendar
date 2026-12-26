@@ -89,8 +89,9 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 ## Dinner (`DinnerPlan.tsx`)
 
 - One line under "Today", above the events, and at the top of a day's sheet. It shows in each person's view. Month and week have no dinners (owner, 2026-12-22).
-- The "Dinner" page has 14 days, today first: two columns of one week, or one column on a phone. A tap on a day opens its sheet.
-- A dinner has no category color, because it is not an event. "Move" says "Swaps with …" before the tap. "Clear" has an Undo bar.
+- The "Dinner" page has 14 days, today first: two columns of one week, or one column on a phone. A tap on a day opens its dinner, or the form for a new one.
+- A dinner has no category color, because it is not an event. The trash can takes it off the day, with an Undo bar. The owner declined "Move" and "Clear" (2026-12-25).
+- The form for a new item has "Event / Dinner" at the top. A dinner has only a day, a name or a link, and the saved meals. A tap on a meal fills in the name, and "Save" plans it.
 
 ## Timer (`Timer.tsx`)
 
@@ -100,11 +101,13 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - "Time is up" is the only pop-out that opens by itself. It closes after one minute. If two timers end together, they show one after the other.
 - Several timers can run (owner, 2026-12-25). Two or more are smaller and share the width. A timer from a recipe has the name of its step.
 
-## Cooking (`CookView.tsx`)
+## Recipe (`RecipeView.tsx`)
 
-- One list: the ingredients with ticks, then all steps with numbers. The owner declined one step at a time with "Next" (2026-12-25).
-- A step with a time has "Start 20 min timer". Then its disc and time are in the same place, next to the words. A tap opens the controls.
-- On a phone the view has the full screen, and the running timers have a bar at the bottom, so a timer stays in sight when its step does not.
+- It is in the pop-out of its dinner, with the tabs "Instructions" (always first) and "Ingredients". The owner declined a "Cook" button and a large view (2026-12-25).
+- All steps are in one list. The owner declined one step at a time with "Next". The ingredients have no check boxes.
+- A tick fades the step and brings the next open one below the tabs. The words of a step have normal weight, so the bold ingredients stand out.
+- A step with a time has "Start 20 min timer" below its words. Then its disc and time are in the same place. A tap opens the controls.
+- On a phone a panel hides the floating timers, because they would cover its words. They still ring.
 
 ## Lists
 

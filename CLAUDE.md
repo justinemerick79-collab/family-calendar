@@ -111,7 +111,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly
   reward and its price in stars, from that week on, until a newer one. On screen it is always "reward", never "goal"; it can be empty. The wall hides the parent's buttons; that is not a lock.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
-  so a day has one dinner. `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
+  so a day has one dinner. A new dinner is made in the form for a new event, with "Event / Dinner" at the top (owner, 2026-12-25). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
 - Recipes: `readRecipe` in `functions/src/index.ts` sends the link or the pasted text to Claude Opus (owner's choice, 2026-12-22), and nothing else.
   Each reading costs money (about 6 to 15 cents), so only a tap starts one, 10 a day at most (`recipeUse/{day}`), with no automatic second try.
@@ -121,8 +121,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The function saves a recipe as `recipes/{meal}` by itself (`checkedAt: 0`, "Not checked" while cooking). If a line has a mark, or there is a recipe
   already, it waits in `recipeDrafts/{meal}` until a parent saves it (`needsCheck`). Only a saved recipe can be cooked. The wall only cooks.
 - A meal from a link gets a name from the link, then from the reader. `autoName` on the meal allows this; a name that a person typed always stays.
-- The cooking view is one list with all steps, not one step at a time (owner, 2026-12-25). A step says "Time is up" until a person clears it.
-- While someone cooks (`src/CookView.tsx`, the place in `src/cooking.ts`), the wall waits 60 minutes before it goes back, and automatic updates wait.
+- The recipe is in the pop-out of the dinner (`src/RecipeView.tsx`), with the tabs "Instructions" and "Ingredients". There is no "Cook" button and no large view (owner, 2026-12-25).
+  It is one list with all steps, not one step at a time. A tick scrolls to the next open step. The ticks are in `src/cooking.ts`, on this device, for 4 hours.
+  A step says "Time is up" until a person clears it. `src/ingredients.ts` (pure, no AI) finds the ingredient words, which are bold.
+- While a dinner is open, the wall waits 60 minutes before it goes back, and automatic updates wait.
   Tests use the made-up reader in `demo.ts`, so QA never costs money.
 - Weather: it comes from Open-Meteo.com (owner's choice, 2026-12-25), with no key and no function: each device asks it directly. All rules are in
   `src/forecast.ts` (pure): it checks the answer, and old weather never looks new. The town is in Firestore `settings/weather`, rounded to about 1 km. It is **never**
