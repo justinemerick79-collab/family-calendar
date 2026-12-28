@@ -6,6 +6,7 @@ import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
 import { readNight, type Night } from './night';
+import { routineRecord } from './routines';
 import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
 
 /** Made-up events in memory, for checking screens without signing in: `npm run dev`, then open /?demo. */
@@ -82,6 +83,7 @@ const READ: ReadRecipe = {
   ],
 };
 
+const steps = (...texts: string[]) => texts.map((text, i) => ({ id: `s${i + 1}`, text, picture: '' }));
 const lists: { [N in ListName]: Lists[N][] } = {
   grocery: ['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
   chores: [
@@ -91,6 +93,10 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'c3', text: 'Fix the gate latch', people: ['sam'], when: 'once', date: null, createdAt: 3 },
     { id: 'c4', text: 'Set the table', people: ['alex', 'sam'], when: 'days', days: EVERY_DAY, part: 'evening', from: week, createdAt: 4 },
     { id: 'c5', text: 'Return the library books', people: ['alex'], when: 'once', date: addDays(today, -1), stars: 2, createdAt: 5 },
+  ],
+  routines: [
+    { id: 'r1', people: ['alex'], part: 'morning', days: EVERY_DAY, stars: 1, createdAt: 1, steps: steps('Make the bed', 'Get dressed', 'Eat breakfast', 'Brush teeth', 'Pack the backpack') },
+    { id: 'r2', people: ['alex'], part: 'evening', days: EVERY_DAY, stars: 1, createdAt: 2, steps: steps('Take a bath', 'Put on pajamas', 'Brush teeth', 'Read together') },
   ],
   goals: [{ id: `alex_${choreWeek(today)}`, personId: 'alex', from: choreWeek(today), stars: 5, reward: 'Pick the movie', paused: false }],
   people: [
@@ -133,6 +139,7 @@ const earlier = (id: string, choreId: string, day: Day, text: string, state: Cho
   ({ id, choreId, person: 'alex', by: ['alex'], due: day, doneOn: day, state, stars: 1, text, at: toDate(day).getTime() });
 let log = [-2, -1].map((n) => addDays(today, n)).map((day) => earlier(`c1_alex_${day}`, 'c1', day, 'Feed the cat'));
 log.push(earlier('bonus1', '', addDays(today, -1), 'Helped a friend', 'bonus'));
+log.push({ ...routineRecord(lists.routines[0]!, 'alex', today), at: 0, checked: { s1: true, s2: true } });
 const dinnerOn = (n: number, mealId: string, name: string): Dinner => ({ id: addDays(today, n), day: addDays(today, n), mealId, name });
 let dinners = [dinnerOn(-1, 'm3', 'Chicken and rice'), dinnerOn(0, 'm1', 'Tacos'), dinnerOn(2, 'm2', 'Pizza'), dinnerOn(3, '', 'Leftovers')];
 let notifyDinners: ((dinners: Dinner[]) => void) | undefined;
@@ -208,6 +215,15 @@ export const demo: Backend = {
     log = [...log.filter((r) => r.id !== record.id), record];
     notifyLog?.(log);
     if (once) finish(record.choreId, (by) => (by[record.person] = record.doneOn));
+  },
+  async saveSteps(record, steps) {
+    const checked = { ...log.find((r) => r.id === record.id)?.checked };
+    for (const [step, done] of Object.entries(steps)) {
+      if (done) checked[step] = true;
+      else delete checked[step];
+    }
+    log = [...log.filter((r) => r.id !== record.id), { ...record, checked }];
+    notifyLog?.(log);
   },
   async removeRecord({ id, person, choreId }, once) {
     log = log.filter((r) => r.id !== id);

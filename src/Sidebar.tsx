@@ -12,7 +12,7 @@ import type { Dinners } from './useDinners';
 import type { FamilyWeather } from './useWeather';
 import { Weather } from './Weather';
 
-export const LISTS = [['grocery', 'Groceries'], ['chores', 'Chores'], ['notes', 'Notes']] as const;
+export const LISTS = [['grocery', 'Groceries'], ['chores', 'Tasks'], ['notes', 'Notes']] as const;
 
 interface Props {
   backend: Backend;

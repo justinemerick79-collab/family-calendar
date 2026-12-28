@@ -2,19 +2,28 @@ import { useContext, type CSSProperties, type ReactNode } from 'react';
 import { ANYONE, isLater, PARTS, type Turn } from './chores';
 import type { Person } from './lists';
 import { Badge, PeopleContext } from './People';
+import { RoutineCard } from './RoutineCard';
+import { isNow, type Routine, type RoutineTurn } from './routines';
 import { starCount } from './StarSheet';
 
-/** The chores of one person, or of anyone. `children` is the row with the stars. */
-export function ChoreGroup({ person, turns, now, hasTitle, hasStars, fold, onFold, onTap, onEdit, children }: {
-  person: Person | null; turns: Turn[]; now: Date;
+const PARTS_OF_DAY: Routine['part'][] = ['morning', 'afternoon', 'evening'];
+
+/** The routines and chores of one person, or the chores for anyone. `children` is the row with the stars. */
+export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle, hasStars, fold, onFold, onTap, onEdit, onCheck, onOpen, onRoutine, children }: {
+  person: Person | null; turns: Turn[]; routines: RoutineTurn[]; now: Date;
+  /** True if the family has routines. Then the chores have a title too. */
+  hasRoutines: boolean;
   /** False while the household has no people: then there is only one group. */
   hasTitle: boolean;
   hasStars: boolean;
   fold: 'never' | 'open' | 'closed'; onFold: (closed: boolean) => void;
-  onTap: (turn: Turn) => void; onEdit: (turn: Turn) => void; children: ReactNode;
+  onTap: (turn: Turn) => void; onEdit: (turn: Turn) => void;
+  onCheck: (turn: RoutineTurn, step: string, done: boolean) => void; onOpen: () => void; onRoutine: (turns: RoutineTurn[]) => void; children: ReactNode;
 }) {
   const name = person?.name ?? 'Anyone';
-  const done = turns.filter((t) => t.done).length;
+  // What is due now. A routine for later, or one from this morning, is not counted.
+  const due = [...turns, ...routines.filter((r) => isNow(r, now)).flatMap((r) => r.steps)];
+  const done = due.filter((t) => t.done).length;
   const current = turns.filter((t) => !isLater(t, now));
   const later = turns.filter((t) => isLater(t, now));
   const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} stars={hasStars ? t.chore.stars : 1} onTap={() => onTap(t)} onEdit={() => onEdit(t)} />)}</ul>;
@@ -26,16 +35,21 @@ export function ChoreGroup({ person, turns, now, hasTitle, hasStars, fold, onFol
           {fold === 'never' ? (
             <>
               <span>{name}</span>{' '}
-              {turns.length ? <small className="meter" style={{ '--done': `${(100 * done) / turns.length}%` } as CSSProperties}>{done} of {turns.length}</small> : <small>No chores today</small>}
+              {due.length ? <small className="meter" style={{ '--done': `${(100 * done) / due.length}%` } as CSSProperties}>{done} of {due.length}</small> : <small>{routines.length ? 'Nothing due now' : 'No tasks today'}</small>}
             </>
           ) : (
-            <button aria-expanded={fold === 'open'} onClick={() => onFold(fold === 'open')}>{name}: all done<small aria-hidden="true">{fold === 'open' ? '▲' : '▼'}</small></button>
+            <button aria-expanded={fold === 'open'} onClick={() => onFold(fold === 'open')}>{name}: {routines.every((r) => r.full) ? 'all done' : 'done for now'}<small aria-hidden="true">{fold === 'open' ? '▲' : '▼'}</small></button>
           )}
         </h3>
       )}
       {children}
       {!(fold === 'closed' && hasTitle) && (
         <>
+          {PARTS_OF_DAY.map((part) => {
+            const these = routines.filter((r) => r.routine.part === part);
+            return these.length > 0 && <RoutineCard key={part} turns={these} now={now} onCheck={onCheck} onOpen={onOpen} onEdit={() => onRoutine(these)} />;
+          })}
+          {hasRoutines && turns.length > 0 && <h4 className="title">Chores</h4>}
           {current.length > 0 && rows(current)}
           {later.length > 0 && <><h4>Later today</h4>{rows(later)}</>}
         </>

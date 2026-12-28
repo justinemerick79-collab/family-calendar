@@ -122,6 +122,11 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Chores: all rules are in `src/chores.ts` (pure). Each finished or skipped date is a record in Firestore `choreLog`, with an ID made
   from chore, person and date, so two devices cannot count it twice. Nothing is reset by a scheduled job. A one-time chore also keeps
   `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
+- On the screen, "tasks" are routines and chores together (owner, 2026-12-27). In the code the list is still `chores`.
+- Routines: all rules are in `src/routines.ts` (pure), the data in Firestore `routines`. A routine is steps in order, for one part of the day, and is **never overdue**.
+  Each person and day has one record in `choreLog` with `state: 'routine'`: the checked steps, the steps it needs, and its stars, which count only when all are done.
+  `saveSteps` changes single checks, so two devices can each add one. A finished routine keeps its record when a parent changes the steps; the others get the new steps.
+- A step gets a drawing from its words (`src/pictures.ts`), or its first letter. The drawings are our own (`src/StepPicture.tsx`), with the colors of `.art`.
 - Stars: all sums are in `src/stars.ts` (pure), counted from `choreLog` and never saved as a total. A check saves its stars, so changing a
   chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly
   reward and its price in stars, from that week on, until a newer one. On screen it is always "reward", never "goal"; it can be empty. The wall hides the parent's buttons; that is not a lock.

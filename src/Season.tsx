@@ -105,7 +105,7 @@ export function SeasonArt({ season, place }: { season: Season | null; place: 'ti
       <div>
         {[...row.slice(first), ...row.slice(0, first)].map((item, i) => {
           const [name, turn, size] = typeof item === 'string' ? [item, 0, 0.9] : item;
-          return <svg key={i} viewBox="0 0 64 64" style={{ '--size': size, rotate: `${turn}deg` } as CSSProperties}>{DRAWINGS[name]}</svg>;
+          return <svg key={i} className="art" viewBox="0 0 64 64" style={{ '--size': size, rotate: `${turn}deg` } as CSSProperties}>{DRAWINGS[name]}</svg>;
         })}
       </div>
     </div>

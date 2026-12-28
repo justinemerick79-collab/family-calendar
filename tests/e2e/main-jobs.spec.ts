@@ -59,7 +59,7 @@ test('checks off and clears a grocery', async ({ app, page }) => {
 
 test('finishes a daily chore, which comes back the next day', async ({ app, page }) => {
   await app.open();
-  await app.openList('Chores');
+  await app.openList('Tasks');
   const cat = page.getByRole('checkbox', { name: /Feed the cat/ });
   await cat.click();
   await expect(cat).toBeChecked();

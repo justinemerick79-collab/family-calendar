@@ -19,7 +19,7 @@ test('the sidebar closes, and the time and weather move next to the title', asyn
 
   await page.reload();
   await expect(title.locator('.clock')).toBeVisible();
-  for (const place of ['Dinner', 'Chores']) {
+  for (const place of ['Dinner', 'Tasks']) {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: place }).click();
     await expect(title.locator('.clock')).toBeVisible();
   }

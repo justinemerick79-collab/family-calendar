@@ -24,8 +24,10 @@ It uses the main sentence rules of ASD-STE100 Simplified Technical English. It d
 | series | A repeating event, all dates | recurrence, chain |
 | occurrence (code), "just this one" (app) | One date of a series | instance |
 | category | The named color of an event | tag, label, type |
-| list | Groceries, chores or notes | module, widget |
-| item | One line in a list | task, entry |
+| list | Groceries, tasks or notes | module, widget |
+| item | One line in a list | entry |
+| task | A routine or a chore, on the screen | to-do, activity |
+| routine, step | Steps in order for a part of the day, and one of them | checklist |
 | wall | The touchscreen on the wall | kiosk, display, device |
 | phone | A phone of the family | mobile |
 | sheet | A dialog | modal, popup |
@@ -47,7 +49,7 @@ It uses the main sentence rules of ASD-STE100 Simplified Technical English. It d
 
 ## Words in the app
 
-- A button is a verb of one to three words: Save, Add chore, Delete whole series.
+- A button is a verb of one to three words: Save, Add task, Delete whole series.
 - An error says what happened and what to do, in 12 words or fewer when possible.
 - Use sentence case. Do not use capital letters for a full label.
 - Do not explain a screen with a paragraph. Make the screen clear.

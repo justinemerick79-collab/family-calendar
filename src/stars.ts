@@ -1,5 +1,6 @@
 import type { ChoreRecord } from './chores';
 import { addDays, daysFrom, type Day } from './dates';
+import { isFull } from './routines';
 
 /** A child's weekly reward and its price in stars, from one Monday on, until a newer one starts. So an old week keeps the goal that it had. */
 export interface Goal {
@@ -24,7 +25,7 @@ export const goalFor = (goals: Goal[], person: string, week: Day): Goal | undefi
 /** What gave this child stars in the week, newest first. */
 export const starLines = (records: ChoreRecord[], person: string, week: Day) =>
   records
-    .filter((r) => (r.state === 'done' || r.state === 'bonus') && r.by.includes(person) && (r.stars ?? 0) > 0 && week <= r.doneOn && r.doneOn < addDays(week, 7))
+    .filter((r) => (r.state === 'done' || r.state === 'bonus' || (r.state === 'routine' && isFull(r))) && r.by.includes(person) && (r.stars ?? 0) > 0 && week <= r.doneOn && r.doneOn < addDays(week, 7))
     .sort((a, b) => b.at - a.at);
 
 /** Always counted from the records. A saved total could become wrong. */

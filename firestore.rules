@@ -21,7 +21,11 @@ service cloud.firestore {
     match /chores/{id} {
       allow read, write: if isFamily();
     }
-    // Each finished or skipped date of a chore.
+    // Steps in a fixed order, for a part of the day.
+    match /routines/{id} {
+      allow read, write: if isFamily();
+    }
+    // Each finished or skipped date of a chore, and each day of a routine.
     match /choreLog/{id} {
       allow read, write: if isFamily();
     }

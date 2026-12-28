@@ -13,7 +13,7 @@ export class App {
   }
 
   /** Phones show one part at a time, from the bottom bar. The wall has tabs in the sidebar. */
-  async openList(name: 'Groceries' | 'Chores' | 'Notes') {
+  async openList(name: 'Groceries' | 'Tasks' | 'Notes') {
     const place = this.isWall ? this.page.getByRole('group', { name: 'Lists' }) : this.page.getByRole('navigation', { name: 'Sections' });
     await place.getByRole('button', { name }).click();
   }

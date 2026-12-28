@@ -24,6 +24,8 @@ export interface Backend {
   watchChoreLog(since: Day, onChange: (records: ChoreRecord[]) => void, onError: (message: string) => void): () => void;
   /** `once` = the record is for a one-time chore, which is marked too: both or neither. */
   saveRecord(record: ChoreRecord, once: boolean): Promise<void>;
+  /** Changes only the given steps of a routine's record, so that two devices can each check one. `record` has no checks. */
+  saveSteps(record: ChoreRecord, steps: Record<string, boolean>): Promise<void>;
   removeRecord(record: Pick<ChoreRecord, 'id' | 'person' | 'choreId'>, once: boolean): Promise<void>;
   watchDinners(since: Day, onChange: (dinners: Dinner[]) => void, onError: (message: string) => void): () => void;
   /** All or nothing, so that a dinner that moves cannot get lost halfway. */

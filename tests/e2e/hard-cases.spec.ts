@@ -116,16 +116,24 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   await check('meal');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  for (const list of ['Groceries', 'Chores', 'Notes'] as const) {
+  for (const list of ['Groceries', 'Tasks', 'Notes'] as const) {
     await app.openList(list);
     await check(list);
-    if (list !== 'Chores') continue;
-    await page.getByRole('button', { name: 'Add chore' }).click();
+    if (list !== 'Tasks') continue;
+    await page.getByRole('button', { name: 'Add task' }).click();
     await app.sheet().getByRole('button', { name: 'On days' }).click();
     await check('chore form');
+    await app.sheet().getByRole('button', { name: 'Routine', exact: true }).click();
+    await app.sheet().getByRole('button', { name: 'Alex' }).click();
+    for (const step of ['Zzz', 'Put on the shoes that stand next to the door of the garage']) {
+      await app.sheet().getByLabel('Add a step').fill(step);
+      await app.sheet().getByRole('button', { name: 'Add', exact: true }).click();
+    }
+    await app.sheet().getByRole('button', { name: 'Change Zzz' }).click();
+    await check('routine form');
     await app.sheet().getByRole('button', { name: 'Close' }).click();
-    await page.getByRole('button', { name: 'All chores' }).click();
-    await check('all chores');
+    await page.getByRole('button', { name: 'All tasks' }).click();
+    await check('all tasks');
     await app.sheet().getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: /^Stars/ }).click();
     if (!app.isWall) await app.sheet().getByRole('button', { name: 'Change reward' }).click();

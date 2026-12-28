@@ -63,6 +63,10 @@
   --person-1: #c04442; --person-2: #a56205; --person-3: #2e8216; --person-4: #0f8076;
   --person-5: #0378b0; --person-6: #5b68d0; --person-7: #8b57be; --person-8: #b54481;
 
+  /* The drawings of the season and of the steps. The line has a little of the color of the rail. */
+  --ink: color-mix(in srgb, var(--rail) 22%, #1d1420);
+  --orange: #ea8a3a; --red: #d04a40; --yellow: #efbd4b; --green: #55a262; --blue: #5b8fd0; --purple: #7f62b5; --pink: #ee9db2; --brown: #8f6a45; --white: #ffffff;
+
   color-scheme: light;
   font: 28px/1.35 Figtree, system-ui, sans-serif;
   background: var(--bg);
@@ -107,6 +111,9 @@
   --cat-10: #2e5530; --cat-10-dot: #7fc581;
   --cat-11: #6d3938; --cat-11-dot: #f4918e;
   --cat-none: #454a57; --cat-none-dot: #a6b1c9;
+
+  --ink: color-mix(in srgb, var(--rail) 45%, #000000);
+  --orange: #dd7f35; --red: #cc5349; --yellow: #dcae4a; --green: #4f9a5e; --blue: #5c89c8; --purple: #8f70c8; --pink: #d98aa0; --brown: #9a7350; --white: #e8e9ec;
 
   color-scheme: dark;
 }
@@ -350,6 +357,31 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .chore-group .text small { color: inherit; font-weight: 500; }
 .chore-group h3 button { display: flex; align-items: center; flex: 1; padding: 0; border-radius: 0; background: none; text-align: left; font-weight: inherit; }
 .chore-group h4 { margin: 0.7rem 0 0 0.3rem; color: var(--text); font-weight: 650; }
+.chore-group h4.title, .routine h4 { font: 400 1.35rem var(--serif); }
+.routine { margin-top: 0.5rem; border-radius: 1.4rem; background: var(--panel); }
+.routine h4 .edit { font: 600 1.4rem Figtree, sans-serif; }
+.routine h4 { display: flex; align-items: center; margin: 0; }
+.routine-title { flex: 1; min-width: 0; min-height: var(--touch); display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem 0 0.8rem; background: none; font-weight: inherit; text-align: left; }
+.routine-title small { font: 600 0.86rem Figtree, sans-serif; }
+button.routine-title small { margin-left: auto; }
+.routine-title .art { width: 1.5rem; height: 1.5rem; }
+.routine ol { padding: 0 0.4rem 0.45rem; }
+.chore-group .routine li { border-radius: 1.2rem; background: var(--soft); }
+.chore-group .routine li:has([aria-checked='true']) { background: var(--full); }
+.chore-group .routine li.next { background: var(--mid); box-shadow: inset 0 0 0 0.13rem var(--own); }
+.chore-group .routine .check { gap: 0.7rem; padding: 0.2rem 0.6rem 0.2rem 0.5rem; border-radius: inherit; }
+.check .art, .letter { width: 2.7rem; height: 2.7rem; }
+.letter { flex: none; display: grid; place-content: center; font: 400 1.9rem/1 var(--serif); }
+.routine-steps { display: grid; gap: 0.4rem; margin: 0.25rem 0 0.5rem; }
+.routine-steps li { border-radius: 1.2rem; background: var(--raised); }
+.step-line { display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.3rem 0.2rem 0.5rem; }
+.step-line > span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.routine-steps .art, .routine-steps .letter { width: 2.4rem; height: 2.4rem; }
+.routine-steps button { background: var(--panel); }
+.step-form { padding: 0.2rem 0.6rem 0.6rem; }
+.step-form label.field { margin-bottom: 0.5rem; background: var(--panel); }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--touch), 3.2rem), 1fr)); gap: 0.35rem; margin-bottom: 0.5rem; }
+.pictures button { display: grid; place-content: center; min-height: 3.2rem; padding: 0; border-radius: 1rem; }
 .chore-line { padding: 0.5rem 1rem; border-radius: 16px; text-align: left; overflow-wrap: anywhere; }
 .chore-line small { display: block; color: var(--quiet); }
 .star { flex: none; width: 1.15em; height: 1.15em; color: var(--star); }
@@ -656,14 +688,10 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
 :root[data-season] {
   --rail: var(--day);
   --band: color-mix(in srgb, var(--rail) 48%, #ffffff);
-  --ink: color-mix(in srgb, var(--rail) 22%, #1d1420);
-  --orange: #ea8a3a; --red: #d04a40; --yellow: #efbd4b; --green: #55a262; --blue: #5b8fd0; --purple: #7f62b5; --pink: #ee9db2; --brown: #8f6a45; --white: #ffffff;
 }
 :root[data-theme='dark'][data-season] {
   --rail: var(--night);
   --band: color-mix(in srgb, var(--rail) 96%, #ffffff);
-  --ink: color-mix(in srgb, var(--rail) 45%, #000000);
-  --orange: #dd7f35; --red: #cc5349; --yellow: #dcae4a; --green: #4f9a5e; --blue: #5c89c8; --purple: #8f70c8; --pink: #d98aa0; --brown: #9a7350; --white: #e8e9ec;
 }
 /* The band is made from the space that is there already, so the days keep their height. */
 [data-season] .toolbar { margin: calc(-1 * var(--gap)) calc(-1 * var(--gap)) calc(-0.6 * var(--gap)); padding: var(--gap) var(--gap) calc(0.6 * var(--gap)); background: var(--band); }
@@ -694,12 +722,14 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .season-rail { display: none; }
 }
 
-.season svg { flex: none; width: calc(var(--size) * var(--draw)); height: calc(var(--size) * var(--draw)); fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
-.season .orange { fill: var(--orange); } .season .red { fill: var(--red); } .season .yellow { fill: var(--yellow); } .season .green { fill: var(--green); } .season .blue { fill: var(--blue); }
-.season .purple { fill: var(--purple); } .season .pink { fill: var(--pink); } .season .brown { fill: var(--brown); } .season .white { fill: var(--white); }
-.season .ink { fill: var(--ink); stroke: none; } .season .plain { stroke: none; }
-.season .shine { stroke: var(--white); stroke-width: 3; }
-.season .orangeline { stroke: var(--orange); stroke-width: 4.5; } .season .redline { stroke: var(--red); stroke-width: 4.5; } .season .yellowline { stroke: var(--yellow); stroke-width: 4.5; }
-.season .greenline { stroke: var(--green); stroke-width: 4.5; } .season .blueline { stroke: var(--blue); stroke-width: 4.5; } .season .pinkline { stroke: var(--pink); stroke-width: 4.5; }
-.season .rain { stroke-width: 7; stroke-linecap: butt; }
-.season .cane { stroke-width: 14; stroke-linecap: butt; } .season .cane.inside { stroke: var(--white); stroke-width: 9.6; } .season .cane.stripes { stroke: var(--red); stroke-width: 9.6; stroke-dasharray: 7 7; }
+.season svg { width: calc(var(--size) * var(--draw)); height: calc(var(--size) * var(--draw)); }
+/* Our drawings. Each class is a color or a kind of line. */
+.art { flex: none; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.art .orange { fill: var(--orange); } .art .red { fill: var(--red); } .art .yellow { fill: var(--yellow); } .art .green { fill: var(--green); } .art .blue { fill: var(--blue); }
+.art .purple { fill: var(--purple); } .art .pink { fill: var(--pink); } .art .brown { fill: var(--brown); } .art .white { fill: var(--white); }
+.art .ink { fill: var(--ink); stroke: none; } .art .plain { stroke: none; }
+.art .shine { stroke: var(--white); stroke-width: 3; }
+.art .orangeline { stroke: var(--orange); stroke-width: 4.5; } .art .redline { stroke: var(--red); stroke-width: 4.5; } .art .yellowline { stroke: var(--yellow); stroke-width: 4.5; }
+.art .greenline { stroke: var(--green); stroke-width: 4.5; } .art .blueline { stroke: var(--blue); stroke-width: 4.5; } .art .pinkline { stroke: var(--pink); stroke-width: 4.5; }
+.art .rain { stroke-width: 7; stroke-linecap: butt; }
+.art .cane { stroke-width: 14; stroke-linecap: butt; } .art .cane.inside { stroke: var(--white); stroke-width: 9.6; } .art .cane.stripes { stroke: var(--red); stroke-width: 9.6; stroke-dasharray: 7 7; }

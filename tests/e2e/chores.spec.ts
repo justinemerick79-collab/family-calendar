@@ -1,14 +1,14 @@
 import { expect, test, type App } from './app';
 
-const group = (app: App, name: string) => app.page.getByRole('region', { name: 'Chores' }).getByRole('group', { name });
+const group = (app: App, name: string) => app.page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name });
 const box = (app: App, person: string, chore: string) => group(app, person).getByRole('checkbox', { name: new RegExp(chore) });
 const undo = (app: App) => app.page.getByRole('button', { name: 'Undo', exact: true });
 const start = async (app: App) => {
   await app.open();
-  await app.openList('Chores');
+  await app.openList('Tasks');
 };
 const add = async (app: App, text: string, fill: () => Promise<void>) => {
-  await app.page.getByRole('button', { name: 'Add chore' }).click();
+  await app.page.getByRole('button', { name: 'Add task' }).click();
   await app.sheet().getByLabel('Chore', { exact: true }).fill(text);
   await fill();
   await app.sheet().getByRole('button', { name: 'Save' }).click();
@@ -36,7 +36,7 @@ test('a late chore is marked until it is done', async ({ app, page }) => {
   await page.clock.setSystemTime(new Date('2027-01-14T08:00:00-08:00'));
   await page.clock.runFor(6000);
   await expect(books).toHaveCount(0);
-  await page.getByRole('button', { name: 'All chores' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await press(app, 'Clear finished (1)');
   await expect(app.sheet()).not.toContainText('library');
 });
@@ -59,7 +59,7 @@ test('a chore on days shows only on those days', async ({ app, page }) => {
     await press(app, 'Thursday');
   });
   await expect(box(app, 'Sam', 'bins')).toHaveCount(0);
-  await page.getByRole('button', { name: 'All chores' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await expect(app.sheet().getByRole('button', { name: /bins/ })).toContainText('Sam · Thu');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
   await page.clock.setSystemTime(new Date('2027-01-14T08:00:00-08:00'));

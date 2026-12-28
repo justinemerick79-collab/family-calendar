@@ -72,6 +72,11 @@ export const live: Backend = {
     if (once) batch.update(doc(db, 'chores', fields.choreId), { [`finishedBy.${fields.person}`]: fields.doneOn });
     return batch.commit();
   },
+  saveSteps: ({ id, checked: _checked, ...fields }, steps) => {
+    const checked = Object.fromEntries(Object.entries(steps).map(([step, done]) => [step, done || deleteField()]));
+    // An empty `checked` would remove all checks.
+    return setDoc(doc(db, 'choreLog', id), { ...fields, ...(Object.keys(steps).length > 0 && { checked }) }, { merge: true });
+  },
   removeRecord: ({ id, person, choreId }, once) => {
     const batch = writeBatch(db);
     batch.delete(doc(db, 'choreLog', id));

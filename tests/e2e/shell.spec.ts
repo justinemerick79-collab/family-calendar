@@ -5,7 +5,7 @@ const nav = 'Sections';
 test('the navigation opens a large list next to today, and the calendar again', async ({ app, page }) => {
   await app.open();
   const rail = page.getByRole('navigation', { name: nav });
-  await rail.getByRole('button', { name: 'Chores' }).click();
+  await rail.getByRole('button', { name: 'Tasks' }).click();
   await expect(page.getByRole('checkbox', { name: /Feed the cat/ })).toHaveCount(1);
   await expect(page.locator('.month')).toBeHidden();
   if (app.isWall) await expect(page.locator('.sidebar').getByText('Dentist')).toBeVisible();

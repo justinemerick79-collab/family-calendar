@@ -33,7 +33,7 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
 });
 
 test('the shared lists are for the family only', async () => {
-  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'goals', 'dinners', 'meals', 'recipes']) {
+  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'routines', 'goals', 'dinners', 'meals', 'recipes']) {
     await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
     await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
     for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
@@ -59,6 +59,19 @@ test('a one-time chore keeps a separate mark for each person, and the log can be
   expect((await getDoc(chore)).data()).toEqual({ text: 'x', doneOn: null, finishedBy: { [b]: '2026-12-22' } });
   const recent = await getDocs(query(collection(db, 'choreLog'), where('doneOn', '>=', '2026-12-22')));
   expect(recent.docs.map((d) => d.data().person)).toEqual([b]);
+});
+
+test('two devices check steps of one routine, and no check is lost', async () => {
+  // The same writes as saveSteps in live.ts.
+  const record = doc(as('parent@example.com'), 'choreLog/r_alex_2027-01-13');
+  const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+  await setDoc(record, { need: [a, b], checked: { [a]: true } }, { merge: true });
+  await setDoc(record, { need: [a, b], checked: { [b]: true } }, { merge: true });
+  // A change of the routine has no checks in it.
+  await setDoc(record, { need: [a, b], stars: 2 }, { merge: true });
+  expect((await getDoc(record)).data()).toEqual({ need: [a, b], stars: 2, checked: { [a]: true, [b]: true } });
+  await setDoc(record, { checked: { [a]: deleteField() } }, { merge: true });
+  expect((await getDoc(record)).data()!.checked).toEqual({ [b]: true });
 });
 
 test('a dinner moves in one change, and dinners can be read from a day', async () => {

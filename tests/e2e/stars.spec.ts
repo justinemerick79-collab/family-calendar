@@ -1,13 +1,13 @@
 import { expect, test, type App } from './app';
 
 // The demo child has 3 stars of 5 this week. "Return the library books" gives 2 and "Feed the cat" gives 1.
-const group = (app: App, name: string) => app.page.getByRole('region', { name: 'Chores' }).getByRole('group', { name });
+const group = (app: App, name: string) => app.page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name });
 const row = (app: App) => group(app, 'Alex').getByRole('button', { name: /Stars/ });
 const box = (app: App, person: string, chore: string) => group(app, person).getByRole('checkbox', { name: new RegExp(chore) });
 const press = (app: App, name: string) => app.sheet().getByRole('button', { name, exact: true }).click();
 const start = async (app: App) => {
   await app.open();
-  await app.openList('Chores');
+  await app.openList('Tasks');
 };
 const nextMonday = async (app: App) => {
   await app.page.clock.setSystemTime(new Date('2027-01-18T08:00:00-08:00'));
@@ -122,7 +122,7 @@ test('a reward from last week is not forgotten', async ({ app, page }) => {
 
 test('a chore can give no stars or up to three, only when a child can do it', async ({ app, page }) => {
   await start(app);
-  await page.getByRole('button', { name: 'Add chore' }).click();
+  await page.getByRole('button', { name: 'Add task' }).click();
   const stars = app.sheet().getByRole('group', { name: 'Stars' });
   await expect(stars).toBeVisible();
   await press(app, 'Sam');

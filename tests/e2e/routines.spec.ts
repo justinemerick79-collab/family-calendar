@@ -1,0 +1,179 @@
+import { expect, test, type App } from './app';
+
+// The demo child has a morning routine with 5 steps, 2 of them done, and an evening routine. The child has 3 stars.
+const alex = (app: App) => app.page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Alex' });
+const step = (app: App, name: string) => alex(app).getByRole('checkbox', { name, exact: true });
+const press = (app: App, name: string) => app.sheet().getByRole('button', { name, exact: true }).click();
+const row = (app: App, name: RegExp) => alex(app).getByRole('button', { name });
+const start = async (app: App) => {
+  await app.open();
+  await app.openList('Tasks');
+};
+const at = async (app: App, time: string) => {
+  await app.page.clock.setSystemTime(new Date(`2027-01-13T${time}:00-08:00`));
+  await app.page.clock.runFor(6000);
+};
+const newRoutine = async (app: App) => {
+  await app.page.getByRole('button', { name: 'Add task' }).click();
+  await press(app, 'Routine');
+};
+const addStep = async (app: App, text: string) => {
+  await app.sheet().getByLabel('Add a step').fill(text);
+  await press(app, 'Add');
+};
+
+test('the routine for now is open at the next step, and the others are one line', async ({ app }) => {
+  await start(app);
+  await expect(alex(app)).toContainText('2 of 5');
+  await expect(alex(app).locator('.next')).toHaveText('Eat breakfast');
+  await expect(row(app, /^Evening/)).toContainText('4 steps');
+  await expect(step(app, 'Take a bath')).toHaveCount(0);
+  // Any order is good.
+  await step(app, 'Pack the backpack').click();
+  await expect(step(app, 'Pack the backpack')).toBeChecked();
+  await expect(alex(app).locator('.next')).toHaveText('Eat breakfast');
+});
+
+test('all steps give the stars at once, a second tap takes them back, and a finished routine folds', async ({ app, page }) => {
+  await start(app);
+  for (const name of ['Eat breakfast', 'Brush teeth']) await step(app, name).click();
+  await expect(row(app, /^Stars/)).toContainText('3 of 5');
+  await step(app, 'Pack the backpack').click();
+  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await step(app, 'Pack the backpack').click();
+  await expect(row(app, /^Stars/)).toContainText('3 of 5');
+  await step(app, 'Pack the backpack').click();
+  await page.clock.runFor(11_000);
+  await expect(row(app, /^Morning/)).toContainText('All done');
+  await expect(step(app, 'Make the bed')).toHaveCount(0);
+  await row(app, /^Stars/).click();
+  await expect(app.sheet()).toContainText('Morning routine');
+});
+
+test('after noon an open routine is one quiet line, which can still be finished', async ({ app, page }) => {
+  await start(app);
+  await at(app, '12:15');
+  const morning = row(app, /^Morning/);
+  await expect(morning).toContainText('2 of 5');
+  await expect(morning).not.toContainText('Overdue');
+  await morning.click();
+  await step(app, 'Eat breakfast').click();
+  await expect(step(app, 'Eat breakfast')).toBeChecked();
+  // A check keeps it open, because someone is doing it. Then it folds by itself.
+  await page.clock.runFor(130_000);
+  await expect(step(app, 'Brush teeth')).toBeVisible();
+  await at(app, '12:40');
+  await expect(step(app, 'Brush teeth')).toHaveCount(0);
+  await at(app, '17:00');
+  await expect(step(app, 'Take a bath')).toBeVisible();
+});
+
+test('a person with only a later routine left is done for now', async ({ app, page }) => {
+  await start(app);
+  for (const box of [/library/, /cat/, /table/, /breakfast/, /teeth/, /backpack/]) await alex(app).getByRole('checkbox', { name: box }).click();
+  await page.clock.runFor(11_000);
+  const name = row(app, /done for now/);
+  await expect(name).toBeVisible();
+  await expect(alex(app).getByRole('checkbox')).toHaveCount(0);
+  await at(app, '17:00');
+  await expect(step(app, 'Take a bath')).toBeVisible();
+});
+
+test('a routine that is done early stays in sight, and a check opens no finished column of another person', async ({ app, page }) => {
+  await start(app);
+  const sam = page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Sam' });
+  for (const box of await sam.getByRole('checkbox').all()) await box.click();
+  await page.clock.runFor(6000);
+  await expect(sam.getByRole('checkbox')).toHaveCount(0);
+  for (const box of [/library/, /cat/, /table/, /breakfast/, /teeth/, /backpack/]) await alex(app).getByRole('checkbox', { name: box }).click();
+  await expect(sam.getByRole('checkbox')).toHaveCount(0);
+  await row(app, /^Evening/).click();
+  await page.clock.runFor(20_000);
+  await step(app, 'Take a bath').click();
+  await page.clock.runFor(20_000);
+  await expect(step(app, 'Take a bath')).toBeChecked();
+  await page.clock.runFor(130_000);
+  await expect(alex(app).getByRole('checkbox')).toHaveCount(0);
+});
+
+test('a change between chore and routine loses no words', async ({ app }) => {
+  await start(app);
+  await app.page.getByRole('button', { name: 'Add task' }).click();
+  await app.sheet().getByLabel('Chore', { exact: true }).fill('Rake the leaves');
+  await press(app, 'Routine');
+  await expect(app.sheet()).toHaveCount(1);
+  await expect(app.sheet()).toBeVisible();
+  await addStep(app, 'Get dressed');
+  await press(app, 'Chore');
+  await expect(app.sheet().getByLabel('Chore', { exact: true })).toHaveValue('Rake the leaves');
+  await press(app, 'Routine');
+  await expect(app.sheet()).toContainText('Get dressed');
+  // Close, and the next new task is empty. The page behind it can be used again.
+  await press(app, 'Close');
+  await newRoutine(app);
+  await expect(app.sheet()).not.toContainText('Get dressed');
+});
+
+test('a new routine keeps its order and drawings, and each child or adult has their own steps', async ({ app, page }) => {
+  await start(app);
+  await newRoutine(app);
+  const save = app.sheet().getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled();
+  await press(app, 'Sam');
+  await expect(app.sheet().getByRole('group', { name: 'Stars when all steps are done' })).toHaveCount(0);
+  await press(app, 'Alex');
+  await press(app, 'School days');
+  for (const text of ['Zzz', 'Find the keys', 'Put on shoes']) await addStep(app, text);
+  await press(app, 'Move Put on shoes up');
+  await expect(app.sheet().getByRole('button', { name: 'Move Zzz up' })).toBeDisabled();
+  await press(app, 'Change Zzz');
+  await app.sheet().getByLabel('Step', { exact: true }).fill('Walk outside');
+  await press(app, 'coat');
+  await press(app, 'Change Find the keys');
+  await press(app, 'Remove step');
+  // Words that were not added yet are saved too.
+  await app.sheet().getByLabel('Add a step').fill('Lock the door');
+  await save.click();
+  await expect(app.sheet()).toBeHidden();
+
+  const sam = page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Sam' });
+  await expect(sam.locator('.routine li')).toHaveText(['Walk outside', 'Put on shoes', 'Lock the doorL']);
+  await expect(sam.locator('.routine li svg')).toHaveCount(2);
+  for (const box of await sam.locator('.routine').getByRole('checkbox').all()) await box.click();
+  await expect(sam.locator('.routine')).toContainText('All done');
+  await expect(sam).not.toContainText(/star/i);
+  await expect(step(app, 'Walk outside')).not.toBeChecked();
+  // It is a second one for the child's morning, so both are under one name.
+  await expect(alex(app).locator('.routine').first()).toContainText('2 of 8');
+  await row(app, /^Edit Morning routine/).click();
+  await expect(app.sheet().getByRole('button', { name: /School days · 3 steps/ })).toBeVisible();
+});
+
+test('a change of the steps keeps what is done, and a routine can be removed, with Undo', async ({ app, page }) => {
+  await start(app);
+  for (const name of ['Eat breakfast', 'Brush teeth']) await step(app, name).click();
+  await row(app, /^Edit Morning routine/).click();
+  await press(app, 'Change Pack the backpack');
+  await press(app, 'Remove step');
+  await press(app, 'Save');
+  // The open step was the last one.
+  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await page.getByRole('button', { name: 'All tasks' }).click();
+  await app.sheet().getByRole('button', { name: /Evening routine/ }).click();
+  await press(app, 'Remove routine');
+  await expect(app.sheet()).toHaveCount(0);
+  await expect(row(app, /^Evening/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(row(app, /^Evening/)).toBeVisible();
+});
+
+test('the next day starts clean, and steps work with no connection', async ({ app, page, context }) => {
+  await start(app);
+  await context.setOffline(true);
+  await step(app, 'Eat breakfast').click();
+  await expect(step(app, 'Eat breakfast')).toBeChecked();
+  await context.setOffline(false);
+  await page.clock.setSystemTime(new Date('2027-01-14T07:00:00-08:00'));
+  await page.clock.runFor(6000);
+  await expect(alex(app)).toContainText('0 of 5');
+});

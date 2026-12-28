@@ -26,13 +26,13 @@ test('one person shows with the events of the whole family, and everyone comes b
 
 test('the chores follow the person, and keep the ones for anyone', async ({ app, page }) => {
   await app.open();
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Chores' }).click();
-  const group = (name: string) => page.getByRole('region', { name: 'Chores' }).getByRole('group', { name, exact: true });
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Tasks' }).click();
+  const group = (name: string) => page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name, exact: true });
   await show(app, 'Sam');
   await expect(group('Sam')).toBeVisible();
   await expect(group('Anyone')).toBeVisible();
   await expect(group('Alex')).toHaveCount(0);
-  await page.getByRole('button', { name: 'All chores' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await expect(app.sheet()).toContainText('Feed the cat');
 });
 
@@ -47,8 +47,8 @@ test('an event or chore for someone else is never hidden after a save', async ({
   await expect(names(app).getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true');
 
   await show(app, 'Alex');
-  await app.openList('Chores');
-  await page.getByRole('button', { name: 'Add chore' }).click();
+  await app.openList('Tasks');
+  await page.getByRole('button', { name: 'Add task' }).click();
   await app.sheet().getByLabel('Chore').fill('Wash the car');
   await app.sheet().getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Sam' }).click();
   await save(app);

@@ -28,10 +28,10 @@ export type StoredChore = Pick<Chore, 'id' | 'text' | 'createdAt'> & Partial<Cho
   who?: string; repeat?: 'once' | 'daily' | 'weekly'; doneOn?: Day | null;
 };
 
-/** One finished or skipped date of a chore, for one person. Also a bonus star, or a week's reward that was given. */
+/** One finished or skipped date of a chore, for one person. Also a bonus star, a week's reward that was given, or a routine on one day. */
 export interface ChoreRecord {
   id: string;
-  /** Empty for a bonus and a reward. */
+  /** The ID of the chore or routine. Empty for a bonus and a reward. */
   choreId: string;
   /** Whose check it is: a person, or ANYONE. */
   person: string;
@@ -39,7 +39,10 @@ export interface ChoreRecord {
   by: string[];
   due: Day | null;
   doneOn: Day;
-  state: 'done' | 'skipped' | 'bonus' | 'rewarded';
+  state: 'done' | 'skipped' | 'bonus' | 'rewarded' | 'routine';
+  /** For a routine: the steps that its stars need, and the ones that are done. */
+  need?: string[];
+  checked?: Record<string, true>;
   /** As they were at the check, so changing a chore later changes nothing that was earned. Missing before 2026-12-22. */
   stars?: number;
   text: string;
@@ -116,7 +119,8 @@ function lastDate(chore: Chore, today: Day): Day | null {
   return null;
 }
 
-const partNow = (now: Date) => (now.getHours() < 12 ? 1 : now.getHours() < 17 ? 2 : 3);
+/** Its place in PARTS. */
+export const partNow = (now: Date) => (now.getHours() < 12 ? 1 : now.getHours() < 17 ? 2 : 3);
 export const isLater = (turn: Turn, now: Date) =>
   !turn.late && PARTS.findIndex(([part]) => part === turn.chore.part) > partNow(now);
 
