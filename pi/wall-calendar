@@ -10,6 +10,14 @@ done
 
 # Chromium ends only when it crashes or someone closes it. Open it again in both cases.
 while true; do
+  # If the picture starts or stops while Chromium opens, Chromium stays a small window (seen 2026-12-26, after a power cut).
+  # Wait until the picture is steady for 4 seconds, one minute at most.
+  steady=0
+  for _ in $(seq 1 60); do
+    if grep -qs On /sys/class/drm/card*-HDMI-A-1/dpms; then steady=$((steady + 1)); else steady=0; fi
+    [ "$steady" -ge 4 ] && break
+    sleep 1
+  done
   # --password-store=basic: without it, a question about a "keyring" password can cover the calendar.
   # The next line stops the bubble after a crash. The last one stops a swipe from leaving the page, and zoom with two fingers.
   # LocalNetworkAccessChecks: without it off, a question covers the calendar when the page gives the night hours to wall-screen.
