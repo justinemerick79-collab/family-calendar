@@ -199,7 +199,17 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 .holiday { display: block; min-width: 0; font-size: 0.95rem; font-weight: 500; line-height: 1.4; }
 .cell-top { display: flex; align-items: center; }
 .cell-top .holiday { flex: 1; padding-left: 0.3rem; font-size: 0.86rem; }
-.cell-top .holiday, .week-head .holiday { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* With no room, the holiday gets short first: "no school" is what a parent must see. */
+.cell-top .holiday, .week-head .holiday { display: flex; overflow: hidden; white-space: pre; }
+.cell-top .holiday > span, .week-head .holiday > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cell-top .holiday > .school, .week-head .holiday > .school { flex: none; max-width: 100%; }
+/* In a narrow window it uses two small lines beside the number, and never the space of an event. */
+.cell-top { container-type: inline-size; }
+@container (max-width: 9rem) {
+  .cell-top .holiday:has(.school) { font-size: 0.7rem; line-height: 1; white-space: normal; }
+  .cell-top .holiday > span:not(:last-child) { display: none; }
+  .cell-top .holiday > .school { max-height: 2em; }
+}
 .cell.outside .holiday, .cell.past .holiday { color: var(--quiet); }
 .today .day-number { min-width: 1.4rem; padding: 0; text-align: center; background: var(--mark); color: var(--on-mark); }
 .chips { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; gap: 0.1rem; margin-top: 0.05rem; }
@@ -387,6 +397,10 @@ button.routine-title[aria-expanded='false'] small { margin-left: auto; }
 .letter { flex: none; display: grid; place-content: center; font: 400 1.9rem/1 var(--serif); }
 .routine-steps { display: grid; gap: 0.4rem; margin: 0.25rem 0 0.5rem; }
 .routine-steps li { border-radius: 1.2rem; background: var(--raised); }
+.own-day { display: flex; align-items: center; gap: 0.5rem; padding-left: 0.8rem; background: var(--raised); border-radius: 0.6rem; }
+.own-day > span { flex: 1; min-width: 0; padding: 0.4rem 0; font-weight: 600; overflow-wrap: anywhere; }
+.own-day small { display: block; font-size: 0.86rem; font-weight: 450; color: var(--quiet); }
+.own-day button { flex: none; }
 .step-line { display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.3rem 0.2rem 0.5rem; }
 .step-line > span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .routine-steps .art, .routine-steps .letter { width: 2.4rem; height: 2.4rem; }

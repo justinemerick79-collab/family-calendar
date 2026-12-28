@@ -11,7 +11,7 @@ export function DaySheet({ online, now, day, events, dinner, onClose, onEvent, o
   const list = eventsOn(events, day);
   return (
     <Sheet kind="card" title={longDay(day)} onClose={onClose} action={<button className="primary" disabled={!online} onClick={onAdd}>+ Add</button>}>
-      <Holiday day={day} />
+      <Holiday day={day} where="full" />
       {dinner}
       {only && <p className="quiet">Only {only.name} and the whole family.</p>}
       <div className="cards">

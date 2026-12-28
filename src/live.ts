@@ -1,11 +1,13 @@
 import { signOut } from 'firebase/auth';
-import { collection, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { READING_MS, type CalEvent, type Holiday, type ReadRequest, type SaveRequest } from '../functions/src/types';
+import { READING_MS, type CalEvent, type Holiday, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Dinner } from './dinners';
+import { toDay } from './dates';
+import { clearSavedSchools } from './useSchools';
 import { clearSavedEvents } from './savedEvents';
 import { auth, db, functions } from './firebase';
 import type { ListName, Lists } from './lists';
@@ -18,6 +20,7 @@ const call = <In, Out>(name: string, timeout = 20_000) => {
 };
 const list = call<{ from: string; to: string }, { events: CalEvent[] }>('listEvents');
 const holidays = call<null, { holidays: Holiday[] }>('listHolidays');
+const school = call<{ id: string; isNew: boolean; today: string }, { dates: SchoolDate[] }>('listSchoolDays', 60_000);
 const get = call<{ id: string }, { event: CalEvent }>('getEvent');
 const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
@@ -36,6 +39,20 @@ async function askWeather(url: string, parts: Record<string, string>): Promise<u
 export const live: Backend = {
   listEvents: async (from, to) => (await list({ from, to })).events,
   listHolidays: async () => (await holidays(null)).holidays,
+  listSchoolDays: async (id) => (await school({ id, isNew: false, today: toDay(new Date()) })).dates,
+  async trySchoolLink(id, link, isSaved) {
+    // The function takes no link from a caller, so the link waits in Firestore for a moment.
+    const place = doc(db, 'schools', id);
+    const written = setDoc(place, { newLink: link }, { merge: true });
+    try {
+      // With a bad connection the write waits for a better one, and does not fail.
+      await Promise.race([written, new Promise((_, stop) => setTimeout(() => stop(new Error('No connection. Try again.')), 15_000))]);
+      return (await school({ id, isNew: true, today: toDay(new Date()) })).dates;
+    } finally {
+      void (isSaved ? updateDoc(place, { newLink: deleteField() }) : deleteDoc(place)).catch(() => {});
+    }
+  },
+  changeSchool: (id, changes) => updateDoc(doc(db, 'schools', id), Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, value === undefined ? deleteField() : value]))),
   getEvent: async (id) => (await get({ id })).event,
   saveEvent: async (request) => void (await save(request)),
   deleteEvent: async (id) => void (await remove({ id })),
@@ -144,6 +161,7 @@ export const live: Backend = {
   signOut: () => {
     clearSavedEvents();
     clearSavedWeather();
+    clearSavedSchools();
     void signOut(auth);
   },
 };

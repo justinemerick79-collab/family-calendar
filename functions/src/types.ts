@@ -61,6 +61,9 @@ export interface SaveRequest {
 /** `isPublic` = most schools and offices are closed. */
 export interface Holiday { day: string; name: string; isPublic: boolean }
 
+/** One entry of a school's calendar. `to` is its last day. */
+export interface SchoolDate { title: string; from: string; to: string }
+
 /** `line` is what the page says. `amount` and `name` are its parts, for the grocery list. */
 interface Ingredient { group: string | null; line: string; amount: string | null; name: string }
 interface Step { text: string; minutes: number | null }

@@ -33,7 +33,7 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
 });
 
 test('the shared lists are for the family only', async () => {
-  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'routines', 'goals', 'dinners', 'meals', 'recipes']) {
+  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'routines', 'goals', 'dinners', 'meals', 'recipes', 'schools']) {
     await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
     await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
     for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
@@ -106,4 +106,14 @@ test('nobody can read or change the family list from the app', async () => {
   const db = as('parent@example.com');
   await assertFails(getDoc(doc(db, 'config/access')));
   await assertFails(setDoc(doc(db, 'config/access'), { emails: ['stranger@example.com'] }));
+});
+
+test('two parents change one school, and no answer or day is lost', async () => {
+  // The same writes as changeSchool in live.ts. An answer has words with spaces as its key.
+  const school = doc(as('parent@example.com'), 'schools/two');
+  const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+  await setDoc(school, { name: 'Hill School', answers: {}, days: { [a]: { name: 'Old' } } });
+  await updateDoc(school, { 'answers.first day prek k': 'normal', [`days.${b}`]: { name: 'New' } });
+  await updateDoc(school, { 'answers.elem k 8 conferences': 'off', [`days.${a}`]: deleteField() });
+  expect((await getDoc(school)).data()).toEqual({ name: 'Hill School', answers: { 'first day prek k': 'normal', 'elem k 8 conferences': 'off' }, days: { [b]: { name: 'New' } } });
 });

@@ -1,4 +1,4 @@
-import type { CalEvent, EventDraft, Holiday, ReadRecipe } from '../functions/src/types';
+import type { CalEvent, EventDraft, Holiday, ReadRecipe, SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
@@ -95,6 +95,9 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'sam', name: 'Sam', kind: 'adult', color: 5, removed: false, createdAt: 1 },
     { id: 'alex', name: 'Alex', kind: 'child', color: 3, removed: false, createdAt: 2 },
   ],
+  schools: new URLSearchParams(location.search).has('school') ? [
+    { id: 'sch1', name: 'Hill School', people: ['alex'], link: 'https://example.com/dates.ics', answers: {}, weekly: { weekday: 3, time: '14:25', from: addDays(today, -90), to: addDays(today, 150) }, days: {}, createdAt: 1 },
+  ] : [],
   meals: [
     { id: 'm1', name: 'Tacos', link: 'https://example.com/tacos', removed: false, createdAt: 1 },
     { id: 'm2', name: 'Pizza', link: '', removed: false, createdAt: 2 },
@@ -197,6 +200,13 @@ const HOLIDAYS: Holiday[] = [
   { day: '2027-12-25', name: 'Christmas Day', isPublic: true },
 ];
 
+const SCHOOL_DATES: SchoolDate[] = [
+  { title: 'Conferences', from: '2027-01-12', to: '2027-01-12' },
+  { title: 'No School MLK Jr. Day', from: '2027-01-18', to: '2027-01-18' },
+  { title: '1-hour Early Dismissal', from: '2027-01-22', to: '2027-01-22' },
+  { title: 'No School Winter Break', from: '2027-01-26', to: '2027-01-29' },
+];
+
 export const demo: Backend = {
   watchChoreLog(_since, onChange) {
     notifyLog = onChange;
@@ -262,6 +272,30 @@ export const demo: Backend = {
     await wait();
     if (asked('noholidays')) throw new Error('No answer.');
     return HOLIDAYS;
+  },
+  async listSchoolDays() {
+    await wait();
+    if (asked('noschool')) throw new Error('The school calendar did not answer.');
+    return SCHOOL_DATES;
+  },
+  async trySchoolLink(_id, link) {
+    await wait();
+    if (!link.startsWith('https://') || !link.endsWith('.ics')) throw new Error('This is not a calendar link. It starts with https:// or webcal://.');
+    return SCHOOL_DATES;
+  },
+  async changeSchool(id, changes) {
+    lists.schools = lists.schools.map((s) => {
+      if (s.id !== id) return s;
+      const next = structuredClone(s) as unknown as Record<string, Record<string, unknown>>;
+      for (const [path, value] of Object.entries(changes)) {
+        const [part, key] = path.split('.') as [string, string?];
+        if (key === undefined) (next as Record<string, unknown>)[part] = value;
+        else if (value === undefined) delete next[part]![key];
+        else next[part]![key] = value;
+      }
+      return next as unknown as typeof s;
+    });
+    announce('schools');
   },
   async getEvent(id) {
     await wait();

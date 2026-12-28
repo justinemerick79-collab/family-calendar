@@ -58,8 +58,8 @@ export function PeopleNames({ ids }: { ids: string[] | undefined }) {
 }
 
 /** One button for each person. `kept` = removed people who are on this item already, so they can stay. */
-export function PeopleButtons({ value, kept = [], onChange }: { value: string[]; kept?: string[]; onChange: (ids: string[]) => void }) {
-  return useContext(PeopleContext).filter((p) => !p.removed || kept.includes(p.id)).sort(byAge).map((p) => (
+export function PeopleButtons({ value, kept = [], childrenOnly, onChange }: { value: string[]; kept?: string[]; childrenOnly?: boolean; onChange: (ids: string[]) => void }) {
+  return useContext(PeopleContext).filter((p) => (!p.removed && (!childrenOnly || p.kind === 'child')) || kept.includes(p.id)).sort(byAge).map((p) => (
     <button key={p.id} aria-pressed={value.includes(p.id)} onClick={() => onChange(value.includes(p.id) ? value.filter((id) => id !== p.id) : [...value, p.id])}>
       <Badge person={p} />{p.name}
     </button>

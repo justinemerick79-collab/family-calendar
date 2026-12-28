@@ -1,4 +1,4 @@
-import type { CalEvent, Holiday, ReadRequest, SaveRequest } from '../functions/src/types';
+import type { CalEvent, Holiday, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
 import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
@@ -12,6 +12,12 @@ export interface Backend {
   listEvents(from: string, to: string): Promise<CalEvent[]>;
   /** US holidays, in the order of the days. */
   listHolidays(): Promise<Holiday[]>;
+  /** The dates in the public calendar of a school. The error says what is wrong with the link. */
+  listSchoolDays(id: string): Promise<SchoolDate[]>;
+  /** The same for a link that is not saved yet. After it, nothing of it is kept. */
+  trySchoolLink(id: string, link: string, isSaved: boolean): Promise<SchoolDate[]>;
+  /** See `changesOf`. */
+  changeSchool(id: string, changes: Record<string, unknown>): Promise<void>;
   getEvent(id: string): Promise<CalEvent>;
   saveEvent(request: SaveRequest): Promise<void>;
   deleteEvent(id: string): Promise<void>;

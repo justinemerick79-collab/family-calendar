@@ -79,7 +79,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 ```
 
 ## How it fits together
-- `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
+- `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `listSchoolDays`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
   in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`).
@@ -159,6 +159,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - US holidays (owner, 2026-12-25): the function `listHolidays` reads Google's public holiday file, and never the family calendar. `functions/src/holidays.ts` (pure)
   reads the file. Each device keeps a copy for a day (`src/useHolidays.ts`), and its own choice: All, Public only or None. A failure says nothing on the screen.
   A holiday is not an event: it has no color, is not counted, and cannot be opened.
+- School days (owner, 2026-12-28): the rules are in `src/schools.ts` (pure), the data in Firestore `schools`. A day by hand is stronger than the calendar link, and
+  the link is stronger than the early day of each week. Only the title of a date is read. A title that is not clear shows nothing until a parent answers in Settings.
+  A label is like a holiday: not an event. `listSchoolDays` takes the ID of a school, never a link, and reads only public https addresses (`functions/src/calendarFile.ts`).
+  A link that a parent is trying waits in `newLink` for a moment. `changeSchool` saves each answer and each day by itself. **Never** put the name or the link of a school in this repo.
 - The look of the season (owner, 2026-12-25): `src/seasons.ts` (pure) says which look a day has, from the date only. `src/Season.tsx` has our own drawings, and
   `src/styles.css` two colors for each look: the rail by day and by night. Only the rail, the title bar and the clock change. The drawings use only free space
   in the title, so they never move a button or take an event line. On or Off is a choice of each device (`src/useSeason.ts`).

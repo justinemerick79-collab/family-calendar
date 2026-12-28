@@ -5,6 +5,7 @@ import { logger, setGlobalOptions } from 'firebase-functions';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/https';
 import { GoogleAuth } from 'google-auth-library';
+import { publicAddress, toSchoolDates } from './calendarFile.js';
 import { draftProblem, fromGoogle, toGoogle, type GoogleEvent } from './google.js';
 import { HOLIDAYS_URL, readHolidays } from './holidays.js';
 import { checkRequest, mayRead, needsCheck, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
@@ -97,6 +98,52 @@ export const listHolidays = onCall(async (request) => {
     logger.error('Holidays failed', error);
     throw new HttpsError('unavailable', 'The holiday calendar did not answer.');
   }
+});
+
+const MAX_FILE = 1_000_000;
+
+/** Follows each step by itself, so that a public address cannot send the function to a private one. */
+async function readPublicFile(link: string): Promise<string> {
+  let url: string | null = link;
+  const signal = AbortSignal.timeout(15_000);
+  for (let steps = 0; url && steps < 4; steps++) {
+    const answer: Response = await fetch(url, { redirect: 'manual', signal });
+    const next = answer.headers.get('location');
+    if (answer.status >= 300 && answer.status < 400 && next) {
+      url = publicAddress(new URL(next, url).href);
+      continue;
+    }
+    if (!answer.ok || !answer.body) throw new Error(`The school calendar answered ${answer.status}.`);
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    for await (const part of answer.body) {
+      size += part.length;
+      if (size > MAX_FILE) throw new Error('The school calendar is too large.');
+      parts.push(part);
+    }
+    return Buffer.concat(parts).toString('utf8');
+  }
+  throw new Error('The school calendar sends to an address that is not allowed.');
+}
+
+/** The dates of a school. The link comes from Firestore, never from the caller. `isNew` = the link that a parent is trying, not saved yet. */
+export const listSchoolDays = onCall(async (request) => {
+  await requireFamily(request);
+  const { id, isNew, today } = (request.data ?? {}) as { id?: string; isNew?: boolean; today?: string };
+  if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id) || !/^\d{4}-\d\d-\d\d$/.test(today ?? '')) throw new HttpsError('invalid-argument', 'This school was not found.');
+  const school = (await getFirestore().doc(`schools/${id}`).get()).data();
+  const url = publicAddress(isNew ? school?.newLink : school?.link);
+  if (!url) throw new HttpsError('invalid-argument', 'This is not a calendar link. It starts with https:// or webcal://.');
+  let file: string;
+  try {
+    file = await readPublicFile(url);
+  } catch (error) {
+    // Not the link: it says where a child goes to school.
+    logger.error('School calendar failed', error instanceof Error ? error.message : 'Unknown');
+    throw new HttpsError('unavailable', 'The school calendar did not answer.');
+  }
+  if (!file.includes('BEGIN:VCALENDAR')) throw new HttpsError('invalid-argument', 'This page is not a calendar file. Look for "Subscribe" or "iCal" on the website of the school.');
+  return { dates: toSchoolDates(file, today!) };
 });
 
 /** One event as stored. For a repeating event this is the series, with its rule and first date. */

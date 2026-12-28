@@ -9,7 +9,9 @@ import type { LookChoice } from './theme';
 import { WeatherSettings } from './Weather';
 import type { Town } from './forecast';
 import { HOLIDAY_CHOICES } from './holidays';
+import { SchoolSettings } from './SchoolSettings';
 import type { FamilyHolidays } from './useHolidays';
+import type { FamilySchools } from './useSchools';
 import type { DeviceSeason } from './useSeason';
 import type { FamilyNight } from './useNight';
 import { isWall, setWall } from './wall';
@@ -21,6 +23,7 @@ interface Props {
   town: Town | null | undefined;
   night: FamilyNight;
   holidays: FamilyHolidays;
+  schools: FamilySchools;
   season: DeviceSeason;
   categories: Category[];
   look: LookChoice;
@@ -28,7 +31,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function SettingsSheet({ backend, town, night, holidays, season, categories, look, onLook, onClose }: Props) {
+export function SettingsSheet({ backend, town, night, holidays, schools, season, categories, look, onLook, onClose }: Props) {
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(categories.map((c) => [c.colorId, c.name])));
   const [error, setError] = useState('');
   // An empty name and no name are the same.
@@ -49,6 +52,7 @@ export function SettingsSheet({ backend, town, night, holidays, season, categori
     <Sheet title="Settings" onClose={onClose} action={<button className="primary" onClick={save}>Save</button>}>
       {error && <p className="banner" role="alert">{error}</p>}
       <FamilySettings backend={backend} />
+      <SchoolSettings backend={backend} family={schools} />
       <h3>Categories</h3>
       <p className="quiet">Name the colors you use. A color with no name is not offered when you add an event.</p>
       <div className="category-names">

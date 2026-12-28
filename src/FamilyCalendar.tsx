@@ -30,6 +30,7 @@ import { useWeather } from './useWeather';
 import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
 import { HolidayContext, useHolidays } from './useHolidays';
+import { SchoolContext, useSchools } from './useSchools';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
@@ -88,6 +89,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     if (view === 'day') setPicked(null);
   }, [view]));
   const holidays = useHolidays(backend);
+  const schools = useSchools(backend, people, only);
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
   const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(anchor, view === 'week' ? 7 : 1)), [view, anchor]);
@@ -132,6 +134,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     <PeopleContext value={people}>
     <OnlyContext value={{ only, show: setOnlyId }}>
     <HolidayContext value={holidays.names}>
+    <SchoolContext value={schools.on}>
       <div className={`layout${sidebar.closed ? ' no-sidebar' : ''}`} data-section={section}>
         <nav className="rail" aria-label="Sections">
           <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
@@ -242,8 +245,9 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       }} />}
       {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
-      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
+      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} schools={schools} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
+    </SchoolContext>
     </HolidayContext>
     </OnlyContext>
     </PeopleContext>
