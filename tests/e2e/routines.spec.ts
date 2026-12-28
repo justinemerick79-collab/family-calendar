@@ -87,10 +87,10 @@ test('one tap completes a routine, and Undo opens only what that tap checked', a
   // The steps stay where they are when the button goes away.
   const place = () => step(app, 'Make the bed').evaluate((el) => el.getBoundingClientRect().top - el.closest('.routine')!.getBoundingClientRect().top);
   const before = await place();
-  await row(app, /^Complete all, Morning/).click();
+  await row(app, /^Complete Morning/).click();
   await expect(alex(app).locator('.routine').first()).toContainText('All done');
   expect(await place()).toBeCloseTo(before, 0);
-  await expect(row(app, /^Complete all/)).toHaveCount(0);
+  await expect(row(app, /^Complete Morning/)).toHaveCount(0);
   await expect(row(app, /^Stars/)).toContainText('4 of 5');
   // The finished column of another person does not open for it.
   await expect(sam.getByRole('checkbox')).toHaveCount(0);
@@ -99,7 +99,7 @@ test('one tap completes a routine, and Undo opens only what that tap checked', a
   await expect(step(app, 'Get dressed')).toBeChecked();
   await expect(step(app, 'Eat breakfast')).not.toBeChecked();
   await expect(row(app, /^Stars/)).toContainText('3 of 5');
-  await row(app, /^Complete all, Morning/).click();
+  await row(app, /^Complete Morning/).click();
   await page.clock.runFor(11_000);
   await expect(row(app, /^Morning/)).toContainText('All done');
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
@@ -114,7 +114,7 @@ test('a routine from this morning can be completed in the evening, for one child
   await at(app, '18:00');
   await row(app, /^Morning/).click();
   // Two routines for the same morning are one here, so both are done.
-  await row(app, /^Complete all, Morning/).click();
+  await row(app, /^Complete Morning/).click();
   await expect(row(app, /^Morning/).or(alex(app).locator('.routine').first())).toContainText('All done');
   await expect(row(app, /^Stars/)).toContainText('5 of 5');
   const sam = page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Sam' });
@@ -187,17 +187,19 @@ test('a new routine keeps its order and drawings, and each child or adult has th
   await expect(step(app, 'Walk outside')).not.toBeChecked();
   // It is a second one for the child's morning, so both are under one name.
   await expect(alex(app).locator('.routine').first()).toContainText('2 of 8');
-  await row(app, /^Edit Morning routine/).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await expect(app.sheet().getByRole('button', { name: /School days · 3 steps/ })).toBeVisible();
 });
 
 test('a change of the steps keeps what is done, and a routine can be removed, with Undo', async ({ app, page }) => {
   await start(app);
   for (const name of ['Eat breakfast', 'Brush teeth']) await step(app, name).click();
-  await row(app, /^Edit Morning routine/).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
+  await app.sheet().getByRole('button', { name: /Morning routine/ }).click();
   await press(app, 'Change Pack the backpack');
   await press(app, 'Remove step');
   await press(app, 'Save');
+  await press(app, 'Close');
   // The open step was the last one.
   await expect(row(app, /^Stars/)).toContainText('4 of 5');
   await page.getByRole('button', { name: 'All tasks' }).click();
@@ -218,4 +220,37 @@ test('the next day starts clean, and steps work with no connection', async ({ ap
   await page.clock.setSystemTime(new Date('2027-01-14T07:00:00-08:00'));
   await page.clock.runFor(6000);
   await expect(alex(app)).toContainText('0 of 5');
+});
+
+test('everyone stands in one row on the wall, which scrolls only when it is full, and in one column on a phone', async ({ app, page }) => {
+  await app.open();
+  const go = (name: string) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
+  const add = async (names: string[]) => {
+    await go('Calendar');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    for (const name of names) {
+      await page.getByRole('button', { name: 'Add person' }).click();
+      const person = page.getByRole('dialog', { name: 'Add person' });
+      await person.getByLabel('Name').fill(name);
+      await person.getByRole('button', { name: 'Child', exact: true }).click();
+      await person.getByRole('button', { name: 'Save' }).click();
+    }
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click();
+  };
+  const row = page.locator(app.isWall ? '.board .chore-groups' : '.chore-groups');
+  const hidden = () => row.evaluate((el) => el.scrollWidth - el.clientWidth);
+  const tops = () => row.locator('.chore-group').evaluateAll((all) => new Set(all.map((el) => el.getBoundingClientRect().top)).size);
+  await add(['Riley', 'Casey']);
+  await go('Tasks');
+  await expect(row.locator('.chore-group')).toHaveCount(5);
+  expect(await hidden()).toBe(0);
+  await add(['Jordan']);
+  await go('Tasks');
+  await expect(row.locator('.chore-group')).toHaveCount(6);
+  if (app.isWall) expect(await hidden()).toBeGreaterThan(0);
+  else expect(await hidden()).toBe(0);
+  expect(await tops()).toBe(app.isWall ? 1 : 6);
+  // The circle of the routine is exactly above the checks of its steps.
+  const middle = (name: string) => row.locator(name).first().evaluate((el) => { const box = el.getBoundingClientRect(); return box.left + box.width / 2; });
+  expect(await middle('.whole span')).toBeCloseTo(await middle('.routine li .box'), 0);
 });

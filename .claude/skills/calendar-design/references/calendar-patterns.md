@@ -134,9 +134,9 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - One tap checks an item. A checked item goes to the bottom, with a line through it. "Clear checked" removes it.
 - After an add, the field is empty and ready for the next item.
 - A chore is a round row with its check at the right. Groceries keep the check at the left.
-- Each person has a tinted group with their badge, name and a pill such as "1 of 3" that fills. In the large area the groups stand side by side.
+- Each person has a tinted group with their badge, name and a pill such as "1 of 3" that fills. In the large area the groups stand in one row, never in two. A column is not narrower than its words need. When the row is full it scrolls sideways, with a part of the next column in sight.
 - "Tasks" is the word on the screen for routines and chores together. Each person has one column: stars, routines, then chores.
-- A routine is a white card in that column, with its steps in order. A step has its drawing at the left and its check at the right, and the next one has an outline. The routine for now is open. The others are one line with a count, and never "Overdue". One count is only a fact: no red, no lost streak.
+- A routine is a white card in that column, with its steps in order. A step has its drawing at the left and its check at the right, and the next one has an outline. The circle in its title row completes all steps, and stands above their checks. A title row has no other button. The routine for now is open. The others are one line with a count, and never "Overdue". One count is only a fact: no red, no lost streak.
 - Order changes with up and down buttons, never only with a drag. A drawing is our own and always has its words next to it.
 - Chores are grouped by person, children first. Late ones come first with the word "Overdue"; ones for later in the day come last. A checked chore keeps its place. A finished group folds to one line after 5 seconds. A second tap takes back a check, so only "Skip" and "Remove" have an Undo bar. "Who did it?" is one tap, with no confirm button. Weekly stars for children are approved (private spec 005). Never rank the children.
 

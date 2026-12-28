@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { PartPicture, StepPicture } from './StepPicture';
 import { isOpen, partName, type RoutineTurn } from './routines';
 import { useTemporary } from './useTemporary';
@@ -5,11 +6,10 @@ import { useTemporary } from './useTemporary';
 const OPEN_MS = 2 * 60_000;
 
 /** The routines of one person for one part of the day: usually one. It is open in its part of the day, and one line at other times. */
-export function RoutineCard({ turns, now, onCheck, onComplete, onOpen, onEdit }: {
+export function RoutineCard({ turns, now, onCheck, onComplete, onOpen }: {
   turns: RoutineTurn[]; now: Date; onCheck: (turn: RoutineTurn, step: string, done: boolean) => void; onComplete: () => void;
   /** Someone opened it outside its time. */
   onOpen: () => void;
-  onEdit: () => void;
 }) {
   // The time of the last touch, while someone has it open outside its time.
   const [opened, setOpened] = useTemporary(0, OPEN_MS);
@@ -26,19 +26,18 @@ export function RoutineCard({ turns, now, onCheck, onComplete, onOpen, onEdit }:
       <h4>
         {byItself ? <span className="routine-title">{title}</span>
           : <button className="routine-title" aria-expanded={open} onClick={() => { setOpened(open ? 0 : Date.now()); if (!open) onOpen(); }}>{title}</button>}
-        {open && next && (
+        {open && (next ? (
           <button
-            className="complete"
-            aria-label={`Complete all, ${partName(part)}`}
+            className="whole"
+            aria-label={`Complete ${partName(part)} routine`}
             onClick={() => {
               if (opened) setOpened(Date.now());
               onComplete();
             }}
           >
-            Complete all
+            <span style={{ '--done': `${(100 * done) / steps.length}%` } as CSSProperties} />
           </button>
-        )}
-        {open && <button className="edit" aria-label={`Edit ${partName(part)} routine`} onClick={onEdit}>⋯</button>}
+        ) : <span className="whole" aria-hidden="true"><span className="full">✓</span></span>)}
       </h4>
       {open && (
         <ol>

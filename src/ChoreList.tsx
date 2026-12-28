@@ -175,8 +175,6 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
             onCheck={check}
             onComplete={complete}
             onOpen={() => holdOpen(key)}
-            // With two for the same part of the day, a person must choose.
-            onRoutine={(these) => (these.length === 1 ? setEditing({ routine: these[0]!.routine }) : setShowAll(true))}
           >
             {person?.kind === 'child' && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
           </ChoreGroup>

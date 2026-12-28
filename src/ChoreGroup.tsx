@@ -9,7 +9,7 @@ import { starCount } from './StarSheet';
 const PARTS_OF_DAY: Routine['part'][] = ['morning', 'afternoon', 'evening'];
 
 /** The routines and chores of one person, or the chores for anyone. `children` is the row with the stars. */
-export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle, hasStars, fold, onFold, onTap, onEdit, onCheck, onComplete, onOpen, onRoutine, children }: {
+export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle, hasStars, fold, onFold, onTap, onEdit, onCheck, onComplete, onOpen, children }: {
   person: Person | null; turns: Turn[]; routines: RoutineTurn[]; now: Date;
   /** True if the family has routines. Then the chores have a title too. */
   hasRoutines: boolean;
@@ -18,7 +18,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   hasStars: boolean;
   fold: 'never' | 'open' | 'closed'; onFold: (closed: boolean) => void;
   onTap: (turn: Turn) => void; onEdit: (turn: Turn) => void;
-  onCheck: (turn: RoutineTurn, step: string, done: boolean) => void; onComplete: (turns: RoutineTurn[]) => void; onOpen: () => void; onRoutine: (turns: RoutineTurn[]) => void; children: ReactNode;
+  onCheck: (turn: RoutineTurn, step: string, done: boolean) => void; onComplete: (turns: RoutineTurn[]) => void; onOpen: () => void; children: ReactNode;
 }) {
   const name = person?.name ?? 'Anyone';
   // What is due now. A routine for later, or one from this morning, is not counted.
@@ -47,7 +47,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
         <>
           {PARTS_OF_DAY.map((part) => {
             const these = routines.filter((r) => r.routine.part === part);
-            return these.length > 0 && <RoutineCard key={part} turns={these} now={now} onCheck={onCheck} onComplete={() => onComplete(these)} onOpen={onOpen} onEdit={() => onRoutine(these)} />;
+            return these.length > 0 && <RoutineCard key={part} turns={these} now={now} onCheck={onCheck} onComplete={() => onComplete(these)} onOpen={onOpen} />;
           })}
           {hasRoutines && turns.length > 0 && <h4 className="title">Chores</h4>}
           {current.length > 0 && rows(current)}

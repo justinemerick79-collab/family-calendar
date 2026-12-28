@@ -126,7 +126,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Routines: all rules are in `src/routines.ts` (pure), the data in Firestore `routines`. A routine is steps in order, for one part of the day, and is **never overdue**.
   Each person and day has one record in `choreLog` with `state: 'routine'`: the checked steps, the steps it needs, and its stars, which count only when all are done.
   `saveSteps` changes single checks, so two devices can each add one. A finished routine keeps its record when a parent changes the steps; the others get the new steps.
-  The parents mark the steps, not the children (owner, 2026-12-27), so "Complete all" checks what is open. Its Undo opens only that. No timer, and no window with one step.
+  The parents mark the steps, not the children (owner, 2026-12-27), so the circle next to the name of a routine checks all that is open. Its Undo opens only that. No timer, and no window with one step.
+  A routine is changed in "All tasks". In the large area all people stand in one row, which scrolls sideways only when it is full (owner, 2026-12-27).
 - A step gets a drawing from its words (`src/pictures.ts`), or its first letter. The drawings are our own (`src/StepPicture.tsx`), with the colors of `.art`.
 - Stars: all sums are in `src/stars.ts` (pure), counted from `choreLog` and never saved as a total. A check saves its stars, so changing a
   chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly

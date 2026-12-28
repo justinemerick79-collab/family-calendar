@@ -340,6 +340,9 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .text { min-width: 0; overflow-wrap: anywhere; }
 .text small { display: block; color: var(--quiet); font-size: 0.8em; }
 .chore-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.8rem; align-items: start; }
+/* In the large area everyone stays in one row, so nobody is below the screen. Five fit on the wall. With more it scrolls, and the wider columns leave a part of the next one in sight. */
+.board .chore-groups { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(16rem, 1fr); overflow-x: auto; }
+.board .chore-groups:has(> :nth-child(6)) { grid-auto-columns: minmax(17rem, 1fr); }
 /* Each person has their own tint, made from the color of their badge. */
 .chore-group { --own: var(--edge); --soft: color-mix(in srgb, var(--own) 9%, var(--panel)); --mid: color-mix(in srgb, var(--own) 18%, var(--panel)); --full: color-mix(in srgb, var(--own) 34%, var(--panel)); padding: 0.5rem 0.7rem 0.7rem; border-radius: 1.7rem; background: var(--soft); }
 .chore-group h3 { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); font-size: 1.65rem; }
@@ -359,14 +362,17 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .chore-group h4 { margin: 0.7rem 0 0 0.3rem; color: var(--text); font-weight: 650; }
 .chore-group h4.title, .routine h4 { font: 400 1.35rem var(--serif); }
 .routine { margin-top: 0.5rem; border-radius: 1.4rem; background: var(--panel); }
-.routine h4 .edit { font: 600 1.4rem Figtree, sans-serif; }
 .routine h4 { display: flex; align-items: center; margin: 0; }
-.routine h4 .complete { flex: none; padding: 0 0.9rem; font: 650 0.86rem Figtree, sans-serif; }
+/* Completes the routine. Its ring fills with the steps, and it stands exactly above their checks. */
+.whole { flex: none; display: grid; place-content: center; width: 3.84rem; min-height: var(--touch); padding: 0; background: none; }
+.whole span { width: 1.95rem; height: 1.95rem; border-radius: 50%; background: radial-gradient(var(--panel) 0.76rem, transparent 0.8rem), conic-gradient(var(--own) var(--done), var(--edge) 0); }
+.whole .full { display: grid; place-content: center; background: var(--own); color: #fff; font: 550 1.15rem/1 Figtree, sans-serif; }
 .routine-title { flex: 1; min-width: 0; min-height: var(--touch); display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem 0 0.8rem; background: none; font-weight: inherit; text-align: left; }
 /* The count goes below the name if there is no space next to it. */
 .routine-title .words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; line-height: 1.1; }
 .routine-title small { font: 600 0.86rem/1.2 Figtree, sans-serif; white-space: nowrap; }
 button.routine-title[aria-expanded='false'] small { margin-left: auto; }
+.routine-title:has(+ .whole) { padding-right: 0; }
 .routine-title .art { width: 1.5rem; height: 1.5rem; }
 .routine ol { padding: 0 0.4rem 0.45rem; }
 .chore-group .routine li { border-radius: 1.2rem; background: var(--soft); }
