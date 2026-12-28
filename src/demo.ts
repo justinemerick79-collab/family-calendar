@@ -1,4 +1,4 @@
-import type { CalEvent, EventDraft, Holiday, ReadRecipe, SchoolDate } from '../functions/src/types';
+import type { CalEvent, EventDraft, Holiday, Place, ReadRecipe, SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, SCHOOL_DAYS, type ChoreRecord } from './chores';
@@ -154,6 +154,12 @@ const SPRINGFIELDS: Town[] = [
   { name: 'Springfield, Illinois', latitude: 39.8, longitude: -89.64 },
   { name: 'Springfield, Missouri', latitude: 37.22, longitude: -93.3 },
   { name: 'Springfield, Massachusetts', latitude: 42.1, longitude: -72.59 },
+];
+const PLACES: (Place & { address: string })[] = [
+  { id: 'library', name: 'City Library', area: 'Main Street, Springfield, IL', hasName: true, address: '120 Main St, Springfield, IL 62701' },
+  { id: 'rink', name: 'City Ice Rink and Community Center', area: 'North Grand Avenue East, Springfield, IL', hasName: true, address: '4500 N Grand Ave E, Springfield, IL 62702' },
+  { id: 'elm', name: '12 City Park Road', area: 'Springfield, IL', hasName: false, address: '12 City Park Rd, Springfield, IL 62704' },
+  { id: 'slow', name: 'Slow Food Market', area: 'Oak Street, Springfield, IL', hasName: true, address: '9 Oak St, Springfield, IL 62703' },
 ];
 let town = asked('notown') ? null : SPRINGFIELDS[0]!;
 let night = readNight(undefined);
@@ -347,6 +353,19 @@ export const demo: Backend = {
     failIfAsked();
     town = next;
     notifyTown?.(town);
+  },
+  async findPlaces({ text }) {
+    // For the tests, which count the searches.
+    console.debug('findPlaces', text);
+    await wait();
+    if (asked('noplaces')) throw new Error('The place search did not answer.');
+    if (text.startsWith('slow')) await new Promise((resolve) => setTimeout(resolve, 1200));
+    return PLACES.filter((p) => p.name.toLowerCase().includes(text.trim().toLowerCase()));
+  },
+  async getPlace(id) {
+    await wait();
+    if (asked('noaddress')) throw new Error('The place search did not answer.');
+    return PLACES.find((p) => p.id === id)!.address;
   },
   watchNight(onChange) {
     notifyNight = onChange;

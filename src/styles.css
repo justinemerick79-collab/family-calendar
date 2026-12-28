@@ -43,6 +43,7 @@
   --timer: #dc3d34;
   --star: #a86f00;
   --overlay: rgb(31 31 31 / 30%);
+  --google: #5e5e5e;
   --sheet-shadow: 0 8px 40px rgb(31 31 31 / 24%);
 
   /* Google's 11 event colors in our own shades: the fill, and a stronger dot. The words on a fill are --text. */
@@ -96,6 +97,7 @@
   --timer: #ff6f61;
   --star: #ffcf4d;
   --overlay: rgb(0 0 0 / 55%);
+  --google: #ffffff;
   /* A card has no dim layer behind it, so in the dark it needs an edge. */
   --sheet-shadow: 0 0 0 2px #4a5057, 0 8px 40px rgb(0 0 0 / 60%);
 
@@ -506,6 +508,14 @@ p.dinner-line { min-height: 0; padding: 0; }
 .sheet-body { overflow-y: auto; padding: 0.5rem 1.2rem 1.2rem; display: grid; gap: 0.8rem; align-content: start; }
 .sheet-body > .field { margin: 0; }
 .detail { font-size: 1.2rem; }
+.map-link { display: inline-flex; align-items: center; justify-self: start; min-height: var(--touch); color: inherit; overflow-wrap: anywhere; text-underline-offset: 0.2em; }
+.place-field { display: grid; gap: 0.5rem; scroll-margin: 0.5rem; }
+.place-field > .field { margin: 0; }
+.places { display: grid; gap: 0.4rem; }
+.places button { padding: 0.5rem 0.8rem; border-radius: 0.6rem; text-align: left; overflow-wrap: anywhere; }
+.places small { display: block; font-size: 0.86rem; font-weight: 450; color: var(--quiet); }
+/* Google's rules for its name: this type, 12 to 16 px, one of its three colors, on one line. */
+.google { font: 400 16px Roboto, sans-serif; color: var(--google); white-space: nowrap; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .field { display: block; margin-bottom: 0.9rem; color: var(--quiet); font-weight: 650; }
@@ -684,6 +694,8 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .ingredients li p { font-size: 1.2rem; }
 
   .panel > .sheet { width: 100%; border-radius: 0; }
+  /* Room to move the field to the top: the keyboard of the phone covers the lower half. */
+  .sheet-body:has(.places) { padding-bottom: 60dvh; }
   .sheet > header h2 { font-size: 1.7rem; }
   /* A card comes up from the bottom, near the thumb. */
   .overlay.card { display: flex; align-items: flex-end; background: var(--overlay); }

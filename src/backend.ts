@@ -1,4 +1,4 @@
-import type { CalEvent, Holiday, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
+import type { CalEvent, Holiday, Place, PlaceSearch, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
 import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
@@ -44,6 +44,10 @@ export interface Backend {
   findTowns(text: string): Promise<Town[]>;
   /** The answer as it came; readWeather checks it. */
   getWeather(town: Town): Promise<unknown>;
+  /** Places for an event, from Google. */
+  findPlaces(search: PlaceSearch): Promise<Place[]>;
+  /** The full address of one of them. */
+  getPlace(id: string): Promise<string>;
   /** When the wall screen turns off. */
   watchNight(onChange: (night: Night) => void): () => void;
   saveNight(night: Night): Promise<void>;

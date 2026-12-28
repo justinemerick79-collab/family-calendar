@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CalEvent } from '../functions/src/types';
+import type { CalEvent, PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
 import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
@@ -7,11 +7,14 @@ import { DinnerFields, saveDinner } from './DinnerPlan';
 import { useUnsaved } from './left';
 import { PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
+import { PlaceField } from './PlaceField';
+import { mapLink } from './places';
 import { fitTo, isPattern, isRule, isSameRepeat, repeatText } from './repeat';
 import { RepeatFields } from './RepeatFields';
 import { Sheet } from './Sheet';
 import type { Dinners } from './useDinners';
 import type { Recipes } from './useRecipes';
+import { isWall } from './wall';
 
 interface Props {
   backend: Backend;
@@ -23,6 +26,8 @@ interface Props {
   /** The hour that a person tapped in the day view, and whose column it was. */
   at: { time: string; people: string[] } | undefined;
   today: Day;
+  /** The family's town: places near it come first. */
+  near: PlaceSearch['near'];
   /** A new item starts as a dinner. A person can change it to an event, and back. */
   asDinner: boolean;
   plan: Dinners;
@@ -38,7 +43,7 @@ const newId = () => crypto.randomUUID().replaceAll('-', '');
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, event, day, at, today, asDinner, plan, recipes, onClose, onChanged }: Props) {
+export function EventSheet({ backend, online, categories, event, day, at, today, near, asDinner, plan, recipes, onClose, onChanged }: Props) {
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
   // The form before a person changed it.
@@ -49,6 +54,8 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
   const [series, setSeries] = useState<CalEvent | null>(null);
   const [id] = useState(() => event?.id ?? newId());
   const [busy, setBusy] = useState(false);
+  // The address of a tapped place is on its way.
+  const [waits, setWaits] = useState(false);
   const [error, setError] = useState('');
   useUnsaved([form, link], [start, '']);
 
@@ -131,11 +138,11 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
         key="panel"
         title={!event ? 'New event' : series ? 'Edit whole series' : 'Edit event'}
         onClose={onClose}
-        action={<button className="primary" disabled={busy || !online} onClick={save}>{busy ? 'Saving…' : online ? 'Save' : 'Offline'}</button>}
+        action={<button className="primary" disabled={busy || waits || !online} onClick={save}>{busy ? 'Saving…' : online ? 'Save' : 'Offline'}</button>}
       >
         {what}
         {alert}
-        <FormFields form={form} setForm={setForm} categories={categories} series={series} tapped={event} isOccurrence={Boolean(event?.seriesId && !series)} />
+        <FormFields backend={backend} near={near} onWait={setWaits} form={form} setForm={setForm} categories={categories} series={series} tapped={event} isOccurrence={Boolean(event?.seriesId && !series)} />
       </Sheet>
     );
   }
@@ -178,7 +185,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       <p className="detail"><b>{whenText(event!)}</b></p>
       {category && <p className="detail"><i style={{ background: colorOf(event!.colorId).dot }} />{category}</p>}
       <PeopleNames ids={event!.people} />
-      {event!.location && <p className="detail">{event!.location}</p>}
+      {event!.location && <Where location={event!.location} />}
       {event!.notes && <p className="detail notes">{event!.notes}</p>}
       {event!.seriesId && <RepeatLine backend={backend} id={event!.seriesId} />}
       {step === 'edit-which' && (
@@ -199,6 +206,12 @@ function whenText(event: CalEvent) {
   return `${days}, ${timeRange(event)}`;
 }
 
+/** The wall never opens another site: its browser has no way back. */
+function Where({ location }: { location: string }) {
+  const link = isWall() ? null : mapLink(location);
+  return link ? <a className="detail map-link" href={link} target="_blank" rel="noreferrer">{location}</a> : <p className="detail">{location}</p>;
+}
+
 /** The list of events does not have the pattern, so this asks for it. With no answer, the word "Repeats" is still true. */
 function RepeatLine({ backend, id }: { backend: Backend; id: string }) {
   const [text, setText] = useState('');
@@ -212,8 +225,8 @@ function RepeatLine({ backend, id }: { backend: Backend; id: string }) {
   return <p className="quiet">{text ? `Repeats ${text[0]!.toLowerCase()}${text.slice(1)}` : 'Repeats'}</p>;
 }
 
-function FormFields({ form, setForm, categories, series, tapped, isOccurrence }: {
-  form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; series: CalEvent | null; tapped: CalEvent | null; isOccurrence: boolean;
+function FormFields({ backend, near, onWait, form, setForm, categories, series, tapped, isOccurrence }: {
+  backend: Backend; near: PlaceSearch['near']; onWait: (waits: boolean) => void; form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; series: CalEvent | null; tapped: CalEvent | null; isOccurrence: boolean;
 }) {
   const set = (change: Partial<EventForm>) => setForm({ ...form, ...change });
   // Moving a pattern such as "every Tuesday and Thursday" to another day would break it.
@@ -261,9 +274,7 @@ function FormFields({ form, setForm, categories, series, tapped, isOccurrence }:
         </div>
       </div>
       <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
-      <label className="field">Location
-        <input value={form.location} maxLength={1000} onChange={(e) => set({ location: e.target.value })} />
-      </label>
+      <PlaceField backend={backend} near={near} value={form.location} onChange={(location) => set({ location })} onWait={onWait} />
       <label className="field">Notes
         <textarea rows={3} value={form.notes} maxLength={8000} onChange={(e) => set({ notes: e.target.value })} />
       </label>

@@ -232,6 +232,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           day={open.kind === 'new' ? open.day : today}
           at={open.kind === 'new' ? open.at : undefined}
           today={today}
+          near={weather.town ?? undefined}
           asDinner={open.kind === 'new' && Boolean(open.dinner)}
           plan={dinners}
           recipes={recipes}

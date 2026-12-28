@@ -64,6 +64,11 @@ export function SettingsSheet({ backend, town, night, holidays, schools, season,
         ))}
       </div>
       <WeatherSettings backend={backend} town={town} />
+      <section aria-label="Place search">
+        <h3>Place search</h3>
+        {/* Google asks for this notice. The wall never opens another site. */}
+        <p className="credit">Place search uses <span translate="no">Google Maps</span>.{!isWall() && <> <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noreferrer">Google’s terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Privacy policy</a></>}</p>
+      </section>
       <NightSettings backend={backend} night={night} />
       <h3>This device</h3>
       <div className="field" role="group" aria-label="Look">Look

@@ -1,7 +1,7 @@
 import { signOut } from 'firebase/auth';
 import { collection, deleteDoc, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { READING_MS, type CalEvent, type Holiday, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
+import { READING_MS, type CalEvent, type Holiday, type Place, type PlaceSearch, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
@@ -25,6 +25,8 @@ const get = call<{ id: string }, { event: CalEvent }>('getEvent');
 const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
 const read = call<ReadRequest, unknown>('readRecipe', READING_MS);
+const places = call<PlaceSearch, { places: Place[] }>('findPlaces', 12_000);
+const address = call<{ id: string }, { address: string }>('getPlace', 12_000);
 const categoriesDoc = doc(db, 'settings/categories');
 const townDoc = doc(db, 'settings/weather');
 const nightDoc = doc(db, 'settings/night');
@@ -150,6 +152,8 @@ export const live: Backend = {
       // Today, seven more, and one for a copy that is kept past midnight.
       forecast_days: '9',
     }),
+  findPlaces: async (search) => (await places(search)).places,
+  getPlace: async (id) => (await address({ id })).address,
   watchNight: (onChange) =>
     onSnapshot(
       nightDoc,

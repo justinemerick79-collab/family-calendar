@@ -87,6 +87,8 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - **A repeating event asks one question:** "Just this one" or "Whole series". Ask before the form opens, not after Save.
 - Delete asks one time, in the center, and says what goes: "Delete whole series, past and future".
 - If a save fails, keep all that the person typed.
+- **"Location" suggests places** (`PlaceField.tsx`) under the field, one below the other, with "Google Maps" below them. When the list opens, the field moves up, so that a phone keyboard does not cover it.
+  Any typed text is good. In the event, the address is an underlined link on phones and plain text on the wall.
 - No event changes with no connection. The button says "Offline", and lists still work.
 
 ## Navigation (`FamilyCalendar.tsx`)

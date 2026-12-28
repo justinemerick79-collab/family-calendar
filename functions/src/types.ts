@@ -64,6 +64,11 @@ export interface Holiday { day: string; name: string; isPublic: boolean }
 /** One entry of a school's calendar. `to` is its last day. */
 export interface SchoolDate { title: string; from: string; to: string }
 
+/** `near` is the family's town. */
+export interface PlaceSearch { text: string; near?: { latitude: number; longitude: number } }
+/** `hasName` = a business or a sight. For a plain address, the name is only its first line. */
+export interface Place { id: string; name: string; area: string; hasName: boolean }
+
 /** `line` is what the page says. `amount` and `name` are its parts, for the grocery list. */
 interface Ingredient { group: string | null; line: string; amount: string | null; name: string }
 interface Step { text: string; minutes: number | null }

@@ -82,7 +82,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `listSchoolDays`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces` and `&noaddress`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -156,6 +156,11 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Weather: it comes from Open-Meteo.com (owner's choice, 2026-12-25), with no key and no function: each device asks it directly. All rules are in
   `src/forecast.ts` (pure): it checks the answer, and old weather never looks new. The town is in Firestore `settings/weather`, rounded to about 1 km. It is **never**
   in this repo: tests use Springfield. The credits "Weather by Open-Meteo.com" and "Places by GeoNames" must stay.
+- Places (owner, 2026-12-28): `findPlaces` asks Google's Places API for up to five US places near the weather town, and `getPlace` asks the Geocoding API for the
+  address. Only that address is saved, in the normal `location` of the event: Google's terms do not let an app keep the names and addresses of the search. The words
+  that a person typed stay in front if they are the full name. The function uses its own account, with no key, and never logs the text. A limit of 320 a day for each
+  service, set in the Google console, keeps it free. The words "Google Maps" must stay under the list (`.google`), and the notice in Settings. No map from another maker
+  may be near these places. On a phone the location is a link to Google Maps; the wall has no link. The rules are in `functions/src/places.ts` and `src/places.ts` (pure).
 - US holidays (owner, 2026-12-25): the function `listHolidays` reads Google's public holiday file, and never the family calendar. `functions/src/holidays.ts` (pure)
   reads the file. Each device keeps a copy for a day (`src/useHolidays.ts`), and its own choice: All, Public only or None. A failure says nothing on the screen.
   A holiday is not an event: it has no color, is not counted, and cannot be opened.

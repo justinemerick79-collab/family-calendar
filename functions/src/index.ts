@@ -8,8 +8,9 @@ import { GoogleAuth } from 'google-auth-library';
 import { publicAddress, toSchoolDates } from './calendarFile.js';
 import { draftProblem, fromGoogle, toGoogle, type GoogleEvent } from './google.js';
 import { HOLIDAYS_URL, readHolidays } from './holidays.js';
+import { addressUrl, SEARCH_URL, toAddress, toPlaces, toSearch } from './places.js';
 import { checkRequest, mayRead, needsCheck, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
-import { freeName, READING_MS, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
+import { freeName, READING_MS, type PlaceSearch, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
 
 initializeApp();
 
@@ -22,6 +23,9 @@ setGlobalOptions({ region: 'us-central1', maxInstances: 3, serviceAccount });
 
 // Runs as the function's own service account, so there is no key file to store or leak.
 const google = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/calendar.events'] });
+
+/** For the place search. The same account, so there is no key. */
+const maps = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
 
 /** Refuses anyone not listed in config/access. Call first in every function. */
 async function requireFamily(request: CallableRequest) {
@@ -144,6 +148,40 @@ export const listSchoolDays = onCall(async (request) => {
   }
   if (!file.includes('BEGIN:VCALENDAR')) throw new HttpsError('invalid-argument', 'This page is not a calendar file. Look for "Subscribe" or "iCal" on the website of the school.');
   return { dates: toSchoolDates(file, today!) };
+});
+
+/** Not the error itself: it holds what a person typed. */
+function placesError(error: unknown): HttpsError {
+  logger.error('Place search failed', { status: statusOf(error) ?? 'none' });
+  return new HttpsError('unavailable', 'The place search did not answer.');
+}
+
+/** Up to five places for the letters typed so far. A daily limit at Google keeps this free. */
+export const findPlaces = onCall(async (request) => {
+  await requireFamily(request);
+  const search = toSearch(request.data as PlaceSearch);
+  if (!search) throw new HttpsError('invalid-argument', 'The text is not valid.');
+  try {
+    const { data } = await maps.request<Parameters<typeof toPlaces>[0]>({ url: SEARCH_URL, method: 'POST', data: search, timeout: 8000 });
+    return { places: toPlaces(data) };
+  } catch (error) {
+    throw placesError(error);
+  }
+});
+
+/** The full address of a place from the search. */
+export const getPlace = onCall(async (request) => {
+  await requireFamily(request);
+  const id: unknown = request.data?.id;
+  if (!isId(id)) throw new HttpsError('invalid-argument', 'The place id is not valid.');
+  try {
+    const { data } = await maps.request<Parameters<typeof toAddress>[0]>({ url: addressUrl(id), timeout: 8000 });
+    const address = toAddress(data);
+    if (!address) throw new Error('No address.');
+    return { address };
+  } catch (error) {
+    throw placesError(error);
+  }
 });
 
 /** One event as stored. For a repeating event this is the series, with its rule and first date. */
