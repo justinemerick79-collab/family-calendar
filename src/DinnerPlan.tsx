@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { format, type Day } from './dates';
 import { byName, dinnerName, FIXED_CHOICES, linkIn, matching, planDays, readLink, sameName, siteOf, type Meal } from './dinners';
 import { TrashIcon } from './Icons';
+import { useUnsaved } from './left';
 import { RecipeSheet } from './Recipe';
 import { RecipeView } from './RecipeView';
 import { Sheet } from './Sheet';
@@ -86,6 +87,7 @@ export function DinnerSheet({ day, today, plan, recipes, onTimer, onClose, onRem
     <Sheet
       title={dinner ? dinnerName(dinner, plan.meals) : 'Dinner'}
       onClose={onClose}
+      stays
       action={dinner && <button className="icon" aria-label="Remove dinner" onClick={() => { onRemove(); onClose(); }}><TrashIcon /></button>}
     >
       <p className="quiet">{about}</p>
@@ -175,6 +177,7 @@ function MealSheet({ meal, recipes, others, onClose, onChange }: { meal: Meal; r
   const online = useOnline();
   const [link, setLink] = useState(meal.link);
   const [problem, setProblem] = useState('');
+  useUnsaved([name, link], [meal.name, meal.link]);
   /** The saved link, or null if something must be corrected first. */
   const save = () => {
     const page = readLink(link);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
+import { useUnsaved } from './left';
 import { NightSettings } from './NightSettings';
 import { FamilySettings } from './People';
 import { Sheet } from './Sheet';
@@ -30,6 +31,8 @@ interface Props {
 export function SettingsSheet({ backend, town, night, holidays, season, categories, look, onLook, onClose }: Props) {
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(categories.map((c) => [c.colorId, c.name])));
   const [error, setError] = useState('');
+  // An empty name and no name are the same.
+  useUnsaved(Object.keys(COLORS).map((colorId) => names[colorId] ?? ''));
 
   async function save() {
     try {

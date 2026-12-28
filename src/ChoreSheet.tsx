@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { EVERY_DAY, PARTS, type Chore, type StoredChore } from './chores';
 import { daysFrom, format, type Day } from './dates';
+import { useUnsaved } from './left';
 import { PeopleContext, Who } from './People';
 import { DateField } from './Pickers';
 import { Sheet } from './Sheet';
@@ -29,6 +30,7 @@ export function ChoreSheet({ chore, today, isOld, onClose, onSave, onRemove, onS
   const [days, setDays] = useState(chore?.days ?? []);
   const [part, setPart] = useState<Chore['part']>(chore?.part ?? 'any');
   const [stars, setStars] = useState(chore?.stars ?? 1);
+  useUnsaved([text, people, when, date, days, part, stars]);
   // Only children have stars, and a child can take a chore for anyone.
   const children = useContext(PeopleContext).filter((p) => p.kind === 'child' && !p.removed);
   const givesStars = children.some((p) => people.length === 0 || people.includes(p.id));

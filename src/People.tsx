@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import type { Backend } from './backend';
+import { useUnsaved } from './left';
 import { newItemId, type Person } from './lists';
 import { badgeText } from './badges';
 import { Sheet } from './Sheet';
@@ -129,6 +130,7 @@ function PersonSheet({ person, onClose, onSave, onRemove }: {
   const [name, setName] = useState(person?.name ?? '');
   const [kind, setKind] = useState<Person['kind']>(person?.kind ?? 'child');
   const [color, setColor] = useState(person?.color ?? (BADGE_COLORS.map((_, i) => i + 1).find((n) => !used.includes(n)) ?? 1));
+  useUnsaved([name, kind, color]);
   const [asking, setAsking] = useState(false);
   return (
     <Sheet

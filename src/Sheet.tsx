@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useCloseWhenLeft } from './left';
 
 /** Moves the focus into a dialog. Nothing behind it can be tapped or reached with Tab until it closes. */
 export function useDialog(panel: RefObject<HTMLElement | null>) {
@@ -58,11 +59,13 @@ function usePlace(panel: RefObject<HTMLElement | null>, isCard: boolean) {
  * - `card`, next to the tapped thing: to look, or to choose. A tap outside closes it.
  * - `ask`, in the center: a question before something is lost. A tap outside means no.
  * The actions are at the top, so they never move when the wall keyboard opens or closes.
+ * On the wall it closes when nobody touches it for some minutes, but not with `stays`: then its owner closes it.
  */
-export function Sheet({ kind = 'panel', title, onClose, action, children }: { kind?: 'panel' | 'card' | 'ask'; title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
+export function Sheet({ kind = 'panel', title, onClose, action, stays, children }: { kind?: 'panel' | 'card' | 'ask'; title: string; onClose: () => void; action?: ReactNode; stays?: boolean; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   useDialog(panel);
   usePlace(panel, kind === 'card');
+  useCloseWhenLeft(stays ? null : onClose);
   const closeOnEscape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     // React sends keys on to the sheet that opened this one, which must stay open.

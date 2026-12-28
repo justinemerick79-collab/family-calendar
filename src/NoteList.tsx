@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Backend } from './backend';
+import { useUnsaved } from './left';
 import { newItemId, type Note } from './lists';
 import { Sheet } from './Sheet';
 import { useList } from './useList';
@@ -35,6 +36,7 @@ export function NoteList({ backend }: { backend: Backend }) {
 
 function NoteSheet({ note, onClose, onSave, onDelete }: { note: Note | null; onClose: () => void; onSave: (text: string) => void; onDelete: (id: string) => void }) {
   const [text, setText] = useState(note?.text ?? '');
+  useUnsaved(text);
   const [confirming, setConfirming] = useState(false);
   return (
     <Sheet title={note ? 'Edit note' : 'New note'} onClose={onClose} action={<button className="primary" disabled={!text.trim()} onClick={() => onSave(text.trim())}>Save</button>}>

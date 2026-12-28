@@ -4,6 +4,7 @@ import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
 import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
 import { DinnerFields, saveDinner } from './DinnerPlan';
+import { useUnsaved } from './left';
 import { PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
 import { Sheet } from './Sheet';
@@ -41,6 +42,8 @@ type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 export function EventSheet({ backend, online, categories, event, day, at, today, asDinner, plan, recipes, onClose, onChanged }: Props) {
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
+  // The form before a person changed it.
+  const [start, setStart] = useState(form);
   const [isDinner, setIsDinner] = useState(asDinner);
   const [link, setLink] = useState('');
   // Set when the whole series is being edited.
@@ -48,6 +51,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
   const [id] = useState(() => event?.id ?? newId());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useUnsaved([form, link], [start, '']);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -65,7 +69,9 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       const found = await backend.getEvent(event!.seriesId!);
       setSeries(found);
       // The tapped date can have other people than its series.
-      setForm({ ...formFromEvent(event!), people: found.people ?? [], repeat: found.repeat });
+      const whole = { ...formFromEvent(event!), people: found.people ?? [], repeat: found.repeat };
+      setForm(whole);
+      setStart(whole);
       setStep('form');
     });
 

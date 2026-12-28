@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Backend } from './backend';
 import { format } from './dates';
 import { SkyIcon } from './Icons';
+import { useUnsaved } from './left';
 import { Sheet } from './Sheet';
 import { useOnline } from './useOnline';
 import type { FamilyWeather } from './useWeather';
@@ -82,6 +83,8 @@ export function WeatherSettings({ backend, town }: { backend: Backend; town: Tow
   const [found, setFound] = useState<Town[] | null>(null);
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState('');
+
+  useUnsaved(text);
 
   async function find() {
     if (!text.trim() || finding) return;

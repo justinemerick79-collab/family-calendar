@@ -108,6 +108,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - New events get their id in the browser, so retrying a save cannot create a duplicate.
 - Dialogs (`src/Sheet.tsx`) have three kinds: a card next to the tapped thing to look, a panel at the right to change, a question in the
   center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.
+- On the wall a window closes after 5 minutes with no touch (owner, 2026-12-27), because an open window holds back updates (`src/left.ts`). A form with a change stays:
+  each new form must call `useUnsaved` with what it holds. A dinner has its own 60 minutes (`stays`). A window also waits while a timer is in the center.
 - Lists live in Firestore: `grocery`, `chores`, `notes`. Changes made offline are kept on the device and sent later, so never
   wait for a list write to finish before updating the screen. Event changes are disabled offline.
 - People live in Firestore `people` and use the list code. An event holds only their IDs, in Google's hidden
