@@ -52,6 +52,15 @@ export interface ChoreRecord {
 
 export const ANYONE = 'any';
 export const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+/** Monday to Friday together follow the school calendar of each child. Any other choice does not. */
+export const SCHOOL_DAYS = [1, 2, 3, 4, 5];
+export const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((n) => b.includes(n));
+
+export type HasSchool = (person: string, day: Day) => boolean;
+/** `isStarted` = something is saved for this day. It stays when a parent adds "no school" later. */
+export const isOnDay = (days: number[], person: string, day: Day, hasSchool: HasSchool, isStarted: boolean) =>
+  days.includes(toDate(day).getDay()) && (isStarted || !sameDays(days, SCHOOL_DAYS) || hasSchool(person, day));
+
 export const PARTS: [ChorePart, string][] = [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']];
 
 /** Chores and stars count from Monday. The calendar starts on Sunday. */
@@ -99,7 +108,7 @@ export const isOff = (person: string, day: Day, log: Map<string, ChoreRecord>) =
 export interface Turn { chore: Chore; person: string; due: Day | null; done: boolean; late: boolean; by: string[] }
 
 /** What this person sees for this chore today, or null. */
-export function turnFor(chore: Chore, person: string, today: Day, log: Map<string, ChoreRecord>): Turn | null {
+export function turnFor(chore: Chore, person: string, today: Day, log: Map<string, ChoreRecord>, hasSchool: HasSchool = () => true): Turn | null {
   const turn = (due: Day | null, done: boolean): Turn => ({
     chore, person, due, done, late: chore.when !== 'week' && due !== null && due < today,
     by: log.get(recordId(chore, person, due))?.by ?? [],
@@ -109,7 +118,7 @@ export function turnFor(chore: Chore, person: string, today: Day, log: Map<strin
     if (finished) return finished === today ? turn(chore.date, true) : null;
     return chore.date && chore.date > today ? null : turn(chore.date, false);
   }
-  const due = chore.when === 'week' ? choreWeek(today) : lastDate(chore, today);
+  const due = chore.when === 'week' ? choreWeek(today) : lastDate(chore, today, (day) => isOnDay(chore.days, person, day, hasSchool, log.has(recordId(chore, person, day))));
   if (!due) return null;
   const record = log.get(recordId(chore, person, due));
   // A date that was skipped with the full day is not late afterwards. A chore for the week has other days.
@@ -118,11 +127,11 @@ export function turnFor(chore: Chore, person: string, today: Day, log: Map<strin
 }
 
 /** The newest date up to today. An older one that was missed gives way to it, so nothing piles up. */
-function lastDate(chore: Chore, today: Day): Day | null {
+function lastDate(chore: Chore, today: Day, isOn: (day: Day) => boolean): Day | null {
   for (let back = 0; back < 7; back++) {
     const day = addDays(today, -back);
     if (day < chore.from) return null;
-    if (chore.days.includes(toDate(day).getDay())) return day;
+    if (isOn(day)) return day;
   }
   return null;
 }

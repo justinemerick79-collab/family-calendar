@@ -521,6 +521,7 @@ label.field > input, label.field > textarea { min-height: 2.4rem; margin: 0; pad
 input::placeholder { color: var(--quiet); opacity: 1; }
 textarea { resize: none; }
 .toggle { border-radius: 0.6rem; width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.field > .options + .quiet { margin-top: 0.5rem; }
 .when-row { display: grid; grid-template-columns: 3fr 2fr; gap: 0.5rem; margin-top: 0.25rem; }
 .when-row input { margin: 0; min-width: 0; }
 .value { border-radius: 0.6rem; border: 2px solid transparent; text-align: left; }

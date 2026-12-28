@@ -1,10 +1,12 @@
 import { useContext, type CSSProperties, type ReactNode } from 'react';
-import { ANYONE, isLater, PARTS, type Turn } from './chores';
+import { ANYONE, isLater, PARTS, SCHOOL_DAYS, type Turn } from './chores';
+import { toDate, toDay } from './dates';
 import type { Person } from './lists';
 import { Badge, PeopleContext } from './People';
 import { RoutineCard } from './RoutineCard';
 import { isNow, type Routine, type RoutineTurn } from './routines';
 import { starCount } from './StarSheet';
+import { SchoolContext } from './useSchools';
 
 const PARTS_OF_DAY: Routine['part'][] = ['morning', 'afternoon', 'evening'];
 
@@ -22,6 +24,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   /** Set while this person skips today: then only the name shows. */
   onBack: (() => void) | undefined; children: ReactNode;
 }) {
+  const { goes, hasSchool } = useContext(SchoolContext);
   const name = person?.name ?? 'Anyone';
   const style = person ? { '--own': `var(--person-${person.color})` } as CSSProperties : undefined;
   if (person && onBack) {
@@ -35,6 +38,9 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
       </div>
     );
   }
+  const today = toDay(now);
+  // Nobody expects school on a weekend.
+  const isDayOff = person && goes(person.id) && SCHOOL_DAYS.includes(toDate(today).getDay()) && !hasSchool(person.id, today);
   // What is due now. A routine for later, or one from this morning, is not counted.
   const due = [...turns, ...routines.filter((r) => isNow(r, now)).flatMap((r) => r.steps)];
   const done = due.filter((t) => t.done).length;
@@ -49,7 +55,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
           {fold === 'never' ? (
             <>
               <span>{name}</span>{' '}
-              {due.length ? <small className="meter" style={{ '--done': `${(100 * done) / due.length}%` } as CSSProperties}>{done} of {due.length}</small> : <small>{routines.length ? 'Nothing due now' : 'No tasks today'}</small>}
+              {due.length ? <small className="meter" style={{ '--done': `${(100 * done) / due.length}%` } as CSSProperties}>{done} of {due.length}</small> : <small>{routines.length ? 'Nothing due now' : isDayOff ? 'No school today' : 'No tasks today'}</small>}
             </>
           ) : (
             <button aria-expanded={fold === 'open'} onClick={() => onFold(fold === 'open')}>{name}: {routines.every((r) => r.full) ? 'all done' : 'done for now'}<small aria-hidden="true">{fold === 'open' ? '▲' : '▼'}</small></button>

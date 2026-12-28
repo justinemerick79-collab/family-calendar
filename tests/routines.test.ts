@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { EVERY_DAY, type ChoreRecord } from '../src/chores';
+import { EVERY_DAY, SCHOOL_DAYS, type ChoreRecord } from '../src/chores';
 import { pictureOf } from '../src/pictures';
-import { isFull, isNow, isOpen, renewed, routineRecord, routinesFor, SCHOOL_DAYS, type Routine } from '../src/routines';
+import { isFull, isNow, isOpen, renewed, routineRecord, routinesFor, type Routine } from '../src/routines';
 import { weekTotal } from '../src/stars';
 
 // 2027-01-13 is a Wednesday.

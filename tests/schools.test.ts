@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import { publicAddress, toSchoolDates } from '../functions/src/calendarFile';
+import { SCHOOL_DAYS, turnFor, type Chore } from '../src/chores';
 import type { Person } from '../src/lists';
-import { changesOf, clearKind, labelOn, questions, readLines, statusOn, titleKey, unanswered, type School } from '../src/schools';
+import { routineRecord, routinesFor, type Routine } from '../src/routines';
+import { changesOf, clearKind, hasSchool, labelOn, questions, readLines, statusOn, titleKey, unanswered, type School } from '../src/schools';
 
 const entry = (title: string, from: string, to?: string) => ['BEGIN:VEVENT', `SUMMARY:${title}`, `DTSTART;VALUE=DATE:${from}`, ...(to ? [`DTEND;VALUE=DATE:${to}`] : []), 'DESCRIPTION:Early release is each Wednesday.', 'END:VEVENT'].join('\r\n');
 const FILE = ['BEGIN:VCALENDAR', entry('No School Winter Break', '20261221', '20270102'), entry('1-hour Early Dismissal', '20261218', '20261219'), entry('Elem\\, K-8 Conferences', '20261123', '20261126'),
@@ -73,7 +75,55 @@ test('a save holds only what this parent changed, one answer and one day at a ti
   const day = (name: string) => ({ from: '2027-03-05', to: '2027-03-05', name, kind: 'off' as const, time: null });
   const { id: _id, createdAt: _at, ...before } = school({ answers: { a: 'off', b: 'normal' }, days: { d1: day('Old'), d2: day('Stays') } });
   expect(changesOf(before, before)).toEqual({});
+  const summer = { from: '2027-06-22', to: '2027-09-07' };
+  expect(changesOf(before, { ...before, summer })).toEqual({ summer });
   const changes = changesOf(before, { ...before, answers: { a: 'off', b: 'early' }, days: { d2: day('Stays'), d3: day('New') } });
   expect(Object.keys(changes).sort()).toEqual(['answers.b', 'days.d1', 'days.d3']);
   expect(changes['days.d1']).toBeUndefined();
+});
+
+// Alex is off from December 21 to January 1, and Riley goes to another school. Sam has no school.
+const winter = [school({ summer: { from: '2027-06-22', to: '2027-09-07' }, weekly: { weekday: 3, time: '14:25', from: '2026-09-09', to: '2027-12-31' } }), school({ id: 's2', people: ['riley'] })];
+const at = (who: string, day: string, schools = winter) => hasSchool(schools, (s) => (s.id === 's1' ? dates : []), who, day);
+const inWinter = (who: string, day: string) => at(who, day);
+
+test('each child has the days of their own school, and a person with no school has Monday to Friday', () => {
+  expect(['alex', 'riley', 'sam'].map((who) => at(who, '2026-12-22'))).toEqual([false, true, true]);
+  expect(['alex', 'riley', 'sam'].map((who) => at(who, '2026-12-26'))).toEqual([false, false, false]); // Saturday
+  expect(at('alex', '2026-12-18')).toBe(true); // Early
+  expect(at('alex', '2026-11-23')).toBe(true); // No answer yet
+  expect(at('alex', '2026-12-22', [])).toBe(true);
+});
+
+test('in the summer there is no school and no label, and after it the days count again', () => {
+  // Wednesdays, and then the first day after the break.
+  expect(['2027-06-16', '2027-06-23', '2027-09-01', '2027-09-08'].map((day) => at('alex', day))).toEqual([true, false, false, true]);
+  expect(['2027-06-16', '2027-06-23', '2027-09-08'].map((day) => statusOn(winter[0]!, dates, day)?.kind)).toEqual(['early', undefined, 'early']);
+  expect(at('alex', '2028-06-28')).toBe(true);
+});
+
+const routine: Routine = { id: 'r', people: ['alex', 'riley'], part: 'morning', days: SCHOOL_DAYS, steps: [{ id: 'a', text: 'a', picture: '' }], stars: 1, createdAt: 1 };
+
+test('a routine for school days shows only for a child who has school', () => {
+  const on = (who: string, more: Partial<Routine> = {}, checked: Record<string, true> = {}) => {
+    const record = { ...routineRecord(routine, who, '2026-12-22'), checked };
+    return routinesFor([{ ...routine, ...more }], who, '2026-12-22', new Map([[record.id, record]]), inWinter).length;
+  };
+  expect([on('alex'), on('riley')]).toEqual([0, 1]);
+  // Only Monday to Friday together follow the school.
+  expect([on('alex', { days: [2, 4] }), on('alex', { days: [0, 1, 2, 3, 4, 5, 6] })]).toEqual([1, 1]);
+  // It started before the parent added the day.
+  expect(on('alex', {}, { a: true })).toBe(1);
+});
+
+test('a chore for school days is never overdue for a day with no school', () => {
+  const chore: Chore = { id: 'c', text: 'x', people: ['alex'], when: 'days', date: null, days: SCHOOL_DAYS, part: 'any', stars: 1, from: '2026-01-01', finishedBy: {}, createdAt: 0 };
+  const on = (day: string, log = new Map()) => turnFor(chore, 'alex', day, log, inWinter);
+  // Friday, December 18, was missed. A week later nothing is left of it.
+  expect(on('2026-12-21')).toMatchObject({ due: '2026-12-18', late: true });
+  expect(on('2026-12-28')).toBeNull();
+  expect(on('2027-01-04')).toMatchObject({ due: '2027-01-04', late: false });
+  // Done on Monday, before the parent added the day: Friday does not come back.
+  const done = { id: 'c_alex_2026-12-21', choreId: 'c', person: 'alex', by: ['alex'], due: '2026-12-21', doneOn: '2026-12-21', state: 'done' as const, text: 'x', at: 0 };
+  expect(on('2026-12-21', new Map([[done.id, done]]))).toMatchObject({ due: '2026-12-21', done: true });
 });

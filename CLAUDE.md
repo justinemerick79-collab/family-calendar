@@ -163,6 +163,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   the link is stronger than the early day of each week. Only the title of a date is read. A title that is not clear shows nothing until a parent answers in Settings.
   A label is like a holiday: not an event. `listSchoolDays` takes the ID of a school, never a link, and reads only public https addresses (`functions/src/calendarFile.ts`).
   A link that a parent is trying waits in `newLink` for a moment. `changeSchool` saves each answer and each day by itself. **Never** put the name or the link of a school in this repo.
+- "School days" on a routine or chore is Monday to Friday together, with no field of its own (owner, 2026-12-28). `hasSchool` then asks the school of each child. A person with no
+  school has Monday to Friday, and a title with no answer is a school day. What was started or done on a day stays when that day becomes a day off (`isOnDay` in `src/chores.ts`).
+  No calendar says when summer is, so a parent sets `summer` for each school. Without it the tasks show.
 - The look of the season (owner, 2026-12-25): `src/seasons.ts` (pure) says which look a day has, from the date only. `src/Season.tsx` has our own drawings, and
   `src/styles.css` two colors for each look: the rail by day and by night. Only the rail, the title bar and the clock change. The drawings use only free space
   in the title, so they never move a button or take an event line. On or Off is a choice of each device (`src/useSeason.ts`).

@@ -14,6 +14,7 @@ import { goalFor, rewardOwed, type Goal } from './stars';
 import { rewardRecord, StarRow, StarSheet } from './StarSheet';
 import { useList } from './useList';
 import { useTemporary } from './useTemporary';
+import { SchoolContext } from './useSchools';
 import { isWall } from './wall';
 
 const UNDO_MS = 5000;
@@ -27,6 +28,7 @@ const NO_GOALS: Goal[] = [];
 export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const people = useContext(PeopleContext);
   const { only, show } = useContext(OnlyContext);
+  const { hasSchool } = useContext(SchoolContext);
   const { items, error, run } = useList(backend, 'chores');
   const routineList = useList(backend, 'routines');
   const goalList = useList(backend, 'goals');
@@ -53,13 +55,13 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const present = people.filter((p) => !p.removed);
   const groups = present.filter((p) => isFor([p.id], only)).sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
   const turnsOf = (person: string) =>
-    chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log) ?? []).sort(inOrder(now));
+    chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log, hasSchool) ?? []).sort(inOrder(now));
   const off = present.filter((p) => isOff(p.id, today, log)).map((p) => p.id);
   const setOff = (ids: string[]) => {
     ids.filter((id) => !off.includes(id)).forEach((id) => run(backend.saveRecord(offRecord(id, today), false)));
     off.filter((id) => !ids.includes(id)).forEach((id) => run(backend.removeRecord(offRecord(id, today), false)));
   };
-  const shown = [...groups.map((p) => ({ person: p as Person | null, turns: turnsOf(p.id), theirs: routinesFor(routines, p.id, today, log) })), { person: null, turns: turnsOf(ANYONE), theirs: [] }]
+  const shown = [...groups.map((p) => ({ person: p as Person | null, turns: turnsOf(p.id), theirs: routinesFor(routines, p.id, today, log, hasSchool) })), { person: null, turns: turnsOf(ANYONE), theirs: [] }]
     .filter((g) => g.turns.length > 0 || g.theirs.length > 0 || g.person?.kind === 'child' || (g.person && (only || off.includes(g.person.id))));
   const children = groups.filter((p) => p.kind === 'child');
   const child = children.find((p) => p.id === starsOf);

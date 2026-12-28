@@ -1,5 +1,5 @@
-import { PARTS, partNow, type ChoreRecord } from './chores';
-import { toDate, type Day } from './dates';
+import { isOnDay, PARTS, partNow, type ChoreRecord, type HasSchool } from './chores';
+import type { Day } from './dates';
 import type { Person } from './lists';
 
 export interface Step {
@@ -22,7 +22,6 @@ export interface Routine {
 }
 
 export const MAX_STEPS = 12;
-export const SCHOOL_DAYS = [1, 2, 3, 4, 5];
 /** A finished routine stays open for a moment, so that a wrong tap is easy to take back. */
 const SETTLE_MS = 5000;
 /** A child in the middle of a routine keeps it when the part of the day changes. */
@@ -40,9 +39,9 @@ export const isFull = ({ need = [], checked = {} }: ChoreRecord) => need.length 
 const partIndex = (routine: Routine) => PARTS.findIndex(([part]) => part === routine.part);
 
 /** The routines of a person today, in the order of the day, older first. */
-export const routinesFor = (routines: Routine[], person: string, today: Day, log: Map<string, ChoreRecord>): RoutineTurn[] =>
+export const routinesFor = (routines: Routine[], person: string, today: Day, log: Map<string, ChoreRecord>, hasSchool: HasSchool = () => true): RoutineTurn[] =>
   routines
-    .filter((r) => r.people.includes(person) && r.days.includes(toDate(today).getDay()))
+    .filter((r) => r.people.includes(person) && isOnDay(r.days, person, today, hasSchool, Object.keys(log.get(routineRecordId(r, person, today))?.checked ?? {}).length > 0))
     .sort((a, b) => partIndex(a) - partIndex(b) || a.createdAt - b.createdAt)
     .map((routine) => {
       const record = log.get(routineRecordId(routine, person, today));

@@ -1,7 +1,7 @@
 import type { CalEvent, EventDraft, Holiday, ReadRecipe, SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
-import { choreWeek, EVERY_DAY, type ChoreRecord } from './chores';
+import { choreWeek, EVERY_DAY, SCHOOL_DAYS, type ChoreRecord } from './chores';
 import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
@@ -76,6 +76,7 @@ const READ: ReadRecipe = {
 };
 
 const steps = (...texts: string[]) => texts.map((text, i) => ({ id: `s${i + 1}`, text, picture: '' }));
+const hasSchools = new URLSearchParams(location.search).has('school');
 const lists: { [N in ListName]: Lists[N][] } = {
   grocery: ['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
   chores: [
@@ -87,15 +88,15 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'c5', text: 'Return the library books', people: ['alex'], when: 'once', date: addDays(today, -1), stars: 2, createdAt: 5 },
   ],
   routines: [
-    { id: 'r1', people: ['alex'], part: 'morning', days: EVERY_DAY, stars: 1, createdAt: 1, steps: steps('Make the bed', 'Get dressed', 'Eat breakfast', 'Brush teeth', 'Pack the backpack') },
-    { id: 'r2', people: ['alex'], part: 'evening', days: EVERY_DAY, stars: 1, createdAt: 2, steps: steps('Take a bath', 'Put on pajamas', 'Brush teeth', 'Read together') },
+    { id: 'r1', ...(hasSchools ? { people: ['alex', 'sam'], days: SCHOOL_DAYS } : { people: ['alex'], days: EVERY_DAY }), part: 'morning', stars: 1, createdAt: 1, steps: steps('Make the bed', 'Get dressed', 'Eat breakfast', 'Brush teeth', 'Pack the backpack') },
+    { id: 'r2', people: ['alex'], part: 'evening', days: hasSchools ? SCHOOL_DAYS : EVERY_DAY, stars: 1, createdAt: 2, steps: steps('Take a bath', 'Put on pajamas', 'Brush teeth', 'Read together') },
   ],
   goals: [{ id: `alex_${choreWeek(today)}`, personId: 'alex', from: choreWeek(today), stars: 5, reward: 'Pick the movie', paused: false }],
   people: [
     { id: 'sam', name: 'Sam', kind: 'adult', color: 5, removed: false, createdAt: 1 },
     { id: 'alex', name: 'Alex', kind: 'child', color: 3, removed: false, createdAt: 2 },
   ],
-  schools: new URLSearchParams(location.search).has('school') ? [
+  schools: hasSchools ? [
     { id: 'sch1', name: 'Hill School', people: ['alex'], link: 'https://example.com/dates.ics', answers: {}, weekly: { weekday: 3, time: '14:25', from: addDays(today, -90), to: addDays(today, 150) }, days: {}, createdAt: 1 },
   ] : [],
   meals: [

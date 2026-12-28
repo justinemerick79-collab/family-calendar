@@ -1,9 +1,10 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import type { SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
+import type { HasSchool } from './chores';
 import type { Day } from './dates';
 import type { Person } from './lists';
-import { labelOn, type School, type SchoolLabel } from './schools';
+import { hasSchool, labelOn, type School, type SchoolLabel } from './schools';
 import { useList } from './useList';
 
 const KEY = 'family-calendar-schools';
@@ -14,7 +15,13 @@ const OLD_MS = 14 * FRESH_MS;
 
 type Copies = Record<string, { link: string; at: number; dates: SchoolDate[] } | undefined>;
 
-export const SchoolContext = createContext<(day: Day) => SchoolLabel | null>(() => null);
+interface SchoolDays {
+  label: (day: Day) => SchoolLabel | null;
+  hasSchool: HasSchool;
+  /** True if this person has a school in Settings. */
+  goes: (person: string) => boolean;
+}
+export const SchoolContext = createContext<SchoolDays>({ label: () => null, hasSchool: () => true, goes: () => false });
 
 function read(): Copies {
   try {
@@ -72,13 +79,17 @@ export function useSchools(backend: Backend, people: Person[], only: Person | nu
   const schools = useMemo(() => [...(items ?? [])].sort((a, b) => a.createdAt - b.createdAt), [items]);
   const datesOf = useCallback(({ id, link }: Pick<School, 'id' | 'link'>) => (link && copies[id]?.link === link ? copies[id].dates : []), [copies]);
   const isOld = ({ id, link }: School) => link !== '' && copies[id]?.link === link && Date.now() - copies[id].at > OLD_MS;
-  const on = useMemo(() => {
+  const days = useMemo((): SchoolDays => {
     const labels = new Map<Day, SchoolLabel | null>();
-    return (day: Day) => {
-      if (!labels.has(day)) labels.set(day, labelOn(schools, datesOf, only ? [only] : people, day));
-      return labels.get(day)!;
+    return {
+      label(day) {
+        if (!labels.has(day)) labels.set(day, labelOn(schools, datesOf, only ? [only] : people, day));
+        return labels.get(day)!;
+      },
+      hasSchool: (person, day) => hasSchool(schools, datesOf, person, day),
+      goes: (person) => schools.some((s) => s.people.includes(person)),
     };
   }, [schools, datesOf, people, only]);
-  return { schools, error: list.error, run: list.run, on, datesOf, isOld, remember };
+  return { schools, error: list.error, run: list.run, days, datesOf, isOld, remember };
 }
 export type FamilySchools = ReturnType<typeof useSchools>;

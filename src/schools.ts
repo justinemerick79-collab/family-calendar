@@ -17,6 +17,8 @@ export interface School {
   weekly: WeeklyEarly | null;
   /** Each has its own ID, so that two parents can add days at the same time. */
   days: Record<string, OwnDay>;
+  /** The calendar of a school does not say when summer is. Missing in schools from before 2026-12-28. */
+  summer?: { from: Day; to: Day } | null;
   createdAt: number;
 }
 
@@ -43,20 +45,30 @@ interface Status { kind: 'off' | 'early'; reason: string; time: string | null; w
 /** "No School Winter Break" -> "Winter Break". */
 const reasonOf = (title: string) => title.replace(/\(?\bno school\b\)?/i, '').replace(/^[\s:,–-]+|[\s:,–-]+$/g, '');
 
+const covers = (range: { from: Day; to: Day }, day: Day) => range.from <= day && day <= range.to;
+const isWeekend = (day: Day) => [0, 6].includes(toDate(day).getDay());
+const inSummer = ({ summer }: School, day: Day) => Boolean(summer && covers(summer, day));
+
 /** A day by hand is stronger than the link, and the link is stronger than the weekly early day. */
 export function statusOn(school: School, dates: SchoolDate[], day: Day): Status | null {
-  const weekday = toDate(day).getDay();
-  if (weekday === 0 || weekday === 6) return null;
-  const covers = (range: { from: Day; to: Day }) => range.from <= day && day <= range.to;
-  const own = Object.values(school.days).filter(covers).sort((a, b) => Number(b.kind === 'off') - Number(a.kind === 'off'))[0];
+  if (isWeekend(day) || inSummer(school, day)) return null;
+  const own = Object.values(school.days).filter((d) => covers(d, day)).sort((a, b) => Number(b.kind === 'off') - Number(a.kind === 'off'))[0];
   if (own) return { kind: own.kind, reason: own.name, time: own.time, weekly: false };
-  const listed = dates.filter(covers);
+  const listed = dates.filter((d) => covers(d, day));
   for (const kind of ['off', 'early'] as const) {
     const found = listed.find((d) => kindOf(school, d.title) === kind);
     if (found) return { kind, reason: reasonOf(found.title), time: null, weekly: false };
   }
   const { weekly } = school;
-  return weekly?.weekday === weekday && covers(weekly) ? { kind: 'early', reason: '', time: weekly.time, weekly: true } : null;
+  return weekly?.weekday === toDate(day).getDay() && covers(weekly, day) ? { kind: 'early', reason: '', time: weekly.time, weekly: true } : null;
+}
+
+/** An early day is a school day, and so is a title that waits for an answer: a task too many is better than one that is missing.
+ * A person with no school has Monday to Friday. */
+export function hasSchool(schools: School[], datesOf: (school: School) => SchoolDate[], person: string, day: Day): boolean {
+  if (isWeekend(day)) return false;
+  const theirs = schools.filter((s) => s.people.includes(person));
+  return !theirs.length || theirs.some((s) => !inSummer(s, day) && statusOn(s, datesOf(s), day)?.kind !== 'off');
 }
 
 /** `text` is for a line in the calendar, `month` is without the early day of each week, and `full` has the reasons. */
@@ -113,7 +125,7 @@ export type SchoolFields = Omit<School, 'id' | 'createdAt'>;
 export function changesOf(before: SchoolFields, now: SchoolFields): Record<string, unknown> {
   const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
   const changes: Record<string, unknown> = {};
-  for (const key of ['name', 'people', 'link', 'weekly'] as const) if (differs(before[key], now[key])) changes[key] = now[key];
+  for (const key of ['name', 'people', 'link', 'weekly', 'summer'] as const) if (differs(before[key], now[key])) changes[key] = now[key];
   for (const part of ['answers', 'days'] as const) {
     for (const key of Object.keys({ ...before[part], ...now[part] })) if (differs(before[part][key], now[part][key])) changes[`${part}.${key}`] = now[part][key];
   }

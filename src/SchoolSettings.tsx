@@ -69,8 +69,8 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
   const [today] = useState(() => toDay(new Date()));
   const [id] = useState(() => school?.id ?? newItemId());
   const [before] = useState<SchoolFields>(() => (school
-    ? { name: school.name, people: school.people, link: school.link, answers: school.answers, weekly: school.weekly, days: school.days }
-    : { name: '', people: [], link: '', answers: {}, weekly: null, days: {} }));
+    ? { name: school.name, people: school.people, link: school.link, answers: school.answers, weekly: school.weekly, days: school.days, summer: school.summer ?? null }
+    : { name: '', people: [], link: '', answers: {}, weekly: null, days: {}, summer: null }));
   const [form, setForm] = useState(before);
   const [link, setLink] = useState(before.link);
   const [fresh, setFresh] = useState<SchoolDate[] | null>(null);
@@ -80,7 +80,7 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
   useUnsaved([form, link]);
   const set = (change: Partial<SchoolFields>) => setForm((last) => ({ ...last, ...change }));
   const dates = fresh ?? (form.link === before.link ? known : []);
-  const { weekly } = form;
+  const { weekly, summer } = form;
 
   async function read() {
     setError('');
@@ -100,6 +100,7 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
     if (!form.people.length) return setError('Choose who goes there.');
     if (link.trim() && link.trim() !== form.link) return setError('Tap "Read" to check the calendar link.');
     if (weekly && weekly.to < weekly.from) return setError('The weekly early day must end after it starts.');
+    if (summer && summer.to < summer.from) return setError('The summer break must not end before it starts.');
     const now = { ...form, name: form.name.trim(), link: link.trim() };
     onSave(id, before, now, now.link ? fresh : null);
   }
@@ -158,6 +159,21 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
         </>
       )}
 
+      <h3>Summer break</h3>
+      <p className="quiet">Tasks for "School days" stop in the summer.</p>
+      <div className="options" role="group" aria-label="Summer break">
+        <button aria-pressed={!summer} onClick={() => set({ summer: null })}>No dates</button>
+        <button aria-pressed={Boolean(summer)} onClick={() => set({ summer: summer ?? nextSummer(today) })}>Set dates</button>
+      </div>
+      {summer && (
+        <div className="field" role="group" aria-label="First and last day off">First and last day off
+          <div className="when-row">
+            <DateField label="First day off" value={summer.from} onChange={(from) => set({ summer: { ...summer, from } })} />
+            <DateField label="Last day off" value={summer.to} onChange={(to) => set({ summer: { ...summer, to } })} />
+          </div>
+        </div>
+      )}
+
       <h3>Days by hand</h3>
       <div className="cards">
         {inOrderOfDay(form.days).map(([key, d]) => (
@@ -188,6 +204,12 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
 
 /** The next end of June. */
 const endOfYear = (today: Day): Day => `${Number(today.slice(0, 4)) + (today.slice(5) > '06-30' ? 1 : 0)}-06-30`;
+
+/** Only a start for the two fields: each school has its own days. */
+const nextSummer = (today: Day) => {
+  const year = Number(today.slice(0, 4)) + (today.slice(5) > '08-31' ? 1 : 0);
+  return { from: `${year}-07-01`, to: `${year}-08-31` };
+};
 
 function AddDays({ today, onAdd }: { today: Day; onAdd: (days: OwnDay[]) => void }) {
   const [isPaste, setIsPaste] = useState(false);

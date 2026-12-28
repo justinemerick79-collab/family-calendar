@@ -1,12 +1,12 @@
 import { useContext, useRef, useState, type ReactNode } from 'react';
-import { EVERY_DAY } from './chores';
-import { DayButtons, sameDays } from './Days';
+import { EVERY_DAY, sameDays, SCHOOL_DAYS } from './chores';
+import { DayButtons, SchoolDaysNote } from './Days';
 import { useUnsaved } from './left';
 import { newItemId } from './lists';
 import { PeopleButtons, PeopleContext } from './People';
 import { LETTER, pictureOf, PICTURES } from './pictures';
 import { StepPicture } from './StepPicture';
-import { MAX_STEPS, partName, SCHOOL_DAYS, type Routine, type Step } from './routines';
+import { MAX_STEPS, partName, type Routine, type Step } from './routines';
 import { Sheet } from './Sheet';
 
 const PARTS: Routine['part'][] = ['morning', 'afternoon', 'evening'];
@@ -65,6 +65,7 @@ export function RoutineSheet({ routine, what, onClose, onSave, onRemove }: {
           <button aria-pressed={choosing} onClick={() => setChoosing(true)}>Choose</button>
         </div>
         {choosing && <div className="options"><DayButtons value={days} onChange={setDays} /></div>}
+        {people.length > 0 && sameDays(days, SCHOOL_DAYS) && <SchoolDaysNote people={people} />}
       </div>
       <div className="field" role="group" aria-label="Steps, in order">Steps, in order
         <ol className="routine-steps">

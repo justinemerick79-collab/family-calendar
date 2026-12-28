@@ -1,7 +1,7 @@
 import { useContext, useState, type ReactNode } from 'react';
-import { EVERY_DAY, PARTS, type Chore, type StoredChore } from './chores';
+import { EVERY_DAY, PARTS, sameDays, SCHOOL_DAYS, type Chore, type StoredChore } from './chores';
 import { format, type Day } from './dates';
-import { DayButtons, daysText, sameDays } from './Days';
+import { DayButtons, daysText, SchoolDaysNote } from './Days';
 import { useUnsaved } from './left';
 import { PeopleContext, Who } from './People';
 import { DateField } from './Pickers';
@@ -62,8 +62,10 @@ export function ChoreSheet({ chore, what, today, isOld, onClose, onSave, onRemov
           <div className="options" role="group" aria-label="Days">
             <DayButtons value={days} onChange={setDays} />
             <button aria-pressed={sameDays(days, EVERY_DAY)} onClick={() => setDays(sameDays(days, EVERY_DAY) ? [] : EVERY_DAY)}>Every day</button>
+            <button aria-pressed={sameDays(days, SCHOOL_DAYS)} onClick={() => setDays(sameDays(days, SCHOOL_DAYS) ? [] : SCHOOL_DAYS)}>School days</button>
           </div>
         )}
+        {when === 'days' && sameDays(days, SCHOOL_DAYS) && <SchoolDaysNote people={people} />}
       </div>
       <div className="field" role="group" aria-label="Part of the day">Part of the day
         <div className="options">

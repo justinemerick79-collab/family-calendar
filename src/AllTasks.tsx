@@ -39,7 +39,7 @@ export function AllTasks({ chores, routines, off, onOff, onClose, onChore, onRou
             {[...routines].sort((a, b) => a.createdAt - b.createdAt).map((r) => (
               <button key={r.id} className="chore-line" onClick={() => onRoutine(r)}>
                 {partName(r.part)} routine
-                <small>{[namesOf(r, people) || 'Nobody', daysText(r.days, true), `${r.steps.length} step${r.steps.length === 1 ? '' : 's'}`].join(' · ')}</small>
+                <small>{[namesOf(r, people) || 'Nobody', daysText(r.days), `${r.steps.length} step${r.steps.length === 1 ? '' : 's'}`].join(' · ')}</small>
               </button>
             ))}
           </div>

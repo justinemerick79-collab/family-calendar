@@ -134,7 +134,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     <PeopleContext value={people}>
     <OnlyContext value={{ only, show: setOnlyId }}>
     <HolidayContext value={holidays.names}>
-    <SchoolContext value={schools.on}>
+    <SchoolContext value={schools.days}>
       <div className={`layout${sidebar.closed ? ' no-sidebar' : ''}`} data-section={section}>
         <nav className="rail" aria-label="Sections">
           <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
