@@ -122,6 +122,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Chores: all rules are in `src/chores.ts` (pure). Each finished or skipped date is a record in Firestore `choreLog`, with an ID made
   from chore, person and date, so two devices cannot count it twice. Nothing is reset by a scheduled job. A one-time chore also keeps
   `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
+- "Skip today" in "All tasks" is one `choreLog` record for a person and a day (`state: 'off'`). It hides all their tasks until midnight. A chore on days for that date is
+  not late afterwards; all others come back.
 - On the screen, "tasks" are routines and chores together (owner, 2026-12-27). In the code the list is still `chores`.
 - Routines: all rules are in `src/routines.ts` (pure), the data in Firestore `routines`. A routine is steps in order, for one part of the day, and is **never overdue**.
   Each person and day has one record in `choreLog` with `state: 'routine'`: the checked steps, the steps it needs, and its stars, which count only when all are done.

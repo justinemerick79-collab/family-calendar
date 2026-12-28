@@ -2,13 +2,16 @@ import { useContext } from 'react';
 import { checksOf, isFinished, type Chore } from './chores';
 import { scheduleOf } from './ChoreSheet';
 import { daysText } from './Days';
-import { byAge, PeopleContext } from './People';
+import { byAge, PeopleButtons, PeopleContext } from './People';
 import { namesOf, partName, type Routine } from './routines';
 import { Sheet } from './Sheet';
 
 /** Everything that was set up, also what is not for today. */
-export function AllTasks({ chores, routines, onClose, onChore, onRoutine, onClear }: {
-  chores: Chore[]; routines: Routine[]; onClose: () => void; onChore: (chore: Chore) => void; onRoutine: (routine: Routine) => void; onClear: (ids: string[]) => void;
+export function AllTasks({ chores, routines, off, onOff, onClose, onChore, onRoutine, onClear }: {
+  chores: Chore[]; routines: Routine[];
+  /** The people who skip today. Missing while that is not known. */
+  off: string[] | undefined; onOff: (ids: string[]) => void;
+  onClose: () => void; onChore: (chore: Chore) => void; onRoutine: (routine: Routine) => void; onClear: (ids: string[]) => void;
 }) {
   const people = useContext(PeopleContext);
   const sorted = [...chores].sort((a, b) => a.createdAt - b.createdAt);
@@ -24,6 +27,11 @@ export function AllTasks({ chores, routines, onClose, onChore, onRoutine, onClea
   );
   return (
     <Sheet title="All tasks" onClose={onClose}>
+      {off && people.some((p) => !p.removed) && (
+        <div className="field" role="group" aria-label="Skip today">Skip today
+          <div className="options"><PeopleButtons value={off} onChange={onOff} /></div>
+        </div>
+      )}
       {routines.length > 0 && (
         <>
           <h3>Routines</h3>

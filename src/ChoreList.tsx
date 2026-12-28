@@ -1,7 +1,7 @@
 import { Activity, useContext, useEffect, useState } from 'react';
 import type { Backend } from './backend';
 import { AllTasks } from './AllTasks';
-import { ANYONE, checksOf, choreWeek, inOrder, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
+import { ANYONE, checksOf, choreWeek, inOrder, isOff, offRecord, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
 import { ChoreGroup } from './ChoreGroup';
 import { ChoreSheet } from './ChoreSheet';
 import { addDays, toDay, type Day } from './dates';
@@ -54,8 +54,13 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const groups = present.filter((p) => isFor([p.id], only)).sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
   const turnsOf = (person: string) =>
     chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log) ?? []).sort(inOrder(now));
+  const off = present.filter((p) => isOff(p.id, today, log)).map((p) => p.id);
+  const setOff = (ids: string[]) => {
+    ids.filter((id) => !off.includes(id)).forEach((id) => run(backend.saveRecord(offRecord(id, today), false)));
+    off.filter((id) => !ids.includes(id)).forEach((id) => run(backend.removeRecord(offRecord(id, today), false)));
+  };
   const shown = [...groups.map((p) => ({ person: p as Person | null, turns: turnsOf(p.id), theirs: routinesFor(routines, p.id, today, log) })), { person: null, turns: turnsOf(ANYONE), theirs: [] }]
-    .filter((g) => g.turns.length > 0 || g.theirs.length > 0 || g.person?.kind === 'child' || (only && g.person));
+    .filter((g) => g.turns.length > 0 || g.theirs.length > 0 || g.person?.kind === 'child' || (g.person && (only || off.includes(g.person.id))));
   const children = groups.filter((p) => p.kind === 'child');
   const child = children.find((p) => p.id === starsOf);
   const hasStars = (person: Person | null) => person?.kind === 'child' && !goalFor(goals, person.id, week)?.paused;
@@ -175,6 +180,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
             onCheck={check}
             onComplete={complete}
             onOpen={() => holdOpen(key)}
+            onBack={off.includes(key) ? () => setOff(off.filter((id) => id !== key)) : undefined}
           >
             {person?.kind === 'child' && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
           </ChoreGroup>
@@ -204,6 +210,8 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
         <AllTasks
           chores={chores}
           routines={routines}
+          off={records && off}
+          onOff={setOff}
           onClose={() => setShowAll(false)}
           onChore={(chore) => setEditing({ chore })}
           onRoutine={(routine) => setEditing({ routine })}

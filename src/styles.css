@@ -348,6 +348,10 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .chore-group h3 { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); font-size: 1.65rem; }
 .chore-group h3 small { margin-left: auto; font: 600 0.86rem Figtree, sans-serif; }
 .chore-group h3 .badge { min-width: 1.6em; height: 1.6em; border-radius: 1em; font: 750 1.05rem/1 Figtree, sans-serif; }
+.off { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.off h3 { min-width: 0; line-height: 1.1; overflow-wrap: anywhere; }
+.off h3 small { display: block; margin: 0; }
+.off button { flex: none; background: var(--panel); }
 .meter { background: linear-gradient(to right, var(--full) var(--done), var(--mid) 0); }
 .chore-group h3 .meter { min-width: 7em; padding: 0.3em 1em; border-radius: 999px; text-align: center; }
 .chore-group li { margin-top: 0.35rem; border: 0; border-radius: 999px; background: var(--mid); }

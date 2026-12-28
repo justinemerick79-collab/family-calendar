@@ -254,3 +254,40 @@ test('everyone stands in one row on the wall, which scrolls only when it is full
   const middle = (name: string) => row.locator(name).first().evaluate((el) => { const box = el.getBoundingClientRect(); return box.left + box.width / 2; });
   expect(await middle('.whole span')).toBeCloseTo(await middle('.routine li .box'), 0);
 });
+
+test('today can be skipped for one person, and brought back with its checks', async ({ app, page }) => {
+  await start(app);
+  const list = page.getByRole('region', { name: 'Tasks' });
+  const sam = list.getByRole('group', { name: 'Sam' });
+  const boxes = await sam.getByRole('checkbox').count();
+  await alex(app).getByRole('checkbox', { name: /cat/ }).click();
+  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await page.getByRole('button', { name: 'All tasks' }).click();
+  const skip = app.sheet().getByRole('group', { name: 'Skip today' });
+  await skip.getByRole('button', { name: 'Alex' }).click();
+  await expect(skip.getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
+  await press(app, 'Close');
+  await expect(alex(app)).toContainText('Skipped today');
+  await expect(alex(app).getByRole('checkbox')).toHaveCount(0);
+  await expect(alex(app).locator('.routine')).toHaveCount(0);
+  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await expect(sam.getByRole('checkbox')).toHaveCount(boxes);
+
+  await row(app, /^Bring back/).click();
+  await expect(alex(app).getByRole('checkbox', { name: /cat/ })).toBeChecked();
+  await expect(alex(app)).toContainText('2 of 5');
+
+  // The same button in "All tasks" brings them back too, and a skipped day ends by itself.
+  await page.getByRole('button', { name: 'All tasks' }).click();
+  for (const pressed of ['true', 'false', 'true']) {
+    await skip.getByRole('button', { name: 'Alex' }).click();
+    await expect(skip.getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', pressed);
+  }
+  await press(app, 'Close');
+  await page.clock.setSystemTime(new Date('2027-01-14T07:00:00-08:00'));
+  await page.clock.runFor(6000);
+  await expect(alex(app)).not.toContainText('Skipped today');
+  await expect(alex(app)).toContainText('0 of 5');
+  await expect(alex(app).getByRole('checkbox', { name: /Set the table/ })).toBeVisible();
+  await expect(alex(app)).not.toContainText(/Set the table\s*Overdue/);
+});

@@ -134,7 +134,9 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
     await app.sheet().getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: 'All tasks' }).click();
     await check('all tasks');
+    await app.sheet().getByRole('group', { name: 'Skip today' }).getByRole('button', { name: 'Sam' }).click();
     await app.sheet().getByRole('button', { name: 'Close' }).click();
+    await check('a skipped day');
     await page.getByRole('button', { name: /^Stars/ }).click();
     if (!app.isWall) await app.sheet().getByRole('button', { name: 'Change reward' }).click();
     await check('stars');

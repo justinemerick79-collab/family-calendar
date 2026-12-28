@@ -28,10 +28,11 @@ export type StoredChore = Pick<Chore, 'id' | 'text' | 'createdAt'> & Partial<Cho
   who?: string; repeat?: 'once' | 'daily' | 'weekly'; doneOn?: Day | null;
 };
 
-/** One finished or skipped date of a chore, for one person. Also a bonus star, a week's reward that was given, or a routine on one day. */
+/** One finished or skipped date of a chore, for one person. Also a bonus star, a week's reward that was given, a routine on one day,
+ * or a person's day off. */
 export interface ChoreRecord {
   id: string;
-  /** The ID of the chore or routine. Empty for a bonus and a reward. */
+  /** The ID of the chore or routine. Empty for all others. */
   choreId: string;
   /** Whose check it is: a person, or ANYONE. */
   person: string;
@@ -39,7 +40,7 @@ export interface ChoreRecord {
   by: string[];
   due: Day | null;
   doneOn: Day;
-  state: 'done' | 'skipped' | 'bonus' | 'rewarded' | 'routine';
+  state: 'done' | 'skipped' | 'bonus' | 'rewarded' | 'routine' | 'off';
   /** For a routine: the steps that its stars need, and the ones that are done. */
   need?: string[];
   checked?: Record<string, true>;
@@ -89,6 +90,12 @@ export const isFinished = (chore: Chore, people: Person[]) =>
 export const recordId = (chore: Chore, person: string, due: Day | null) =>
   `${chore.id}_${person}_${chore.when === 'once' ? 'once' : due}`;
 
+const offId = (person: string, day: Day) => `off_${person}_${day}`;
+/** "Skip today": the screen hides all tasks of this person until midnight. */
+export const offRecord = (person: string, day: Day): ChoreRecord =>
+  ({ id: offId(person, day), choreId: '', person, by: [], due: day, doneOn: day, state: 'off', stars: 0, text: '', at: Date.now() });
+export const isOff = (person: string, day: Day, log: Map<string, ChoreRecord>) => log.has(offId(person, day));
+
 export interface Turn { chore: Chore; person: string; due: Day | null; done: boolean; late: boolean; by: string[] }
 
 /** What this person sees for this chore today, or null. */
@@ -105,7 +112,8 @@ export function turnFor(chore: Chore, person: string, today: Day, log: Map<strin
   const due = chore.when === 'week' ? choreWeek(today) : lastDate(chore, today);
   if (!due) return null;
   const record = log.get(recordId(chore, person, due));
-  if (!record) return turn(due, false);
+  // A date that was skipped with the full day is not late afterwards. A chore for the week has other days.
+  if (!record) return chore.when === 'days' && isOff(person, due, log) ? null : turn(due, false);
   return record.state === 'done' && record.doneOn === today ? turn(due, true) : null;
 }
 

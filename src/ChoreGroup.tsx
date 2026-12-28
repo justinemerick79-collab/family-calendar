@@ -9,7 +9,7 @@ import { starCount } from './StarSheet';
 const PARTS_OF_DAY: Routine['part'][] = ['morning', 'afternoon', 'evening'];
 
 /** The routines and chores of one person, or the chores for anyone. `children` is the row with the stars. */
-export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle, hasStars, fold, onFold, onTap, onEdit, onCheck, onComplete, onOpen, children }: {
+export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle, hasStars, fold, onFold, onTap, onEdit, onCheck, onComplete, onOpen, onBack, children }: {
   person: Person | null; turns: Turn[]; routines: RoutineTurn[]; now: Date;
   /** True if the family has routines. Then the chores have a title too. */
   hasRoutines: boolean;
@@ -18,9 +18,23 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   hasStars: boolean;
   fold: 'never' | 'open' | 'closed'; onFold: (closed: boolean) => void;
   onTap: (turn: Turn) => void; onEdit: (turn: Turn) => void;
-  onCheck: (turn: RoutineTurn, step: string, done: boolean) => void; onComplete: (turns: RoutineTurn[]) => void; onOpen: () => void; children: ReactNode;
+  onCheck: (turn: RoutineTurn, step: string, done: boolean) => void; onComplete: (turns: RoutineTurn[]) => void; onOpen: () => void;
+  /** Set while this person skips today: then only the name shows. */
+  onBack: (() => void) | undefined; children: ReactNode;
 }) {
   const name = person?.name ?? 'Anyone';
+  const style = person ? { '--own': `var(--person-${person.color})` } as CSSProperties : undefined;
+  if (person && onBack) {
+    return (
+      <div className="chore-group" role="group" aria-label={name} style={style}>
+        <div className="off">
+          <h3><Badge person={person} /><span>{name} <small>Skipped today</small></span></h3>
+          <button aria-label={`Bring back, ${name}`} onClick={onBack}>Bring back</button>
+        </div>
+        {children}
+      </div>
+    );
+  }
   // What is due now. A routine for later, or one from this morning, is not counted.
   const due = [...turns, ...routines.filter((r) => isNow(r, now)).flatMap((r) => r.steps)];
   const done = due.filter((t) => t.done).length;
@@ -28,7 +42,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   const later = turns.filter((t) => isLater(t, now));
   const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} stars={hasStars ? t.chore.stars : 1} onTap={() => onTap(t)} onEdit={() => onEdit(t)} />)}</ul>;
   return (
-    <div className="chore-group" role="group" aria-label={name} style={person ? { '--own': `var(--person-${person.color})` } as CSSProperties : undefined}>
+    <div className="chore-group" role="group" aria-label={name} style={style}>
       {hasTitle && (
         <h3>
           {person && <Badge person={person} />}

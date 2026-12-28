@@ -3,7 +3,7 @@ import { draftProblem, fromGoogle, readRepeat, toGoogle } from '../functions/src
 import type { CalEvent } from '../functions/src/types';
 import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, shortTime, timeRange, toDraft, toSeriesForm } from '../src/dates';
 import { badgeText } from '../src/badges';
-import { choreWeek, checksOf, EVERY_DAY, inOrder, isFinished, isLater, readChore, recordId, turnFor, type Chore, type ChoreRecord } from '../src/chores';
+import { checksOf, type Chore, type ChoreRecord, choreWeek, EVERY_DAY, inOrder, isFinished, isLater, isOff, offRecord, readChore, recordId, turnFor } from '../src/chores';
 import type { Person } from '../src/lists';
 import { fromOtherRanges } from '../src/savedEvents';
 import { goalFor, rewardId, rewardOwed, starsByDay, weekTotal, type Goal } from '../src/stars';
@@ -160,6 +160,25 @@ test('a chore that was done or skipped leaves the list until its next date', () 
   expect(turnFor(c, 'alex', '2026-12-24', logOf(c, '2026-12-21', '2026-12-21'))).toMatchObject({ done: false });
   // The other child has a check of their own.
   expect(turnFor(c, 'sam', '2026-12-21', logOf(c, '2026-12-21', '2026-12-21'))).toMatchObject({ done: false });
+});
+
+test('after a day that was skipped, only the chores of that date are gone', () => {
+  // Wednesday, December 23, was skipped.
+  const record = offRecord('alex', '2026-12-23');
+  const log = new Map([[record.id, record]]);
+  const on = (c: Chore, day: string, who = 'alex') => turnFor(c, who, day, log);
+  const wednesday = chore({ days: [3], people: ['alex', 'sam'] });
+  expect(on(wednesday, '2026-12-24')).toBeNull();
+  expect(on(wednesday, '2026-12-24', 'sam')).toMatchObject({ late: true });
+  expect(on(wednesday, '2026-12-30')).toMatchObject({ late: false });
+  expect(on(chore({ days: [2] }), '2026-12-24')).toMatchObject({ due: '2026-12-22', late: true });
+  expect(on(chore({ when: 'week' }), '2026-12-24')).toMatchObject({ done: false });
+  expect(on(chore({ when: 'once', date: '2026-12-23' }), '2026-12-24')).toMatchObject({ late: true });
+  expect([isOff('alex', '2026-12-23', log), isOff('alex', '2026-12-24', log), isOff('sam', '2026-12-23', log)]).toEqual([true, false, false]);
+  // What was done before the skip stays, with its star.
+  const done = logOf(wednesday, '2026-12-23', '2026-12-23');
+  expect(turnFor(wednesday, 'alex', '2026-12-23', new Map([...log, ...done]))).toMatchObject({ done: true });
+  expect(weekTotal([record, { ...[...done.values()][0]!, stars: 1 }], 'alex', '2026-12-21')).toBe(1);
 });
 
 test('dates before a chore was made were not missed', () => {
