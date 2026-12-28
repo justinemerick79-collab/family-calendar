@@ -79,6 +79,48 @@ test('a person with only a later routine left is done for now', async ({ app, pa
   await expect(step(app, 'Take a bath')).toBeVisible();
 });
 
+test('one tap completes a routine, and Undo opens only what that tap checked', async ({ app, page }) => {
+  await start(app);
+  const sam = page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Sam' });
+  for (const box of await sam.getByRole('checkbox').all()) await box.click();
+  await page.clock.runFor(6000);
+  // The steps stay where they are when the button goes away.
+  const place = () => step(app, 'Make the bed').evaluate((el) => el.getBoundingClientRect().top - el.closest('.routine')!.getBoundingClientRect().top);
+  const before = await place();
+  await row(app, /^Complete all, Morning/).click();
+  await expect(alex(app).locator('.routine').first()).toContainText('All done');
+  expect(await place()).toBeCloseTo(before, 0);
+  await expect(row(app, /^Complete all/)).toHaveCount(0);
+  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  // The finished column of another person does not open for it.
+  await expect(sam.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(alex(app)).toContainText('2 of 5');
+  await expect(step(app, 'Get dressed')).toBeChecked();
+  await expect(step(app, 'Eat breakfast')).not.toBeChecked();
+  await expect(row(app, /^Stars/)).toContainText('3 of 5');
+  await row(app, /^Complete all, Morning/).click();
+  await page.clock.runFor(11_000);
+  await expect(row(app, /^Morning/)).toContainText('All done');
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+});
+
+test('a routine from this morning can be completed in the evening, for one child only', async ({ app, page }) => {
+  await start(app);
+  await newRoutine(app);
+  for (const name of ['Sam', 'Alex']) await press(app, name);
+  for (const text of ['Zzz', 'Find the keys']) await addStep(app, text);
+  await press(app, 'Save');
+  await at(app, '18:00');
+  await row(app, /^Morning/).click();
+  // Two routines for the same morning are one here, so both are done.
+  await row(app, /^Complete all, Morning/).click();
+  await expect(row(app, /^Morning/).or(alex(app).locator('.routine').first())).toContainText('All done');
+  await expect(row(app, /^Stars/)).toContainText('5 of 5');
+  const sam = page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Sam' });
+  await expect(sam.locator('.routine')).toContainText('2 steps');
+});
+
 test('a routine that is done early stays in sight, and a check opens no finished column of another person', async ({ app, page }) => {
   await start(app);
   const sam = page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Sam' });

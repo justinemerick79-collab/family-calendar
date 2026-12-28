@@ -361,9 +361,12 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .routine { margin-top: 0.5rem; border-radius: 1.4rem; background: var(--panel); }
 .routine h4 .edit { font: 600 1.4rem Figtree, sans-serif; }
 .routine h4 { display: flex; align-items: center; margin: 0; }
+.routine h4 .complete { flex: none; padding: 0 0.9rem; font: 650 0.86rem Figtree, sans-serif; }
 .routine-title { flex: 1; min-width: 0; min-height: var(--touch); display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem 0 0.8rem; background: none; font-weight: inherit; text-align: left; }
-.routine-title small { font: 600 0.86rem Figtree, sans-serif; }
-button.routine-title small { margin-left: auto; }
+/* The count goes below the name if there is no space next to it. */
+.routine-title .words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; line-height: 1.1; }
+.routine-title small { font: 600 0.86rem/1.2 Figtree, sans-serif; white-space: nowrap; }
+button.routine-title[aria-expanded='false'] small { margin-left: auto; }
 .routine-title .art { width: 1.5rem; height: 1.5rem; }
 .routine ol { padding: 0 0.4rem 0.45rem; }
 .chore-group .routine li { border-radius: 1.2rem; background: var(--soft); }

@@ -7,7 +7,7 @@ import { ChoreSheet } from './ChoreSheet';
 import { addDays, toDay, type Day } from './dates';
 import { newItemId, type Person } from './lists';
 import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
-import { isNow, renewed, routineRecord, routinesFor, type Routine, type RoutineTurn } from './routines';
+import { isNow, partName, renewed, routineRecord, routinesFor, type Routine, type RoutineTurn } from './routines';
 import { RoutineSheet } from './RoutineSheet';
 import { Sheet } from './Sheet';
 import { goalFor, rewardOwed, type Goal } from './stars';
@@ -44,7 +44,8 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   // Whose check was the last one. Their group waits a moment before it folds, so that a wrong tap is easy to take back.
   // Only theirs: another group that opens would move the steps under a finger.
   const [settling, setSettling] = useTemporary<{ key: string } | null>(null, SETTLE_MS);
-  const [undo, setUndo] = useTemporary<{ label: string; back: () => Promise<void> } | null>(null, UNDO_MS);
+  // `of` = the only group that stays open for it.
+  const [undo, setUndo] = useTemporary<{ label: string; back: () => Promise<void>; of?: string } | null>(null, UNDO_MS);
 
   const chores = (items ?? []).map((c) => readChore(c, people));
   const routines = routineList.items ?? [];
@@ -65,7 +66,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
     run(backend.saveRecord({ id, choreId: chore.id, person, by, due, doneOn: today, state, stars: state === 'done' ? chore.stars : 0, text: chore.text, at: Date.now() }, once));
     // A wrong check needs no Undo: a second tap opens it. A skipped chore is gone from the list.
     if (state === 'done') setSettling({ key: person });
-    else setUndo({ label: 'Skipped.', back: () => backend.removeRecord({ id, choreId: chore.id, person }, once) });
+    else setUndo({ label: 'Skipped.', of: person, back: () => backend.removeRecord({ id, choreId: chore.id, person }, once) });
   };
   const tap = (turn: Turn) => {
     if (turn.done) {
@@ -79,6 +80,17 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
     run(backend.saveSteps(routineRecord(turn.routine, turn.person, today), { [step]: done }));
     if (done) setSettling({ key: turn.person });
     if (opened?.key === turn.person || !isNow(turn, now)) holdOpen(turn.person);
+  };
+  /** The parents often mark a routine after the child has done all of it. */
+  const complete = (turns: RoutineTurn[]) => {
+    const { person, routine } = turns[0]!;
+    // Undo opens only what this tap checked.
+    const save = async (done: boolean) => void (await Promise.all(turns.filter((t) => !t.full).map((t) =>
+      backend.saveSteps(routineRecord(t.routine, person, today), Object.fromEntries(t.steps.filter((s) => !s.done).map((s) => [s.id, done]))))));
+    run(save(true));
+    setSettling({ key: person });
+    if (opened?.key === person || turns.some((t) => !isNow(t, now))) holdOpen(person);
+    setUndo({ label: `${partName(routine.part)} routine done.`, of: person, back: () => save(false) });
   };
   const removed = (back: () => Promise<void>) => {
     setUndo({ label: 'Removed.', back });
@@ -145,7 +157,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
       <div className="chore-groups">{loaded && shown.map(({ person, turns, theirs }) => {
         const key = person?.id ?? ANYONE;
         const due = [...turns, ...theirs.filter((t) => isNow(t, now)).flatMap((t) => t.steps)];
-        const canFold = due.length > 0 && due.every((t) => t.done) && settling?.key !== key && !undo;
+        const canFold = due.length > 0 && due.every((t) => t.done) && settling?.key !== key && !(undo && (undo.of ?? key) === key);
         return (
           <ChoreGroup
             key={key}
@@ -161,6 +173,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
             onTap={tap}
             onEdit={(turn) => setEditing({ chore: turn.chore, turn })}
             onCheck={check}
+            onComplete={complete}
             onOpen={() => holdOpen(key)}
             // With two for the same part of the day, a person must choose.
             onRoutine={(these) => (these.length === 1 ? setEditing({ routine: these[0]!.routine }) : setShowAll(true))}
