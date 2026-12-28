@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { draftProblem, fromGoogle, readRepeat, toGoogle } from '../functions/src/google';
+import { draftProblem, fromGoogle, toGoogle } from '../functions/src/google';
 import type { CalEvent } from '../functions/src/types';
 import { eventsOn, formFromEvent, formProblem, monthDays, moveStart, newForm, shortTime, timeRange, toDraft, toSeriesForm } from '../src/dates';
 import { badgeText } from '../src/badges';
@@ -65,23 +65,11 @@ test('moving the start keeps the length; an end before the start is refused', ()
 });
 
 test('editing a whole series moves its first date, and keeps the clock time across a clock change', () => {
-  const series = timed('2026-02-03T15:00:00-08:00', '2026-02-03T16:00:00-08:00', { repeat: 'weekly' });
+  const series = timed('2026-02-03T15:00:00-08:00', '2026-02-03T16:00:00-08:00', { repeat: { unit: 'weekly', every: 1, days: [2] } });
   const tapped = timed('2026-04-07T15:00:00-07:00', '2026-04-07T16:00:00-07:00', { seriesId: 'event1' });
-  const form = { ...formFromEvent(tapped), startDay: '2026-04-08', endDay: '2026-04-08', startTime: '17:00', endTime: '18:00' };
-  const result = toDraft(toSeriesForm({ ...form, repeat: 'weekly' }, tapped, series), 'America/Los_Angeles');
-  expect(result).toMatchObject({ start: '2026-02-05T01:00:00.000Z', end: '2026-02-05T02:00:00.000Z', repeat: 'weekly' });
-});
-
-test('only rules the app can rebuild count as simple', () => {
-  const read = (rule: string) => readRepeat([rule], '2026-12-22'); // a Tuesday
-  expect(readRepeat(undefined, '2026-12-22')).toBe('none');
-  expect(read('RRULE:FREQ=WEEKLY;BYDAY=TU')).toBe('weekly');
-  expect(read('RRULE:FREQ=MONTHLY')).toBe('monthly');
-  expect(read('RRULE:FREQ=WEEKLY;WKST=SU;INTERVAL=1')).toBe('weekly');
-  for (const rule of ['WEEKLY;BYDAY=TU,TH', 'WEEKLY;INTERVAL=2', 'MONTHLY;BYDAY=4TU', 'DAILY;UNTIL=20270101', 'DAILY;COUNT=5']) {
-    expect(read(`RRULE:FREQ=${rule}`)).toBe('custom');
-  }
-  expect(readRepeat(['RRULE:FREQ=DAILY', 'EXDATE:20261225'], '2026-12-22')).toBe('custom');
+  const form = moveStart({ ...formFromEvent(tapped), repeat: series.repeat }, '2026-04-08', '17:00');
+  const result = toDraft(toSeriesForm(form, tapped, series), 'America/Los_Angeles');
+  expect(result).toMatchObject({ start: '2026-02-05T01:00:00.000Z', end: '2026-02-05T02:00:00.000Z', repeat: { unit: 'weekly', every: 1, days: [3] } });
 });
 
 test('what is sent to Google', () => {

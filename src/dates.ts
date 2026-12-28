@@ -1,4 +1,5 @@
 import type { CalEvent, EventDraft, Repeat } from '../functions/src/types';
+import { fitTo, follow, isRule } from './repeat';
 
 /** Days are 'YYYY-MM-DD' strings in this device's time zone. */
 export type Day = string;
@@ -128,13 +129,14 @@ export function formFromEvent(event: CalEvent): EventForm {
   return { ...common, startDay: toDay(start), startTime: toTime(start), endDay: toDay(end), endTime: toTime(end) };
 }
 
-/** Changing the start keeps the event's length. */
-export function moveStart(form: EventForm, startDay: Day, startTime: string): EventForm {
+/** Changing the start keeps the event's length. On another day, the repeat pattern goes with it. */
+export function moveStart(form: EventForm, day: Day, startTime: string): EventForm {
+  const { repeat, day: startDay } = day === form.startDay ? { repeat: form.repeat, day } : follow(form.repeat, day);
   const length = toDate(form.endDay, form.endTime).getTime() - toDate(form.startDay, form.startTime).getTime();
   const end = new Date(toDate(startDay, startTime).getTime() + length);
   return form.allDay
-    ? { ...form, startDay, startTime, endDay: addDays(startDay, daysBetween(form.startDay, form.endDay)) }
-    : { ...form, startDay, startTime, endDay: toDay(end), endTime: toTime(end) };
+    ? { ...form, repeat, startDay, startTime, endDay: addDays(startDay, daysBetween(form.startDay, form.endDay)) }
+    : { ...form, repeat, startDay, startTime, endDay: toDay(end), endTime: toTime(end) };
 }
 
 export function formProblem(form: EventForm): string | null {
@@ -142,7 +144,8 @@ export function formProblem(form: EventForm): string | null {
   const backwards = form.allDay
     ? form.endDay < form.startDay
     : toDate(form.endDay, form.endTime) <= toDate(form.startDay, form.startTime);
-  return backwards ? 'The event must end after it starts.' : null;
+  if (backwards) return 'The event must end after it starts.';
+  return isRule(form.repeat) && form.repeat.until && form.repeat.until < form.startDay ? 'The repeats must end after the first date.' : null;
 }
 
 export function toDraft(form: EventForm, timeZone: string): EventDraft {
@@ -161,8 +164,8 @@ export function toDraft(form: EventForm, timeZone: string): EventDraft {
  */
 export function toSeriesForm(form: EventForm, tapped: CalEvent, series: CalEvent): EventForm {
   const moved = daysBetween(formFromEvent(tapped).startDay, form.startDay);
-  const startDay = addDays(formFromEvent(series).startDay, moved);
-  return { ...form, startDay, endDay: addDays(startDay, daysBetween(form.startDay, form.endDay)) };
+  const { repeat, day: startDay } = fitTo(form.repeat, addDays(formFromEvent(series).startDay, moved));
+  return { ...form, repeat, startDay, endDay: addDays(startDay, daysBetween(form.startDay, form.endDay)) };
 }
 
 /** "Jan 10 – 16", or "Jan 31 – Feb 6". */

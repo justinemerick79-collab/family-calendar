@@ -7,7 +7,8 @@ import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
 import { readNight, type Night } from './night';
 import { routineRecord } from './routines';
-import { addDays, startOfWeek, toDate, toDay, type Day } from './dates';
+import { addDays, formFromEvent, moveStart, startOfWeek, toDate, toDay, toDraft, type Day } from './dates';
+import { datesOf, weekday } from './repeat';
 
 /** Made-up events in memory, for checking screens without signing in: `npm run dev`, then open /?demo. */
 const store = new Map<string, CalEvent>();
@@ -23,7 +24,7 @@ function put(id: string, title: string, day: Day, from: string | null, to: strin
 
 const today = toDay(new Date());
 const week = startOfWeek(today);
-put('practice', 'Soccer practice', addDays(week, -26), '16:30', '18:00', { colorId: '9', repeat: 'weekly', location: 'Field 3', people: ['alex'] });
+put('practice', 'Soccer practice', addDays(week, -26), '16:30', '18:00', { colorId: '9', repeat: { unit: 'weekly', every: 1, days: [weekday(addDays(week, -26))] }, location: 'Field 3', people: ['alex'] });
 put('trash', 'Trash and recycling out', addDays(week, -24), '19:00', '19:15', { colorId: '10', repeat: 'custom' });
 put('dentist', 'Dentist', today, '09:30', '10:15', { colorId: '11', location: '120 Main St', notes: 'Bring the insurance card.', people: ['alex', 'sam'] });
 put('lunch', 'Lunch with Sam', today, '12:00', '13:00', { colorId: '3' });
@@ -35,26 +36,17 @@ put('trip', 'Grandma visits', addDays(week, 4), null, addDays(week, 8), { colorI
 
 function occurrences(event: CalEvent, from: number, to: number): CalEvent[] {
   if (event.repeat === 'none') return [event];
-  const result: CalEvent[] = [];
-  const at = (value: string) => (event.allDay ? toDate(value) : new Date(value));
-  for (let n = 0; n < 1000; n++) {
-    const shift = (value: string) => {
-      const d = at(value);
-      if (event.repeat === 'yearly') d.setFullYear(d.getFullYear() + n);
-      else if (event.repeat === 'monthly') d.setMonth(d.getMonth() + n);
-      else d.setDate(d.getDate() + n * (event.repeat === 'daily' ? 1 : 7));
-      return event.allDay ? toDay(d) : d.toISOString();
-    };
-    const start = shift(event.start);
-    if (at(start).getTime() > to) break;
-    if (at(start).getTime() < from - 40 * 86_400_000) continue;
-    result.push({ ...event, id: `${event.id}_${n}`, seriesId: event.id, start, end: shift(event.end), repeat: 'none' });
-  }
-  return result;
+  const form = formFromEvent(event);
+  return datesOf(event.repeat, form.startDay, toDay(new Date(to))).flatMap((day, n) => {
+    const { start, end } = toDraft(moveStart({ ...form, repeat: 'none' }, day, form.startTime), 'UTC');
+    if (toDate(day).getTime() < from - 40 * 86_400_000) return [];
+    return { ...event, id: `${event.id}_${n}`, seriesId: event.id, start, end, repeat: 'none' as const };
+  });
 }
 
 const toEvent = (id: string, draft: EventDraft, old?: CalEvent): CalEvent => {
   const { colorId, repeat, people = old?.people ?? [], ...rest } = draft;
+  if (typeof repeat === 'string' && repeat !== 'none') throw new Error('Only an old page sends a word.');
   return { id, ...rest, people, ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
 };
 const asked = (option: string) => new URLSearchParams(location.search).has(option);

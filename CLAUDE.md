@@ -32,8 +32,8 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 ## Features decided
 - Color per **category**, saved as the event's Google color (up to 11). Names are editable; start with School, Work,
   Medical, Social, Home.
-- Repeats: create daily, weekly, monthly or yearly; edit or delete "just this one" or the "whole series". Other patterns
-  are displayed but managed in Google Calendar.
+- Repeats: daily, weekly, every 2 weeks, monthly, yearly or a pattern of its own, with an end (owner, 2026-12-27); edit or delete "just this one"
+  or the "whole series". Patterns that the form cannot show are displayed but managed in Google Calendar.
 - The wall gets a touch keyboard built into the app. Phones use their own.
 
 The week view starts with today, and goes on by seven days (owner, 2026-12-25). The month starts on Sunday.
@@ -105,6 +105,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The day view (owner, 2026-12-25) has the hours, one column for the family and one for each person. `src/dayGrid.ts` (pure) says which column and which
   place. Phones and narrow windows have one column. It loads the full month, so that the next days show at once. On the wall it goes back
   to today and the current hour after 3 minutes with no touch, and follows it.
+- Repeat rules: `functions/src/repeat.ts` (pure) reads and writes Google's text, `src/repeat.ts` (pure) has the dates and words, `src/RepeatFields.tsx` the form.
+  A rule holds only what the first date does not say: "second Thursday" is `on: 'weekday'`. So the first date must be in the pattern (`fitTo`), or Google counts one
+  event too many. `readRepeat` gives 'custom' for all that `writeRepeat` cannot build again. The functions go live before the site.
 - New events get their id in the browser, so retrying a save cannot create a duplicate.
 - Dialogs (`src/Sheet.tsx`) have three kinds: a card next to the tapped thing to look, a panel at the right to change, a question in the
   center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.

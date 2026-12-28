@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { CalEvent, Repeat } from '../functions/src/types';
+import { useEffect, useState } from 'react';
+import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { COLORS, colorOf, type Category } from './categories';
 import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
@@ -7,6 +7,8 @@ import { DinnerFields, saveDinner } from './DinnerPlan';
 import { useUnsaved } from './left';
 import { PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
+import { fitTo, isPattern, isRule, isSameRepeat, repeatText } from './repeat';
+import { RepeatFields } from './RepeatFields';
 import { Sheet } from './Sheet';
 import type { Dinners } from './useDinners';
 import type { Recipes } from './useRecipes';
@@ -30,9 +32,6 @@ interface Props {
   onChanged: (people?: string[]) => void;
 }
 
-const REPEATS: [Exclude<Repeat, 'custom'>, string][] = [
-  ['none', 'Never'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly'],
-];
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // Google event ids allow 0-9 and a-v; hex digits fit.
 const newId = () => crypto.randomUUID().replaceAll('-', '');
@@ -77,12 +76,14 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
 
   const save = () =>
     run(async () => {
-      const problem = formProblem(form);
+      const saved = series ? toSeriesForm(form, event!, series) : form;
+      const problem = formProblem(saved);
       if (problem) throw new Error(problem);
-      const draft = toDraft(series ? toSeriesForm(form, event!, series) : form, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      const draft = toDraft(saved, Intl.DateTimeFormat().resolvedOptions().timeZone);
       // Send the repeat rule only when it must change: a new rule replaces the old one.
-      const moved = series && form.startDay !== formFromEvent(event!).startDay;
-      if (event && !moved && form.repeat === (series ?? event).repeat) delete draft.repeat;
+      // Google writes the end of the repeats in another way for an all-day event.
+      const moved = series && (form.startDay !== formFromEvent(event!).startDay || form.allDay !== series.allDay);
+      if (event && !moved && isSameRepeat(form.repeat, (series ?? event).repeat)) delete draft.repeat;
       await backend.saveEvent({ id: series?.id ?? id, isNew: !event, draft });
       onChanged(form.people);
     });
@@ -134,7 +135,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       >
         {what}
         {alert}
-        <FormFields form={form} setForm={setForm} categories={categories} isSeries={Boolean(series)} isOccurrence={Boolean(event?.seriesId && !series)} />
+        <FormFields form={form} setForm={setForm} categories={categories} series={series} tapped={event} isOccurrence={Boolean(event?.seriesId && !series)} />
       </Sheet>
     );
   }
@@ -179,7 +180,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       <PeopleNames ids={event!.people} />
       {event!.location && <p className="detail">{event!.location}</p>}
       {event!.notes && <p className="detail notes">{event!.notes}</p>}
-      {event!.seriesId && <p className="quiet">Repeats</p>}
+      {event!.seriesId && <RepeatLine backend={backend} id={event!.seriesId} />}
       {step === 'edit-which' && (
         <div className="row" role="group" aria-label="What to edit">
           <button className="primary" disabled={busy || !online} onClick={() => setStep('form')}>Just this one</button>
@@ -198,12 +199,25 @@ function whenText(event: CalEvent) {
   return `${days}, ${timeRange(event)}`;
 }
 
-function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
-  form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; isSeries: boolean; isOccurrence: boolean;
+/** The list of events does not have the pattern, so this asks for it. With no answer, the word "Repeats" is still true. */
+function RepeatLine({ backend, id }: { backend: Backend; id: string }) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    let isOpen = true;
+    backend.getEvent(id).then((found) => {
+      if (isOpen && isRule(found.repeat)) setText(repeatText(found.repeat, formFromEvent(found).startDay));
+    }, () => {});
+    return () => { isOpen = false; };
+  }, [backend, id]);
+  return <p className="quiet">{text ? `Repeats ${text[0]!.toLowerCase()}${text.slice(1)}` : 'Repeats'}</p>;
+}
+
+function FormFields({ form, setForm, categories, series, tapped, isOccurrence }: {
+  form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; series: CalEvent | null; tapped: CalEvent | null; isOccurrence: boolean;
 }) {
   const set = (change: Partial<EventForm>) => setForm({ ...form, ...change });
   // Moving a pattern such as "every Tuesday and Thursday" to another day would break it.
-  const fixedDay = form.repeat === 'custom';
+  const fixedDay = form.repeat === 'custom' || (series !== null && isPattern(form.repeat));
   // An event colored in Google Calendar keeps its color even if that color has no name here.
   const unnamed = form.colorId && !categories.some((c) => c.colorId === form.colorId);
   const choices = [{ colorId: null, name: 'None' }, ...categories, ...(unnamed ? [{ colorId: form.colorId, name: COLORS[form.colorId!] ?? 'Other' }] : [])];
@@ -226,17 +240,16 @@ function FormFields({ form, setForm, categories, isSeries, isOccurrence }: {
         </div>
       </div>
       {!isOccurrence && (
-        <div className="field" role="group" aria-label="Repeats">Repeats
-          {fixedDay ? (
-            <p className="quiet">This event has its own repeat pattern. Change its days or pattern in Google Calendar.</p>
-          ) : (
-            <div className="options">
-              {REPEATS.filter(([value]) => !(isSeries && value === 'none')).map(([value, label]) => (
-                <button key={value} aria-pressed={form.repeat === value} onClick={() => set({ repeat: value })}>{label}</button>
-              ))}
-            </div>
-          )}
-        </div>
+        <RepeatFields
+          value={form.repeat}
+          first={series ? toSeriesForm(form, tapped!, series).startDay : form.startDay}
+          before={series?.repeat ?? null}
+          onChange={(repeat) => {
+            // The first date of a series moves only when it is saved: the form shows the date that a person tapped.
+            const day = series ? form.startDay : fitTo(repeat, form.startDay).day;
+            setForm({ ...moveStart({ ...form, repeat: 'none' }, day, form.startTime), repeat });
+          }}
+        />
       )}
       <div className="field" role="group" aria-label="Category">Category
         <div className="options">

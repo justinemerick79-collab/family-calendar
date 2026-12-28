@@ -1,4 +1,5 @@
-import type { CalEvent, EventDraft, Repeat } from './types.js';
+import { isTimeZone, readRepeat, repeatProblem, writeRepeat } from './repeat.js';
+import type { CalEvent, EventDraft } from './types.js';
 
 export interface GoogleTime {
   date?: string | null;
@@ -19,26 +20,6 @@ export interface GoogleEvent {
   recurrence?: string[];
 }
 
-const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-
-/** Only rules the app can rebuild exactly are "simple"; anything else is left to Google Calendar. */
-export function readRepeat(recurrence: string[] | undefined, startDate: string): Repeat {
-  if (!recurrence?.length) return 'none';
-  if (recurrence.length > 1 || !recurrence[0]!.startsWith('RRULE:')) return 'custom';
-  const rule = new Map(
-    recurrence[0]!.slice(6).split(';').map((part) => part.split('=') as [string, string]),
-  );
-  const freq = rule.get('FREQ')?.toLowerCase();
-  if (freq === 'weekly' && rule.get('BYDAY') === DAYS[new Date(`${startDate}T00:00:00Z`).getUTCDay()]) {
-    rule.delete('BYDAY');
-  }
-  if (rule.get('INTERVAL') === '1') rule.delete('INTERVAL');
-  rule.delete('WKST');
-  rule.delete('FREQ');
-  if (rule.size > 0) return 'custom';
-  return freq === 'daily' || freq === 'weekly' || freq === 'monthly' || freq === 'yearly' ? freq : 'custom';
-}
-
 export function fromGoogle(event: GoogleEvent): CalEvent {
   const people = event.extendedProperties?.shared?.people?.split(',').filter(Boolean) ?? [];
   const start = event.start.date ?? event.start.dateTime ?? '';
@@ -54,7 +35,7 @@ export function fromGoogle(event: GoogleEvent): CalEvent {
     notes: event.description ?? '',
     ...(event.colorId && { colorId: event.colorId }),
     ...(people.length > 0 && { people }),
-    repeat: readRepeat(event.recurrence, start.slice(0, 10)),
+    repeat: readRepeat(event.recurrence, { allDay: Boolean(event.start.date), start, timeZone: event.start.timeZone ?? 'UTC' }),
   };
 }
 
@@ -74,7 +55,7 @@ export function toGoogle(draft: EventDraft, isNew: boolean) {
     // Empty text, not a removed field, so that one date can be for the whole family in a series that is not.
     ...(draft.people && !(isNew && draft.people.length === 0) && { extendedProperties: { shared: { people: draft.people.join(',') } } }),
     ...(draft.repeat === 'none' && !isNew && { recurrence: [] }),
-    ...(draft.repeat && draft.repeat !== 'none' && { recurrence: [`RRULE:FREQ=${draft.repeat.toUpperCase()}`] }),
+    ...(draft.repeat && draft.repeat !== 'none' && { recurrence: writeRepeat(draft.repeat, draft) }),
   };
 }
 
@@ -85,7 +66,7 @@ export function draftProblem(draft: EventDraft | undefined): string | null {
   if (!draft || typeof draft !== 'object') return 'The event is missing.';
   if (!isText(draft.title, 300) || !draft.title.trim()) return 'Give the event a title.';
   if (!isText(draft.location, 1000) || !isText(draft.notes, 8000)) return 'The location or notes are too long.';
-  if (typeof draft.allDay !== 'boolean' || !isText(draft.timeZone, 60)) return 'The event time is not valid.';
+  if (typeof draft.allDay !== 'boolean' || !isText(draft.timeZone, 60) || !isTimeZone(draft.timeZone)) return 'The event time is not valid.';
   const shape = draft.allDay ? /^\d{4}-\d\d-\d\d$/ : /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/;
   for (const value of [draft.start, draft.end]) {
     if (!isText(value, 40) || !shape.test(value) || Number.isNaN(Date.parse(value))) return 'The event time is not valid.';
@@ -99,8 +80,5 @@ export function draftProblem(draft: EventDraft | undefined): string | null {
     // Google cuts a longer text and gives no error.
     if (people.join(',').length > 1024) return 'Too many people on one event.';
   }
-  if (draft.repeat !== undefined && !['none', 'daily', 'weekly', 'monthly', 'yearly'].includes(draft.repeat)) {
-    return 'The repeat setting is not valid.';
-  }
-  return null;
+  return draft.repeat === undefined ? null : repeatProblem(draft.repeat, draft);
 }

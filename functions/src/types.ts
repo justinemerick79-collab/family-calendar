@@ -1,8 +1,21 @@
 // Shared with the app (src/ imports from here). Keep this file free of imports.
 
-type SimpleRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type SimpleRepeat = 'daily' | 'weekly' | 'monthly' | 'yearly';
+/** A pattern that the form can show. The first date of the event gives the rest, such as the day of the month. */
+export interface RepeatRule {
+  unit: SimpleRepeat;
+  /** 2 = every other week. 1 to 99. */
+  every: number;
+  /** Weekly only: 0 = Sunday, in order. The first date is always on one of them. */
+  days?: number[];
+  /** Monthly only: "second Thursday", "last Thursday" or "last day". None = the same day of the month. */
+  on?: 'weekday' | 'last-weekday' | 'last-day';
+  /** The last day for the family (YYYY-MM-DD), or a number of times. Never both. */
+  until?: string;
+  count?: number;
+}
 /** 'custom' = a pattern the app shows but does not change. */
-export type Repeat = 'none' | SimpleRepeat | 'custom';
+export type Repeat = 'none' | RepeatRule | 'custom';
 
 export interface CalEvent {
   id: string;
@@ -35,7 +48,7 @@ export interface EventDraft {
   /** Empty = the whole family. Leave out to keep the event's people: an older copy of the app does not send them. */
   people?: string[];
   /** Leave out to keep the event's repeat rule as it is. */
-  repeat?: 'none' | SimpleRepeat;
+  repeat?: 'none' | RepeatRule | SimpleRepeat;
 }
 
 export interface SaveRequest {
