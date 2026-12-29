@@ -1,9 +1,13 @@
 import { useContext, useEffect, useState } from 'react';
 import type { CalEvent, PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
+import { ageOn, birthdayDraft, birthdayForm, birthdayProblem, nextBirthday, type BirthdayForm } from './birthdays';
+import { BirthdayFields, RemindChoice } from './BirthdayFields';
 import { colorOf, type Category } from './categories';
+import { CakeIcon } from './Icons';
 import { ColorChoice } from './ColorChoice';
-import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
+import { canCount, daysText, planId, type Plan } from './coming';
+import { daysBetween, eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
 import { DinnerFields, saveDinner } from './DinnerPlan';
 import type { RunTime } from './grocery';
 import { useUnsaved } from './left';
@@ -45,10 +49,16 @@ function Details({ event, categories }: { event: CalEvent; categories: Category[
       <p className="detail"><b>{whenText(event)}</b></p>
       {category && !event.linked && <p className="detail"><i style={{ background: colorOf(event.colorId).dot }} />{category}</p>}
       {!event.linked && <PeopleNames ids={event.people} />}
+      {event.birthday && <AgeLine event={event} />}
       {event.location && <Where location={event.location} />}
       {event.notes && <p className="detail notes">{event.notes}</p>}
     </>
   );
+}
+
+function AgeLine({ event }: { event: CalEvent }) {
+  const age = ageOn(event.birthday, eventDays(event).first);
+  return <p className="detail cake"><CakeIcon />{age ? `Turns ${age}` : 'Birthday'}</p>;
 }
 
 interface Props {
@@ -56,7 +66,9 @@ interface Props {
   online: boolean;
   categories: Category[];
   /** null = add a new event on `day`. */
-  event: CalEvent | null;
+  tapped: CalEvent | null;
+  /** The event is from a copy that can be an hour old, so an edit reads it again first. */
+  isCopy: boolean;
   day: Day;
   /** The hour that a person tapped in the day view, and whose column it was. */
   at: { time: string; people: string[] } | undefined;
@@ -69,22 +81,33 @@ interface Props {
   recipes: Recipes;
   /** For a grocery run: how many items are left in its list. */
   run?: { left: number; onOpen: () => void };
+  /** What the family added to this event, such as gift ideas. */
+  counted: Plan | undefined;
+  /** "All set" for a day, or null to take it back. */
+  onDone: (id: string, day: Day | null) => void;
   onClose: () => void;
-  /** After a save, with the people and the time of the event. */
-  onChanged: (people: string[], event: RunTime) => void;
-  onDeleted: (id: string) => void;
+  /** After a save, with the people and the time of the event. `plan` is there if the event counts its days, or did before. */
+  onChanged: (people: string[], event: RunTime, plan?: Omit<Plan, 'doneFor'>) => void;
+  /** `plan` = as for a save, for one date of a series that stays. */
+  onDeleted: (id: string, plan?: string) => void;
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, event, day, at, today, near, asDinner, plan, recipes, run: grocery, onClose, onChanged, onDeleted }: Props) {
+export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, asDinner, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
+  const [event, setEvent] = useState(tapped);
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
   // The form before a person changed it.
   const [start, setStart] = useState(form);
-  const [isDinner, setIsDinner] = useState(asDinner);
+  const [what, setWhat] = useState<'event' | 'dinner' | 'birthday'>(asDinner ? 'dinner' : 'event');
+  // The parts of a birthday that an event does not have. Its name, day and color are in `form`.
+  const [birth, setBirth] = useState<Pick<BirthdayForm, 'year' | 'remind'>>({ year: '', remind: 14 });
+  const [birthStart, setBirthStart] = useState(birth);
+  const [gifts, setGifts] = useState('');
+  const [giftsStart, setGiftsStart] = useState('');
   const [link, setLink] = useState('');
   // Set when the whole series is being edited.
   const [series, setSeries] = useState<CalEvent | null>(null);
@@ -93,7 +116,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
   // The address of a tapped place is on its way.
   const [waits, setWaits] = useState(false);
   const [error, setError] = useState('');
-  useUnsaved([form, link], [start, '']);
+  useUnsaved([form, link, gifts, birth], [start, '', giftsStart, birthStart]);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -106,15 +129,58 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
     setBusy(false);
   }
 
+  const edit = () =>
+    run(async () => {
+      if (isCopy) {
+        const found = await backend.getEvent(event!.id);
+        setEvent(found);
+        setForm(formFromEvent(found));
+        setStart(formFromEvent(found));
+      }
+      setStep(event!.seriesId ? 'edit-which' : 'form');
+    });
+
   const editSeries = () =>
     run(async () => {
       const found = await backend.getEvent(event!.seriesId!);
       setSeries(found);
       // The tapped date can have other people than its series.
-      const whole = { ...formFromEvent(event!), people: found.people ?? [], repeat: found.repeat };
+      const whole = { ...formFromEvent(event!), people: found.people ?? [], remind: found.remind ?? null, repeat: found.repeat };
       setForm(whole);
       setStart(whole);
       setStep('form');
+    });
+
+  /** Gift ideas go along only if a person changed them here, so a save cannot remove those of another device. The wall never sends them. */
+  const planFor = (id: string) => ({ id, ...(what === 'birthday' && gifts !== giftsStart && { gifts: gifts.trim() }) });
+
+  // A birthday has no question about one date: all years change.
+  const editBirthday = () =>
+    run(async () => {
+      const found = await backend.getEvent(planId(event!));
+      const { name, day, year, remind } = birthdayForm(found, nextBirthday(eventDays(event!).first, today));
+      const whole = { ...formFromEvent(found), title: name, startDay: day, remind };
+      setSeries(found);
+      setBirth({ year, remind });
+      setBirthStart({ year, remind });
+      setForm(whole);
+      setStart(whole);
+      setGifts(counted?.gifts ?? '');
+      setGiftsStart(counted?.gifts ?? '');
+      setWhat('birthday');
+      setStep('form');
+    });
+
+  const birthday: BirthdayForm = { name: form.title, day: form.startDay, colorId: form.colorId, ...birth };
+  const before = start.startDay;
+  const saveBirthday = () =>
+    run(async () => {
+      const problem = birthdayProblem(birthday, today, before);
+      if (problem) throw new Error(problem);
+      const draft = birthdayDraft(birthday, today, Intl.DateTimeFormat().resolvedOptions().timeZone, before, series ?? undefined);
+      const target = series?.id ?? id;
+      await backend.saveEvent({ id: target, isNew: !event, draft });
+      onChanged([], { ...draft, id: target }, planFor(target));
     });
 
   const save = () =>
@@ -128,26 +194,31 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       const moved = series && (form.startDay !== formFromEvent(event!).startDay || form.allDay !== series.allDay);
       if (event && !moved && isSameRepeat(form.repeat, (series ?? event).repeat)) delete draft.repeat;
       const target = series?.id ?? id;
+      const remind = canCount(form.repeat) ? form.remind : null;
+      const had = (series ?? event)?.remind;
+      // One date of a series counts as its series does. A pattern that the app does not know stays as it is.
+      if (event?.seriesId && !series || form.repeat === 'custom' || remind === (had ?? null)) delete draft.remind;
+      else draft.remind = remind;
       await backend.saveEvent({ id: target, isNew: !event, draft });
-      onChanged(form.people, { ...draft, id: target });
+      onChanged(form.people, { ...draft, id: target }, had || remind ? planFor(event ? planId(event) : id) : undefined);
     });
 
   const remove = (target: string) =>
     run(async () => {
       await backend.deleteEvent(target);
-      onDeleted(target);
+      onDeleted(target, event!.remind && target !== planId(event!) ? planId(event!) : undefined);
     });
 
   const alert = error && <p className="banner" role="alert">{error}</p>;
 
-  const what = !event && (
+  const choice = !event && (
     <div className="group segmented" role="group" aria-label="What to add">
-      {([['Event', false], ['Dinner', true]] as const).map(([label, value]) => (
-        <button key={label} aria-pressed={isDinner === value} disabled={busy} onClick={() => { setIsDinner(value); setError(''); }}>{label}</button>
+      {([['Event', 'event'], ['Dinner', 'dinner'], ['Birthday', 'birthday']] as const).map(([label, value]) => (
+        <button key={label} aria-pressed={what === value} disabled={busy} onClick={() => { setWhat(value); setError(''); }}>{label}</button>
       ))}
     </div>
   );
-  if (step === 'form' && isDinner) {
+  if (step === 'form' && what === 'dinner') {
     const chosen = { day: form.startDay, plan, name: form.title, link };
     return (
       <Sheet
@@ -160,12 +231,33 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
           else onClose();
         }}>Save</button>}
       >
-        {what}
+        {choice}
         {alert}
         <div className="field" role="group" aria-label="Day">Day
           <div className="when-row"><DateField label="Day" value={form.startDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} /></div>
         </div>
         <DinnerFields {...chosen} onName={(title) => setForm({ ...form, title })} onLink={setLink} />
+      </Sheet>
+    );
+  }
+  const saveButton = (onSave: () => void) => <button className="primary" disabled={busy || waits || !online} onClick={onSave}>{busy ? 'Saving…' : online ? 'Save' : 'Offline'}</button>;
+  if (step === 'form' && what === 'birthday') {
+    return (
+      <Sheet key="panel" title={event ? 'Edit birthday' : 'New birthday'} onClose={onClose} action={saveButton(saveBirthday)}>
+        {choice}
+        {alert}
+        <BirthdayFields
+          form={birthday}
+          gifts={gifts}
+          today={today}
+          before={before}
+          categories={categories}
+          onChange={({ name = form.title, day = form.startDay, colorId = form.colorId, ...change }) => {
+            setForm({ ...moveStart(form, day, form.startTime), title: name, colorId });
+            setBirth({ ...birth, ...change });
+          }}
+          onGifts={setGifts}
+        />
       </Sheet>
     );
   }
@@ -175,9 +267,9 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
         key="panel"
         title={!event ? 'New event' : series ? 'Edit whole series' : 'Edit event'}
         onClose={onClose}
-        action={<button className="primary" disabled={busy || waits || !online} onClick={save}>{busy ? 'Saving…' : online ? 'Save' : 'Offline'}</button>}
+        action={saveButton(save)}
       >
-        {what}
+        {choice}
         {alert}
         <FormFields backend={backend} near={near} onWait={setWaits} form={form} setForm={setForm} categories={categories} series={series} tapped={event} canRepeat={!(event?.seriesId && !series) && !grocery} />
       </Sheet>
@@ -190,7 +282,9 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
         {alert}
         <p className="detail">{whenText(event!)}</p>
         <div className="answers" role="group" aria-label="Confirm delete">
-          {event!.seriesId ? (
+          {event!.birthday ? (
+            <button className="danger" disabled={busy || !online} onClick={() => remove(planId(event!))}>Yes, all years</button>
+          ) : event!.seriesId ? (
             <>
               <button className="danger" disabled={busy || !online} onClick={() => remove(event!.id)}>Delete just this one</button>
               <button className="danger" disabled={busy || !online} onClick={() => remove(event!.seriesId!)}>Delete whole series, past and future</button>
@@ -212,7 +306,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       onClose={onClose}
       action={step === 'details' && (
         <div className="row">
-          <button disabled={!online} onClick={() => setStep(event!.seriesId ? 'edit-which' : 'form')}>Edit</button>
+          <button disabled={busy || !online} onClick={() => void (event!.birthday ? editBirthday() : edit())}>Edit</button>
           <button className="lose" disabled={!online} onClick={() => setStep('delete-which')}>Delete</button>
         </div>
       )}
@@ -220,6 +314,8 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       {alert}
       <Details event={event!} categories={categories} />
       {grocery && <div className="row"><button className="primary" onClick={grocery.onOpen}>Open list ({grocery.left} left)</button></div>}
+      {event!.birthday && !isWall() && counted?.gifts && <div className="detail"><b>Gift ideas</b><p className="notes">{counted.gifts}</p></div>}
+      <DaysLeft event={event!} today={today} doneFor={counted?.doneFor} onDone={(d) => onDone(planId(event!), d)} />
       {event!.seriesId && <RepeatLine backend={backend} id={event!.seriesId} />}
       {step === 'edit-which' && (
         <div className="row" role="group" aria-label="What to edit">
@@ -229,6 +325,21 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** For a counted event that is still to come. */
+function DaysLeft({ event, today, doneFor, onDone }: { event: CalEvent; today: Day; doneFor: Day | null | undefined; onDone: (day: Day | null) => void }) {
+  const { first } = eventDays(event);
+  const days = daysBetween(today, first);
+  if (!event.remind || days <= 0) return null;
+  const isDone = doneFor === first;
+  const text = daysText(days);
+  return (
+    <>
+      <p className="detail">{text[0]!.toUpperCase()}{text.slice(1)}{isDone && ' · All set'}</p>
+      <div className="row"><button className={isDone ? '' : 'primary'} onClick={() => onDone(isDone ? null : first)}>{isDone ? 'Remind us again' : 'All set'}</button></div>
+    </>
   );
 }
 
@@ -295,6 +406,7 @@ function FormFields({ backend, near, onWait, form, setForm, categories, series, 
         />
       )}
       <ColorChoice label="Category" categories={categories} value={form.colorId} onChange={(colorId) => set({ colorId })} />
+      {canRepeat && canCount(form.repeat) && <RemindChoice label="Count the days" always value={form.remind} onChange={(remind) => set({ remind })} />}
       <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
       <PlaceField backend={backend} near={near} value={form.location} onChange={(location) => set({ location })} onWait={onWait} />
       <label className="field">Notes

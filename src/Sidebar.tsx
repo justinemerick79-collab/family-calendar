@@ -28,6 +28,7 @@ interface Props {
   weather: FamilyWeather;
   dinners: Dinners;
   onDinner: () => void;
+  coming: ReactNode;
 }
 
 const Clock = ({ now }: { now: Date }) => <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>;
@@ -38,7 +39,7 @@ export const NowBar = ({ now, weather, timer, children }: Pick<Props, 'now' | 'w
 );
 
 /** Clock, weather, the timer while it runs, and today: the dinner, the events and how many tasks are left. */
-export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, weather, dinners, onDinner }: Props) {
+export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, weather, dinners, onDinner, coming }: Props) {
   const { only } = useContext(OnlyContext);
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
@@ -66,6 +67,7 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
           {events && todays.length === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
         <TasksLine backend={backend} today={today} onOpen={onTasks} />
+        {coming}
       </div>
       {list && <div className="lists-part">{list}</div>}
     </aside>

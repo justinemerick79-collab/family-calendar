@@ -1,5 +1,5 @@
 import { isTimeZone, readRepeat, repeatProblem, writeRepeat } from './repeat.js';
-import type { CalEvent, EventDraft } from './types.js';
+import type { Birthday, CalEvent, EventDraft, Remind } from './types.js';
 
 export interface GoogleTime {
   date?: string | null;
@@ -8,20 +8,28 @@ export interface GoogleTime {
 }
 export interface GoogleEvent {
   id: string;
+  /** 'cancelled' = deleted: Google still gives it when asked for its ID. */
+  status?: string;
   recurringEventId?: string;
   summary?: string;
   location?: string;
   description?: string;
   colorId?: string;
-  /** Hidden fields that Google keeps with the event. Ours holds only IDs, never a name. */
+  /** Hidden fields that Google keeps with the event. Ours: the IDs of people, the days of the reminder, and the year of a birthday. Never a name. */
   extendedProperties?: { shared?: Record<string, string> };
   start: GoogleTime;
   end: GoogleTime;
   recurrence?: string[];
 }
 
+const REMINDS: Remind[] = [7, 14, 30, 'all'];
+const isYear = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1900 && (value as number) <= 2200;
+const readBirthday = (text: string | undefined): Birthday | undefined => (isYear(Number(text)) ? Number(text) : text ? 'yes' : undefined);
+
 export function fromGoogle(event: GoogleEvent): CalEvent {
   const people = event.extendedProperties?.shared?.people?.split(',').filter(Boolean) ?? [];
+  const remind = REMINDS.find((r) => String(r) === event.extendedProperties?.shared?.remind);
+  const birthday = readBirthday(event.extendedProperties?.shared?.birthday);
   const start = event.start.date ?? event.start.dateTime ?? '';
   return {
     id: event.id,
@@ -35,6 +43,8 @@ export function fromGoogle(event: GoogleEvent): CalEvent {
     notes: event.description ?? '',
     ...(event.colorId && { colorId: event.colorId }),
     ...(people.length > 0 && { people }),
+    ...(remind && { remind }),
+    ...(birthday && { birthday }),
     repeat: readRepeat(event.recurrence, { allDay: Boolean(event.start.date), start, timeZone: event.start.timeZone ?? 'UTC' }),
   };
 }
@@ -45,6 +55,12 @@ export function toGoogle(draft: EventDraft, isNew: boolean) {
     draft.allDay
       ? { date: value, ...(!isNew && { dateTime: null, timeZone: null }) }
       : { dateTime: value, timeZone: draft.timeZone, ...(!isNew && { date: null }) };
+  // Empty text, not a removed field, so that one date can be for the whole family in a series that is not.
+  const shared = {
+    ...(draft.people && !(isNew && draft.people.length === 0) && { people: draft.people.join(',') }),
+    ...(draft.remind !== undefined && !(isNew && !draft.remind) && { remind: String(draft.remind ?? '') }),
+    ...(draft.birthday && { birthday: String(draft.birthday) }),
+  };
   return {
     summary: draft.title,
     location: draft.location,
@@ -52,8 +68,7 @@ export function toGoogle(draft: EventDraft, isNew: boolean) {
     start: time(draft.start),
     end: time(draft.end),
     ...(draft.colorId ? { colorId: draft.colorId } : !isNew && { colorId: null }),
-    // Empty text, not a removed field, so that one date can be for the whole family in a series that is not.
-    ...(draft.people && !(isNew && draft.people.length === 0) && { extendedProperties: { shared: { people: draft.people.join(',') } } }),
+    ...(Object.keys(shared).length > 0 && { extendedProperties: { shared } }),
     ...(draft.repeat === 'none' && !isNew && { recurrence: [] }),
     ...(draft.repeat && draft.repeat !== 'none' && { recurrence: writeRepeat(draft.repeat, draft) }),
   };
@@ -80,5 +95,7 @@ export function draftProblem(draft: EventDraft | undefined): string | null {
     // Google cuts a longer text and gives no error.
     if (people.join(',').length > 1024) return 'Too many people on one event.';
   }
+  if (draft.remind != null && !REMINDS.includes(draft.remind)) return 'The reminder is not valid.';
+  if (draft.birthday !== undefined && draft.birthday !== 'yes' && !isYear(draft.birthday)) return 'This year of birth is not right.';
   return draft.repeat === undefined ? null : repeatProblem(draft.repeat, draft);
 }

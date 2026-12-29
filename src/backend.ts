@@ -1,6 +1,7 @@
 import type { CalEvent, Holiday, LinkedAnswer, Place, PlaceSearch, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
 import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
+import type { Plan } from './coming';
 import type { Day } from './dates';
 import type { Dinner } from './dinners';
 import type { Grocery, GroceryList } from './grocery';
@@ -11,6 +12,8 @@ import type { Night } from './night';
 /** Everything the screens need from outside. The live one is live.ts; demo.ts is for local checks. */
 export interface Backend {
   listEvents(from: string, to: string): Promise<CalEvent[]>;
+  /** The events with a reminder, for the next 13 months. */
+  listComingUp(): Promise<CalEvent[]>;
   /** US holidays, in the order of the days. */
   listHolidays(): Promise<Holiday[]>;
   /** The dates in the public calendar of a school. The error says what is wrong with the link. */
@@ -36,6 +39,8 @@ export interface Backend {
   removeItems(name: ListName, ids: string[]): Promise<void>;
   /** All or nothing, so that a list and its items stay together. `moves` = the new list of items that are there already. */
   saveGroceries(changes: { lists?: GroceryList[]; items?: Grocery[]; moves?: { id: string; list: string }[]; removeLists?: string[]; removeItems?: string[] }): Promise<void>;
+  /** Changes only the given fields, and makes the plan if there is none. */
+  savePlan(id: string, fields: Partial<Omit<Plan, 'id'>>): Promise<void>;
   watchChoreLog(since: Day, onChange: (records: ChoreRecord[]) => void, onError: (message: string) => void): () => void;
   /** `once` = the record is for a one-time chore, which is marked too: both or neither. */
   saveRecord(record: ChoreRecord, once: boolean): Promise<void>;

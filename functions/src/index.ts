@@ -72,22 +72,40 @@ function calendarError(error: unknown): HttpsError {
 }
 
 /** Every event, with repeats expanded, that touches the given time range. */
+async function eventsBetween(timeMin: string, timeMax: string) {
+  const items: GoogleEvent[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await calendar<{ items?: GoogleEvent[]; nextPageToken?: string }>('/events', {
+      params: { timeMin, timeMax, singleEvents: true, orderBy: 'startTime', maxResults: 2500, pageToken },
+    });
+    items.push(...(page.items ?? []));
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return items.map(fromGoogle);
+}
+
 export const listEvents = onCall(async (request) => {
   await requireFamily(request);
   const { from, to } = (request.data ?? {}) as { from?: string; to?: string };
   const span = Date.parse(to ?? '') - Date.parse(from ?? '');
   if (!(span > 0 && span <= 100 * 86_400_000)) throw new HttpsError('invalid-argument', 'The date range is not valid.');
   try {
-    const items: GoogleEvent[] = [];
-    let pageToken: string | undefined;
-    do {
-      const page = await calendar<{ items?: GoogleEvent[]; nextPageToken?: string }>('/events', {
-        params: { timeMin: from, timeMax: to, singleEvents: true, orderBy: 'startTime', maxResults: 2500, pageToken },
-      });
-      items.push(...(page.items ?? []));
-      pageToken = page.nextPageToken;
-    } while (pageToken);
-    return { events: items.map(fromGoogle) };
+    return { events: await eventsBetween(from!, to!) };
+  } catch (error) {
+    throw calendarError(error);
+  }
+});
+
+const COMING_MS = 400 * 86_400_000;
+
+/** The events of the next 13 months that have a reminder. The choice is made here and not by Google: that its search works for one date of a series is not proven. */
+export const listComingUp = onCall(async (request) => {
+  await requireFamily(request);
+  try {
+    const now = Date.now();
+    const events = await eventsBetween(new Date(now).toISOString(), new Date(now + COMING_MS).toISOString());
+    return { events: events.filter((event) => event.remind) };
   } catch (error) {
     throw calendarError(error);
   }
@@ -226,9 +244,11 @@ export const getEvent = onCall(async (request) => {
   const id: unknown = request.data?.id;
   if (!isId(id)) throw new HttpsError('invalid-argument', 'The event id is not valid.');
   try {
-    return { event: fromGoogle(await calendar<GoogleEvent>(`/events/${id}`)) };
+    const event = await calendar<GoogleEvent>(`/events/${id}`);
+    if (event.status === 'cancelled') throw new HttpsError('not-found', 'That event no longer exists.');
+    return { event: fromGoogle(event) };
   } catch (error) {
-    throw calendarError(error);
+    throw error instanceof HttpsError ? error : calendarError(error);
   }
 });
 

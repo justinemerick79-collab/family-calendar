@@ -7,6 +7,7 @@ import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Dinner } from './dinners';
 import { toDay } from './dates';
+import { clearSavedComing } from './useComing';
 import { clearSavedLinked } from './useLinked';
 import { clearSavedSchools } from './useSchools';
 import { clearSavedEvents } from './savedEvents';
@@ -20,6 +21,7 @@ const call = <In, Out>(name: string, timeout = 20_000) => {
   return async (input: In) => (await run(input)).data;
 };
 const list = call<{ from: string; to: string }, { events: CalEvent[] }>('listEvents');
+const coming = call<null, { events: CalEvent[] }>('listComingUp');
 const holidays = call<null, { holidays: Holiday[] }>('listHolidays');
 const school = call<{ id: string; isNew: boolean; today: string }, { dates: SchoolDate[] }>('listSchoolDays', 60_000);
 const linked = call<{ id: string; isNew: boolean; timeZone: string }, LinkedAnswer>('listLinkedEvents', 60_000);
@@ -56,6 +58,7 @@ const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export const live: Backend = {
   listEvents: async (from, to) => (await list({ from, to })).events,
+  listComingUp: async () => (await coming(null)).events,
   listHolidays: async () => (await holidays(null)).holidays,
   listSchoolDays: async (id) => (await school({ id, isNew: false, today: toDay(new Date()) })).dates,
   trySchoolLink: async (id, link, isSaved) => (await tryLink(`schools/${id}`, link, isSaved, () => school({ id, isNew: true, today: toDay(new Date()) }))).dates,
@@ -96,6 +99,7 @@ export const live: Backend = {
     removeItems.forEach((id) => batch.delete(doc(db, 'grocery', id)));
     return batch.commit();
   },
+  savePlan: (id, fields) => setDoc(doc(db, 'plans', id), fields, { merge: true }),
   watchChoreLog: (since, onChange, onError) =>
     onSnapshot(
       query(collection(db, 'choreLog'), where('doneOn', '>=', since)),
@@ -184,6 +188,7 @@ export const live: Backend = {
     clearSavedWeather();
     clearSavedSchools();
     clearSavedLinked();
+    clearSavedComing();
     void signOut(auth);
   },
 };

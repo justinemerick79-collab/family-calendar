@@ -22,6 +22,10 @@ service cloud.firestore {
     match /groceryLists/{id} {
       allow read, write: if isFamily();
     }
+    // Gift ideas and "All set" for a birthday or another event. The ID is the ID of the event.
+    match /plans/{id} {
+      allow read, write: if isFamily();
+    }
     match /chores/{id} {
       allow read, write: if isFamily();
     }

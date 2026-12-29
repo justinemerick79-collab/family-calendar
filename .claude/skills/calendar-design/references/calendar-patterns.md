@@ -95,7 +95,7 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 ## Navigation (`FamilyCalendar.tsx`)
 
 - The rail has the places at the top and the tools (Timer, look, Settings) at the bottom. On a phone it is the bottom bar, and the tools are next to "+ Add".
-- The order is Calendar, Tasks, Dinner, Groceries, Notes. The sidebar is only for today, with no list (owner, 2026-12-28). Its last line, "3 tasks left today", opens Tasks. On the wall, an event in "Today" is one line: title, badges, time.
+- The order is Calendar, Tasks, Dinner, Groceries, Notes. The sidebar is only for today, with no list (owner, 2026-12-28). Under the events, "3 tasks left today" opens Tasks. Then "Coming up" has three lines at most, plain and with no category fill: a cake for a birthday, a dot for others. On the wall, an event in "Today" is one line: title, badges, time.
   Its place shows after a tap (owner, 2026-12-25). Six events and the dinner fit with no scroll.
 - The last button of the title bar closes and opens the sidebar (wall and laptop). It is always in the same bar. While the sidebar is closed, the clock,
   the weather and the timers stand next to the title. Today's list and the dinner do not show there. The wall never opens the sidebar by itself.

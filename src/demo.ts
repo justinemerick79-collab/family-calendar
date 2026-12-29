@@ -45,9 +45,9 @@ function occurrences(event: CalEvent, from: number, to: number): CalEvent[] {
 }
 
 const toEvent = (id: string, draft: EventDraft, old?: CalEvent): CalEvent => {
-  const { colorId, repeat, people = old?.people ?? [], ...rest } = draft;
+  const { colorId, repeat, people = old?.people ?? [], remind = old?.remind, birthday = old?.birthday, ...rest } = draft;
   if (typeof repeat === 'string' && repeat !== 'none') throw new Error('Only an old page sends a word.');
-  return { id, ...rest, people, ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
+  return { id, ...rest, people, ...(remind && { remind }), ...(birthday && { birthday }), ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
 };
 const asked = (option: string) => new URLSearchParams(location.search).has(option);
 const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
@@ -56,6 +56,14 @@ const failIfAsked = () => {
 };
 let categories = DEFAULT_CATEGORIES;
 let notify: ((c: typeof categories) => void) | undefined;
+
+if (asked('coming')) {
+  const yearly = { repeat: { unit: 'yearly', every: 1 }, colorId: '3', birthday: 'yes', remind: 14 } as const;
+  put('riley', "Riley's birthday", addDays(today, 8), null, addDays(today, 9), { ...yearly, birthday: 2019 });
+  put('grandpa', "Grandpa's birthday", addDays(today, 1), null, addDays(today, 2), yearly);
+  put('beach', 'Beach trip', addDays(today, 200), null, addDays(today, 205), { colorId: '10', remind: 'all' });
+  if (asked('many')) for (let i = 0; i < 3; i++) put(`more${i}`, `${'A very long name of somebody '.repeat(4)}${i}'s birthday`, addDays(today, 9 + i), null, addDays(today, 10 + i), yearly);
+}
 
 const line = (text: string, amount: string | null, name: string, group: string | null = null) => ({ group, line: text, amount, name });
 /** What the made-up reader finds on every page. One line is wrong on purpose, as the function would mark it. */
@@ -82,6 +90,7 @@ const lists: { [N in ListName]: Lists[N][] } = {
     ...['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
     ...(asked('manylists') ? Array.from({ length: 60 }, (_, i) => ({ id: `m${i}`, text: i === 7 ? 'Extra-long-item-name-'.repeat(9) : `Item ${i + 1}`, done: i % 6 === 5, createdAt: 10 + i, list: i < 30 ? null : `l${i % 5}` })) : []),
   ],
+  plans: [],
   groceryLists: asked('manylists') ? ['Costco', 'Party', 'Hardware store', 'Farmers market', 'A very long name of a list '.repeat(7).trim()].map((name, i) => ({ id: `l${i}`, name, ends: addDays(today, i === 1 ? -1 : 7 - i), createdAt: i, seenAt: 0, run: null })) : [],
   chores: [
     { id: 'c1', text: 'Feed the cat', people: ['alex'], when: 'days', days: EVERY_DAY, part: 'morning', from: week, createdAt: 1 },
@@ -287,6 +296,9 @@ export const demo: Backend = {
     await demo.removeItems('groceryLists', removeLists);
     await demo.removeItems('grocery', removeItems);
   },
+  async savePlan(id, fields) {
+    await demo.addItem('plans', { ...lists.plans.find((p) => p.id === id), ...fields, id });
+  },
   watchDinners(_since, onChange) {
     notifyDinners = onChange;
     onChange(dinners);
@@ -304,6 +316,13 @@ export const demo: Backend = {
     return [...store.values()]
       .flatMap((e) => (e.seriesId ? [e] : occurrences(e, a, b).filter((o) => o.id === e.id || !store.has(o.id))))
       .filter((e) => !removed.has(e.id));
+  },
+  async listComingUp() {
+    // For the tests, which count the readings.
+    console.debug('listComingUp');
+    await wait();
+    if (!navigator.onLine || asked('nocoming')) throw new Error('No connection.');
+    return (await demo.listEvents(new Date().toISOString(), toDate(addDays(toDay(new Date()), 400)).toISOString())).filter((e) => e.remind);
   },
   async listHolidays() {
     await wait();
@@ -353,7 +372,8 @@ export const demo: Backend = {
   },
   async getEvent(id) {
     await wait();
-    return store.get(id)!;
+    const [series, n] = id.split('_');
+    return store.get(id) ?? occurrences(store.get(series!)!, Date.now(), Date.now() + 400 * 86_400_000).find((e) => e.id === `${series}_${n}`)!;
   },
   async saveEvent({ id, draft }) {
     await wait();

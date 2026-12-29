@@ -8,7 +8,7 @@ export interface RepeatRule {
   every: number;
   /** Weekly only: 0 = Sunday, in order. The first date is always on one of them. */
   days?: number[];
-  /** Monthly only: "second Thursday", "last Thursday" or "last day". None = the same day of the month. */
+  /** Monthly: "second Thursday", "last Thursday" or "last day". None = the same day of the month. Yearly: only "last day", in February, for a birthday on February 29. */
   on?: 'weekday' | 'last-weekday' | 'last-day';
   /** The last day for the family (YYYY-MM-DD), or a number of times. Never both. */
   until?: string;
@@ -16,6 +16,11 @@ export interface RepeatRule {
 }
 /** 'custom' = a pattern the app shows but does not change. */
 export type Repeat = 'none' | RepeatRule | 'custom';
+
+/** How many days before an event the family sees it in "Coming up". 'all' = from now on. */
+export type Remind = 7 | 14 | 30 | 'all';
+/** The year of birth, or 'yes' if nobody typed it. */
+export type Birthday = number | 'yes';
 
 export interface CalEvent {
   id: string;
@@ -33,6 +38,9 @@ export interface CalEvent {
   colorId?: string;
   /** IDs of family members; absent = the whole family. */
   people?: string[];
+  remind?: Remind;
+  /** Set = this is a birthday, made with its own form. */
+  birthday?: Birthday;
   repeat: Repeat;
   /** Set by the app for an event of a linked calendar, which nobody can change. */
   linked?: Linked;
@@ -51,6 +59,9 @@ export interface EventDraft {
   colorId: string | null;
   /** Empty = the whole family. Leave out to keep the event's people: an older copy of the app does not send them. */
   people?: string[];
+  /** null = no reminder. Leave out to keep it, as for the people. */
+  remind?: Remind | null;
+  birthday?: Birthday;
   /** Leave out to keep the event's repeat rule as it is. */
   repeat?: 'none' | RepeatRule | SimpleRepeat;
 }

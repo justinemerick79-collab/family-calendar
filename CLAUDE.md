@@ -80,10 +80,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 ```
 
 ## How it fits together
-- `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `listSchoolDays`, `listLinkedEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
+- `functions/src/index.ts`: callables `listEvents`, `listComingUp`, `listHolidays`, `listSchoolDays`, `listLinkedEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked` and `&manylists`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, and `&nocoming`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -118,6 +118,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   gone, it is in "Items we need". So a list that ends needs no change of its open items, and none can get lost. Other lists are in `groceryLists`, with a last day.
 - A grocery run is a normal event in Google Calendar, with nothing hidden in it: the list knows the event, not the other way around. The event is saved first, then the list and its items in one write.
   A run list ends the day after the run and moves with it. Before that the app asks Google for the event. Any device with a connection ends a list, but not while a person looks at Groceries there.
+- Birthdays and "Coming up" (owner, 2026-12-28): a birthday is a yearly all-day event in Google Calendar with its own form (`src/birthdays.ts`, pure). Two hidden fields next to `people`: `remind` (days before, or `all`)
+  and `birthday` (the year of birth, or `yes`). A save without them leaves them alone. An edit or a delete is always for all years. February 29 is "the last day of February" (`on: 'last-day'`, yearly).
+- `src/coming.ts` (pure) says which lines show. `listComingUp` reads 400 days and picks the events with `remind`; each device keeps a copy for an hour (`src/useComing.ts`). Firestore `plans/{event or series}` has
+  the gift ideas, "All set" for one date, and `changedAt`: a save here changes it, so the other devices read again at once. **Never** show gift ideas on the wall: the children read it.
 - Lists live in Firestore: `grocery`, `chores`, `notes`. Changes made offline are kept on the device and sent later, so never
   wait for a list write to finish before updating the screen. Event changes are disabled offline.
 - People live in Firestore `people` and use the list code. An event holds only their IDs, in Google's hidden
@@ -143,7 +147,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly
   reward and its price in stars, from that week on, until a newer one. On screen it is always "reward", never "goal"; it can be empty. The wall hides the parent's buttons; that is not a lock.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
-  so a day has one dinner. A new dinner is made in the form for a new event, with "Event / Dinner" at the top (owner, 2026-12-25). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
+  so a day has one dinner. A new dinner is made in the form for a new event, with "Event / Dinner / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
 - Recipes: `readRecipe` in `functions/src/index.ts` sends the link or the pasted text to Claude Opus (owner's choice, 2026-12-22), and nothing else.
   Each reading costs money (about 6 to 15 cents), so only a tap starts one, 10 a day at most (`recipeUse/{day}`), with no automatic second try.
@@ -186,7 +190,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The look of the season (owner, 2026-12-25): `src/seasons.ts` (pure) says which look a day has, from the date only. `src/Season.tsx` has our own drawings, and
   `src/styles.css` two colors for each look: the rail by day and by night. Only the rail, the title bar and the clock change. The drawings use only free space
   in the title, so they never move a button or take an event line. On or Off is a choice of each device (`src/useSeason.ts`).
-- The sidebar is only for today (owner, 2026-12-28): no lists and no tabs. One line, "3 tasks left today" (`src/tasks.ts`, pure), opens Tasks. It counts what Tasks shows. On the wall an event there is one line, without its place.
+- The sidebar is only for today (owner, 2026-12-28): no lists and no tabs. One line, "3 tasks left today" (`src/tasks.ts`, pure), opens Tasks. It counts what Tasks shows. "Coming up" stands under it, with three lines at most. On the wall an event there is one line, without its place.
 - The week for chores and stars starts on **Monday**. The month starts on Sunday, and the week view with today.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
   server can have the new page without its files. `tests/hosting.test.ts` checks this.

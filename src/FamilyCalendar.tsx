@@ -10,6 +10,8 @@ import { dinnerName, type Dinner } from './dinners';
 import { EventSheet, LinkedSheet } from './EventSheet';
 import { isOut } from './linked';
 import { ChoreList } from './ChoreList';
+import type { Plan } from './coming';
+import { ComingUp } from './ComingUp';
 import { openIn, type RunTime } from './grocery';
 import { GroceryLists } from './GroceryList';
 import { NoteList } from './NoteList';
@@ -35,12 +37,13 @@ import { useWeather } from './useWeather';
 import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
 import { HolidayContext, useHolidays } from './useHolidays';
+import { useComing } from './useComing';
 import { useLinked } from './useLinked';
 import { SchoolContext, useSchools } from './useSchools';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
-type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent } | { kind: 'new'; day: Day; dinner?: boolean; at?: { time: string; people: string[] } } | { kind: 'dinner'; day: Day } | { kind: 'meals' } | { kind: 'settings' };
+type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent; isCopy?: boolean } | { kind: 'new'; day: Day; dinner?: boolean; at?: { time: string; people: string[] } } | { kind: 'dinner'; day: Day } | { kind: 'meals' } | { kind: 'settings' };
 
 type View = 'day' | 'week' | 'month';
 const VIEWS: [View, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
@@ -101,6 +104,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const holidays = useHolidays(backend);
   const schools = useSchools(backend, people, only);
   const linked = useLinked(backend, people);
+  const coming = useComing(backend);
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
   const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(anchor, view === 'week' ? 7 : 1)), [view, anchor]);
@@ -143,8 +147,9 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     if (!isFor(forPeople, only)) setOnlyId(null);
     refresh();
   };
-  const changed = (forPeople: string[], event: RunTime) => {
+  const changed = (forPeople: string[], event: RunTime, plan?: Plan) => {
     close();
+    if (plan) coming.changed(plan);
     groceries.changed(event);
     saved(forPeople);
   };
@@ -258,7 +263,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={!sidebar.wide && <>{list === 'chores' && <PersonPicker />}{openList}</>} onTasks={() => go('chores')} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
+        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={!sidebar.wide && <>{list === 'chores' && <PersonPicker />}{openList}</>} onTasks={() => go('chores')} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} coming={<ComingUp coming={coming} today={today} onEvent={(event) => setOpen({ kind: 'event', event, isCopy: true })} />} />}
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
@@ -269,7 +274,8 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           backend={backend}
           online={online}
           categories={categories}
-          event={open.kind === 'event' ? open.event : null}
+          tapped={open.kind === 'event' ? open.event : null}
+          isCopy={open.kind === 'event' && Boolean(open.isCopy)}
           day={open.kind === 'new' ? open.day : today}
           at={open.kind === 'new' ? open.at : undefined}
           today={today}
@@ -285,10 +291,14 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               setGroceryList(run.id);
             },
           }}
+          counted={open.kind === 'event' ? coming.planOf(open.event) : undefined}
+          onDone={coming.setDone}
           onClose={close}
           onChanged={changed}
-          onDeleted={(id) => {
+          onDeleted={(id, plan) => {
             close();
+            if (plan) coming.changed({ id: plan });
+            else coming.deleted(id);
             groceries.runDeleted(id);
             refresh();
           }}

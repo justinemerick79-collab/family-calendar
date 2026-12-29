@@ -11,6 +11,8 @@ const nth = (day: string) => Math.ceil(utc(day).getUTCDate() / 7);
 /** The date some days later is in the next month. */
 const isLast = (day: string, days: number) => utc(day).getUTCDate() + days > new Date(Date.UTC(utc(day).getUTCFullYear(), utc(day).getUTCMonth() + 1, 0)).getUTCDate();
 
+const isEndOfFebruary = (day: string) => day.slice(5, 7) === '02' && isLast(day, 1);
+
 /** "2027-06-10 17:00:00" on the clock of a time zone. */
 const clock = (time: number, timeZone: string) => new Date(time).toLocaleString('sv-SE', { timeZone });
 
@@ -75,6 +77,11 @@ export function readRepeat(recurrence: string[] | undefined, first: Start): Repe
     else if (date === '-1') rule.on = 'last-day';
     else if (place || (date && Number(date) !== Number(day.slice(8)))) return 'custom';
   }
+  if (rule.unit === 'yearly' && isEndOfFebruary(day) && parts.get('BYMONTH') === '2' && parts.get('BYMONTHDAY') === '-1') {
+    take('BYMONTH');
+    take('BYMONTHDAY');
+    rule.on = 'last-day';
+  }
   const until = take('UNTIL');
   const count = take('COUNT');
   if (until) {
@@ -101,6 +108,7 @@ export function writeRepeat(repeat: RepeatRule | SimpleRepeat, first: Start): st
     days.length > 1 && `BYDAY=${days.map((n) => CODES[n]).join(',')}`,
     on === 'weekday' && `BYDAY=${nth(day)}${code}`,
     on === 'last-weekday' && `BYDAY=-1${code}`,
+    on === 'last-day' && unit === 'yearly' && 'BYMONTH=2',
     on === 'last-day' && 'BYMONTHDAY=-1',
     until && `UNTIL=${first.allDay ? until.replaceAll('-', '') : endOf(until, first.timeZone)}`,
     count && `COUNT=${count}`,
@@ -118,7 +126,7 @@ export function repeatProblem(repeat: unknown, first: Start): string | null {
   const { unit, every, days, on, until, count } = repeat as RepeatRule;
   const day = localStart(first).slice(0, 10);
   if (!UNITS.includes(unit) || !isCount(every)) return wrong;
-  if ((days !== undefined) !== (unit === 'weekly') || (on !== undefined && (unit !== 'monthly' || !PLACES.includes(on)))) return wrong;
+  if ((days !== undefined) !== (unit === 'weekly') || (on !== undefined && !(unit === 'monthly' ? PLACES.includes(on) : unit === 'yearly' && on === 'last-day' && isEndOfFebruary(day)))) return wrong;
   if (days && (!Array.isArray(days) || new Set(days).size !== days.length || !days.every((n) => n in CODES) || !days.includes(weekday(day)))) return wrong;
   if ((on === 'weekday' && nth(day) > 4) || (on === 'last-weekday' && !isLast(day, 7)) || (on === 'last-day' && !isLast(day, 1))) return wrong;
   if ((until !== undefined && count !== undefined) || (count !== undefined && !isCount(count))) return wrong;

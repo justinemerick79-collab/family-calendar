@@ -1,4 +1,4 @@
-import type { CalEvent, EventDraft, Repeat } from '../functions/src/types';
+import type { CalEvent, EventDraft, Remind, Repeat } from '../functions/src/types';
 import { fitTo, follow, isRule } from './repeat';
 
 /** Days are 'YYYY-MM-DD' strings in this device's time zone. */
@@ -28,7 +28,7 @@ export function addMonths(day: Day, n: number): Day {
 }
 
 /** Whole days between two days; rounding absorbs the hour gained or lost at a clock change. */
-const daysBetween = (a: Day, b: Day) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
+export const daysBetween = (a: Day, b: Day) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
 
 /** Weeks start on Sunday. */
 export const startOfWeek = (day: Day): Day => addDays(day, -toDate(day).getDay());
@@ -102,6 +102,8 @@ export interface EventForm {
   colorId: string | null;
   /** Empty = the whole family. */
   people: string[];
+  /** "Count the days". null = no. */
+  remind: Remind | null;
   repeat: Repeat;
 }
 
@@ -111,7 +113,7 @@ export function newForm(day: Day, now: Date, at?: { time: string; people: string
   const hour = Math.min(now.getHours() + 1, 22);
   const form: EventForm = {
     title: '', allDay: false, startDay: day, startTime: `${pad(hour)}:00`, endDay: day, endTime: `${pad(hour + 1)}:00`,
-    location: '', notes: '', colorId: null, people: [], repeat: 'none',
+    location: '', notes: '', colorId: null, people: [], remind: null, repeat: 'none',
   };
   return at ? { ...moveStart(form, day, at.time), people: at.people } : form;
 }
@@ -119,7 +121,7 @@ export function newForm(day: Day, now: Date, at?: { time: string; people: string
 export function formFromEvent(event: CalEvent): EventForm {
   const common = {
     title: event.title, location: event.location, notes: event.notes,
-    colorId: event.colorId ?? null, people: event.people ?? [], repeat: event.repeat, allDay: event.allDay,
+    colorId: event.colorId ?? null, people: event.people ?? [], remind: event.remind ?? null, repeat: event.repeat, allDay: event.allDay,
   };
   if (event.allDay) {
     return { ...common, startDay: event.start, endDay: addDays(event.end, -1), startTime: '09:00', endTime: '10:00' };
@@ -154,6 +156,7 @@ export function toDraft(form: EventForm, timeZone: string): EventDraft {
     colorId: form.colorId, people: form.people, allDay: form.allDay, timeZone,
     start: form.allDay ? form.startDay : toDate(form.startDay, form.startTime).toISOString(),
     end: form.allDay ? addDays(form.endDay, 1) : toDate(form.endDay, form.endTime).toISOString(),
+    ...(form.remind && { remind: form.remind }),
     ...(form.repeat !== 'custom' && { repeat: form.repeat }),
   };
 }

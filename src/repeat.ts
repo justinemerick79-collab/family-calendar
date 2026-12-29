@@ -4,6 +4,7 @@ import { addDays, addMonths, dayOfMonth, format, toDate, type Day } from './date
 export const weekday = (day: Day) => toDate(day).getDay();
 const isLastDay = (day: Day) => dayOfMonth(addDays(day, 1)) === 1;
 const isLastWeek = (day: Day) => dayOfMonth(addDays(day, 7)) <= 7;
+const isEndOfFebruary = (day: Day) => day.slice(5, 7) === '02' && isLastDay(day);
 const nth = (day: Day) => Math.ceil(dayOfMonth(day) / 7);
 const NTH = ['', 'first', 'second', 'third', 'fourth'];
 
@@ -33,8 +34,9 @@ export function placesOf(day: Day): [Place, string][] {
 export function fitTo(repeat: Repeat, day: Day): { repeat: Repeat; day: Day } {
   if (!isRule(repeat)) return { repeat, day };
   if (repeat.days) return { repeat, day: nextOn(repeat.days, day) };
-  if (!repeat.on || placesOf(day).some(([place]) => place === repeat.on)) return { repeat, day };
+  if (!repeat.on || (repeat.unit === 'yearly' ? isEndOfFebruary(day) : placesOf(day).some(([place]) => place === repeat.on))) return { repeat, day };
   const { on, ...rest } = repeat;
+  if (repeat.unit === 'yearly') return { repeat: rest, day };
   // "Fifth Friday" is not in each month, so it becomes the last one. From another date, "last" becomes a plain place.
   return { repeat: { ...rest, ...(on === 'weekday' ? { on: 'last-weekday' } : on === 'last-weekday' ? { on: 'weekday' } : {}) }, day };
 }
@@ -57,7 +59,7 @@ export function repeatText(rule: RepeatRule, first: Day): string {
   const place = placesOf(first).find(([value]) => value === on)?.[1];
   const where = unit === 'weekly' ? ` on ${new Intl.ListFormat('en-US').format(days.map(dayName))}`
     : unit === 'monthly' ? ` on ${on ? 'the ' : ''}${place}`
-    : unit === 'yearly' ? ` on ${format(first, { month: 'long', day: 'numeric' })}` : '';
+    : unit === 'yearly' ? ` on ${on ? 'the last day of February' : format(first, { month: 'long', day: 'numeric' })}` : '';
   const end = until ? `, until ${format(until, { month: 'long', day: 'numeric', year: 'numeric' })}` : count ? `, ${count} time${count === 1 ? '' : 's'}` : '';
   return `Every ${every === 1 ? NAMES[unit] : `${every} ${unitName(unit, every)}`}${where}${end}`;
 }
@@ -72,7 +74,7 @@ export function datesOf(repeat: Repeat, first: Day, to: Day): Day[] {
   const fits = (day: Day, n: number) => {
     if (rule.unit === 'daily') return n % rule.every === 0;
     if (rule.unit === 'weekly') return rule.days!.includes(weekday(day)) && Math.floor((n + weekday(first)) / 7) % rule.every === 0;
-    if (rule.unit === 'yearly') return day.slice(5) === first.slice(5) && (Number(day.slice(0, 4)) - Number(first.slice(0, 4))) % rule.every === 0;
+    if (rule.unit === 'yearly') return (rule.on ? isEndOfFebruary(day) : day.slice(5) === first.slice(5)) && (Number(day.slice(0, 4)) - Number(first.slice(0, 4))) % rule.every === 0;
     return (month(day) - month(first)) % rule.every === 0 && placesOf(day).some(([value, name]) => value === rule.on && (rule.on === 'last-day' || name === place));
   };
   const last = rule.until && rule.until < to ? rule.until : to;
