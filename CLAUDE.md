@@ -27,7 +27,8 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 - Project `family-calendar-23f1b` (Firestore `nam5`), live at https://family-calendar-23f1b.web.app. The function runs as the
   project's built-in `firebase-adminsdk-fbsvc` account (`CALENDAR_SERVICE_ACCOUNT` in `functions/.env`), the one the owner
   supplied. It has wider rights than the `calendar-app` account in SETUP.md; swapping means sharing the calendar with the new one.
-- `CALENDAR_ID` in `functions/.env` picks the calendar. Use the **test calendar** until the owner approves phase 1.
+- `CALENDAR_ID` in `functions/.env` picks the calendar. It began as a test calendar and is now the family's **real one** (owner, 2026-12-28). Never add, change
+  or delete an event in it to test something: use the demo.
 
 ## Features decided
 - Color per **category**, saved as the event's Google color (up to 11). Names are editable; start with School, Work,
@@ -59,7 +60,7 @@ Notes -> `/intake` (spec, owner approves) -> build, with `/calendar-design` for 
 ## Phases: stop for the owner to test after each
 Order changed 2026-12-21: **the web app first, the wall hardware last.** The Pi and the screen arrived 2026-12-25.
 0. Setup: done and tested by the owner, 2026-12-21. (See SETUP.md.)
-1. Calendar: month and week views; add, edit and delete events. Built 2026-12-21, waiting for the owner's test.
+1. Calendar: month and week views; add, edit and delete events. Built 2026-12-21, approved by the owner 2026-12-28.
 2. Sidebar lists, offline use, automatic updates, phone home-screen app. Built 2026-12-21, waiting for the owner's test.
 3. Wall hardware: the Pi setup (start at boot, restart after a crash, dark at night) was built 2026-12-25. Still to do:
    check text size, touch, keyboard, wifi drops and several days of running on the real screen.

@@ -19,12 +19,12 @@ Steps only you can do, because they use your Google account and a card. About th
    Give it one role: **Cloud Datastore User**. Do not create a key.
 4. Copy its email. It looks like `calendar-app@YOUR-PROJECT.iam.gserviceaccount.com`.
 
-## 3. A test calendar
-1. On a computer, open Google Calendar > **Other calendars +** > Create new calendar. Name it "Family Test".
+## 3. The family calendar
+1. On a computer, open Google Calendar > **Other calendars +** > Create new calendar. Name it "Family". The name can change later, the ID stays.
 2. Open its settings > **Shared with** (specific people) > add the `calendar-app` email with **Make changes to events**.
 3. Under **Integrate calendar**, copy the **Calendar ID**.
 
-Your real family calendar gets the same sharing later, after phase 1 is approved.
+Keep the app's account in the sharing list. Without it, the app cannot read or save events.
 
 ## 4. Connect the app
 Give Claude the **project ID** and the **Calendar ID**. Claude can then fill in these files and deploy:
