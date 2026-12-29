@@ -25,7 +25,7 @@ One pixel is about 0.23 mm (110 pixels in one inch).
 
 ## Phone: 375 px is the smallest width
 
-- One column. The bottom bar has the sections. No sideways scroll.
+- One column. The bottom bar has the sections. No sideways scroll of the page. Only the names of the people scroll in their own box, when there are many.
 - The thumb reaches the lower half. Text in fields is 16 px or more, or an iPhone zooms the page.
 - Use the phone's own keyboard and date picker.
 - Keep space for the home bar: `env(safe-area-inset-bottom)`.

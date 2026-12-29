@@ -96,14 +96,12 @@ const ROWS: Record<Season, Item[]> = {
 };
 
 /** Only decoration: a screen reader does not say it, and a touch goes through it. */
-export function SeasonArt({ season, place }: { season: Season | null; place: 'title' | 'rail' }) {
+export function SeasonArt({ season }: { season: Season | null }) {
   if (!season) return null;
-  const row = ROWS[season];
-  const first = place === 'rail' ? 2 : 0;
   return (
-    <div className={`season season-${place}`} aria-hidden="true">
+    <div className="season" aria-hidden="true">
       <div>
-        {[...row.slice(first), ...row.slice(0, first)].map((item, i) => {
+        {ROWS[season].map((item, i) => {
           const [name, turn, size] = typeof item === 'string' ? [item, 0, 0.9] : item;
           return <svg key={i} className="art" viewBox="0 0 64 64" style={{ '--size': size, rotate: `${turn}deg` } as CSSProperties}>{DRAWINGS[name]}</svg>;
         })}

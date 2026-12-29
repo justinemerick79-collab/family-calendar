@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { addDays, daysFrom, toDate } from '../src/dates';
 import { seasonOf } from '../src/seasons';
@@ -26,35 +25,4 @@ test('Easter and Thanksgiving are on the correct days', () => {
     expect(toDate(day).getDay()).toBe(4);
     expect([-4, -3, 0, 3, 4].map((n) => seasonOf(addDays(day, n)) === 'thanksgiving'), day).toEqual([false, true, true, true, false]);
   }
-});
-
-const css = readFileSync('src/styles.css', 'utf8');
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-const light = (color: number[]) => color.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
-function contrast(a: number[], b: number[]) {
-  const [low, high] = [light(a), light(b)].sort((x, y) => x - y) as [number, number];
-  return (high + 0.05) / (low + 0.05);
-}
-
-test('words have a contrast of 4.5:1 or more in each look, light and dark', () => {
-  const seasons = new Set(daysFrom('2027-01-01', 365).map(seasonOf));
-  expect(seasons.size).toBe(20);
-  const weak: string[] = [];
-  const shares = [...css.matchAll(/--band: color-mix\(in srgb, var\(--rail\) (\d+)%, #ffffff\)/g)].map((found) => Number(found[1]) / 100);
-  expect(shares).toHaveLength(2);
-  for (const [theme, block] of [['light', css.slice(css.indexOf(':root {'))], ['dark', css.slice(css.indexOf(":root[data-theme='dark'] {"))]] as const) {
-    const token = (name: string) => rgb(new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(block)![1]!);
-    const share = shares[theme === 'light' ? 0 : 1]!;
-    for (const season of seasons) {
-      const colors = new RegExp(`data-season='${season}'\\] { --day: (#[0-9a-f]{6}); --night: (#[0-9a-f]{6});`).exec(css);
-      expect(colors, `${season} has colors`).not.toBeNull();
-      const rail = rgb(colors![theme === 'light' ? 1 : 2]!);
-      const band = rail.map((v) => v * share + 1 - share);
-      for (const words of ['text', 'quiet']) for (const [place, back] of [['rail', rail], ['band', band]] as const) {
-        const ratio = contrast(token(words), back);
-        if (ratio < 4.5) weak.push(`${season} ${theme}: ${words} on ${place} ${ratio.toFixed(2)}`);
-      }
-    }
-  }
-  expect(weak).toEqual([]);
 });

@@ -4,6 +4,8 @@ import { expect, test, type App } from './app';
 // The demo day is Wednesday, January 13, 2027. With &linked, Sam has hockey tonight, and Alex and Sam have soccer.
 const NOW = new Date('2027-01-13T08:00:00-08:00');
 async function openAt(app: App, options = '') {
+  // High enough that the week shows all of today, with nothing behind "+3 more".
+  if (app.isWall) await app.page.setViewportSize({ width: 3440, height: 2600 });
   await app.page.clock.setSystemTime(NOW);
   await app.page.goto(`/?demo${app.isWall ? '&wall' : ''}${options}`);
   await expect(app.page.locator('.view')).toHaveAttribute('aria-busy', 'false');

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, type CSSProperties } from 'react';
 import type { Backend } from './backend';
 import { useUnsaved } from './left';
 import { newItemId, type Person } from './lists';
@@ -35,7 +35,7 @@ const known = (people: Person[], ids: string[] = []) => people.filter((p) => ids
 
 export function Badge({ person }: { person: Person }) {
   const people = useContext(PeopleContext);
-  return <b className="badge" aria-hidden="true" style={{ background: `var(--person-${person.color})` }}>{badgeText(person, people)}</b>;
+  return <b className="badge" aria-hidden="true" style={{ '--who': `var(--person-${person.color})` } as CSSProperties}>{badgeText(person, people)}</b>;
 }
 
 /** Whose event it is, for a chip. The whole family has no badge. */

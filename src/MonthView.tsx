@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { colorOf } from './categories';
-import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, type Day } from './dates';
+import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, pastLast, type Day } from './dates';
 import { EventChip } from './EventChip';
 import { Holiday, useDayName } from './Holiday';
 import { isOut, linesOf } from './linked';
@@ -23,7 +23,7 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
   const { only } = useContext(OnlyContext);
   // An event that nobody goes to never hides another one.
   const inOrder = (day: Day) => {
-    const list = barsFirst(eventsOn(events, day));
+    const list = barsFirst(pastLast(eventsOn(events, day), now));
     return [...list.filter((e) => !isOut(e, only)), ...list.filter((e) => isOut(e, only))];
   };
   const grid = useRef<HTMLDivElement>(null);
@@ -47,10 +47,10 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
           return (
             <div key={day} className={`cell${day.startsWith(month) ? '' : ' outside'}${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => onDay(day)}>
               <div className="cell-top">
-                <Holiday day={day} where="month" />
                 <button className="day-number" aria-label={label} aria-current={day === today ? 'date' : undefined}>
                   {dayOfMonth(day)}
                 </button>
+                <Holiday day={day} where="month" />
               </div>
               <div className="chips">
                 {visible.map((e, line) => {
@@ -82,12 +82,12 @@ const isBar = (e: CalEvent) => {
 const barsFirst = (list: CalEvent[]) => [...list.filter(isBar), ...list.filter((e) => !isBar(e))];
 
 /** Heights in rem, with the space below. Keep them in step with .chips, .more and .chip.compact. */
-const heightOf = (lines: number) => 1.15 * lines + 0.25;
+const heightOf = (lines: number) => 1.15 * lines + 0.29;
 const most = (room: number) => Math.max(1, Math.floor(room / heightOf(1)));
 /** How many lines each event can use when all of them must fit. */
 const linesEach = (room: number, bars: number, others: number) => [3, 2].find((n) => bars * heightOf(1) + others * heightOf(n) <= room) ?? 1;
 
-/** The height for events in a cell, in rem. 2 px is the line between days, and 1.75rem is the day number and padding, as in .cell. */
+/** The height for events in a cell, in rem. 2 px is the line between days, and 1.5rem is the day number and padding, as in .cell. */
 function useRoom(grid: React.RefObject<HTMLDivElement | null>, rows: number) {
   const [room, setRoom] = useState(4.5);
   useEffect(() => {
@@ -95,7 +95,7 @@ function useRoom(grid: React.RefObject<HTMLDivElement | null>, rows: number) {
     if (!el) return;
     const observer = new ResizeObserver(() => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      setRoom((el.clientHeight / rows - 2) / rem - 1.75);
+      setRoom((el.clientHeight / rows - 2) / rem - 1.5);
     });
     observer.observe(el);
     return () => observer.disconnect();

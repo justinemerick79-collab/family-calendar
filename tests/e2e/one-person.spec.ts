@@ -7,6 +7,7 @@ const today = (app: App) => app.page.locator('.sidebar .cards');
 const save = (app: App) => app.sheet().getByRole('button', { name: 'Save' }).click();
 
 test('one person shows with the events of the whole family, and everyone comes back', async ({ app, page }) => {
+  if (app.isWall) await page.setViewportSize({ width: 3440, height: 2600 });
   await app.open();
   await page.getByRole('button', { name: 'Week', exact: true }).click();
   const week = page.locator('.week');

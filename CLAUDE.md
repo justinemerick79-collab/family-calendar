@@ -8,7 +8,7 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 - Phones: the owner and their wife.
 
 ## Layout
-- Rail (148px), calendar (about 2412px), sidebar (880px). The widths are `--rail-width` and `--sidebar-width` in `src/styles.css`.
+- Rail (132px), calendar (about 2372px), sidebar (840px), with 24px around and between them (owner, 2026-12-29). The widths are `--rail-width` and `--sidebar-width` in `src/styles.css`.
   The rail opens a list in the large area; the clock and today's events stay, except behind an open form panel (owner, 2026-12-25).
   A button in the title bar closes the sidebar. The clock, weather and timers then stand next to the title (owner, 2026-12-25). The choice is saved on the device (`src/useSidebar.ts`). Rail added 2026-12-22 with the redesign.
 - Big touch targets, text readable across a room, high contrast. Phones collapse to one column.
@@ -46,7 +46,9 @@ remaining events.
 - **Look (2026-12-22):** soft but bright colors. Light by day, dark at night, with a Light / Dark / Auto control on the
   touchscreen. It must not look "AI generated". The owner first picked "Bright stickers", then
   asked for a calmer redesign the same day. On 2026-12-25 the owner chose "Close to Skylight" (serif titles, coral for today, softer
-  colors), with our own icons and words. It replaces both, and is in the design skill. On the wall, Auto is light from 7 AM and dark
+  colors), with our own icons and words. It replaced both. On 2026-12-29 the owner asked for
+  a professional polish with vibrant colors, and chose "bright tint" event colors: one sans font, white cards on a tinted page, one spacing system. This is the look now, and is in the design skill.
+  It is built in two steps: the calendar, title bar, sidebar and menu first, then the lists, forms and settings. On the wall, Auto is light from 7 AM and dark
   from 7 PM; other devices follow their own setting.
 
 ## How we work
@@ -97,10 +99,11 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   change both together. Only a page opened with `?wall=pi` sends them: in any other browser this brings up a permission question.
   `wall-calendar` turns that question off (`LocalNetworkAccessChecks`), so its browser must never open another site.
 - The look is a setting on the device (`src/theme.ts`). `index.html` repeats its rules to prevent a white flash: change both together.
-  All colors are tokens in `src/styles.css`. A component never asks which look is on.
+  All colors are tokens in `src/styles.css`, and `tests/colors.test.ts` measures their contrast. A component never asks which look is on.
 - Google stores all-day end dates as the day after; forms use the last day. Only `src/dates.ts` converts.
 - Editing a whole series moves its first date by as many days as the tapped occurrence moved (`toSeriesForm`). The repeat
   rule is sent only when it must change, so patterns the app does not understand are never overwritten.
+- In a month cell or a week box that is too full, what is over is the first to go behind "+3 more" (`pastLast`). The week measures its cards for this (`Cards` in `src/WeekView.tsx`).
 - The week view loads 14 days and "Today" loads 7, so that there is a copy for the days after midnight if the wifi is out. `fromOtherRanges` in
   `src/savedEvents.ts` puts a range together from other copies. If one day is missing it shows nothing, because an empty day means a free day.
 - The day view (owner, 2026-12-25) has the hours, one column for the family and one for each person. `src/dayGrid.ts` (pure) says which column and which
@@ -188,8 +191,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   stays when it moves. A calendar with new IDs at each reading (`byTime`) uses the title and time. For one that is empty, this is null, and the function checks it at the first event.
 - `node-ical` takes UTC for a time with no zone and for a zone name that it does not know. `readLinkedCalendar` gives both the right zone first, and adds the extra dates (RDATE), which it does not read: keep its tests when you update the package.
 - The look of the season (owner, 2026-12-25): `src/seasons.ts` (pure) says which look a day has, from the date only. `src/Season.tsx` has our own drawings, and
-  `src/styles.css` two colors for each look: the rail by day and by night. Only the rail, the title bar and the clock change. The drawings use only free space
-  in the title, so they never move a button or take an event line. On or Off is a choice of each device (`src/useSeason.ts`).
+  `src/styles.css` two colors for each look: by day and by night. Only the page around the cards changes. The drawings are only in the free space of the rail
+  (owner, 2026-12-29), so they never move a button. Phones have only the color. On or Off is a choice of each device (`src/useSeason.ts`).
 - The sidebar is only for today (owner, 2026-12-28): no lists and no tabs. One line, "3 tasks left today" (`src/tasks.ts`, pure), opens Tasks. It counts what Tasks shows. "Coming up" stands under it, with three lines at most. On the wall an event there is one line, without its place.
 - The week for chores and stars starts on **Monday**. The month starts on Sunday, and the week view with today.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a

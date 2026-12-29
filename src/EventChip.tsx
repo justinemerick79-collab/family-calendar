@@ -14,22 +14,25 @@ interface Props {
   compact?: { runsIn: boolean; runsOn: boolean; named: boolean; lines: number };
   /** For a day with hours: its place and size. */
   block?: CSSProperties;
+  /** It keeps its place, but nobody sees it. */
+  noRoom?: boolean;
   /** In the column of one person, a badge says nothing new. */
   column?: Person | null;
 }
 
 /** An event, always in the same words: what, when, where, and whose. */
-export function EventChip({ event, now, onClick, compact, block, column }: Props) {
+export function EventChip({ event, now, onClick, compact, block, noRoom, column }: Props) {
   const { only } = useContext(OnlyContext);
   const people = column ? [] : goingOf(event);
   const out = isOut(event, column ?? only);
   const past = isPast(event, now);
-  const name = ['chip', compact && 'compact', block && 'block', compact?.runsIn && 'runs-in', compact?.runsOn && 'runs-on', past && 'past', out && 'out'].filter(Boolean).join(' ');
+  const name = ['chip', compact && 'compact', block && 'block', compact?.runsIn && 'runs-in', compact?.runsOn && 'runs-on', past && 'past', out && 'out', noRoom && 'no-room'].filter(Boolean).join(' ');
+  const { fill, word } = colorOf(event.colorId);
   const start = event.allDay ? null : toTime(new Date(event.start));
   return (
     <button
       className={name}
-      style={{ '--fill': colorOf(event.colorId).fill, ...(compact && { '--lines': compact.lines }), ...block } as CSSProperties}
+      style={{ '--fill': fill, '--word': word, ...(compact && { '--lines': compact.lines }), ...block } as CSSProperties}
       onClick={(e) => {
         e.stopPropagation();
         onClick();

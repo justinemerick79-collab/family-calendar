@@ -6,7 +6,7 @@ async function openAt(app: App, day: string, options = '') {
   await expect(app.page.locator('.view')).toHaveAttribute('aria-busy', 'false');
 }
 const html = (app: App) => app.page.locator('html');
-const art = (app: App) => app.page.locator('.season-title svg').first();
+const art = (app: App) => app.page.locator('.season svg').first();
 async function choose(app: App, group: string, name: string) {
   await app.page.getByRole('button', { name: 'Settings' }).click();
   await app.sheet().getByRole('group', { name: group }).getByRole('button', { name, exact: true }).click();
@@ -20,7 +20,8 @@ test('the look follows the date, also with no holiday named', async ({ app, page
   await choose(app, 'US holidays', 'Public only');
   await expect(page.locator('.day-number[aria-label$="Halloween"]')).toHaveCount(0);
   await expect(html(app)).toHaveAttribute('data-season', 'halloween');
-  await expect(art(app)).toBeVisible();
+  // Phones have only the colors.
+  await (app.isWall ? expect(art(app)).toBeVisible() : expect(art(app)).toBeHidden());
 });
 
 test('the look changes at midnight by itself', async ({ app, page }) => {
@@ -33,14 +34,14 @@ test('the look changes at midnight by itself', async ({ app, page }) => {
 
 test('Settings turns the look off, and the app is plain again', async ({ app, page }) => {
   await openAt(app, '2027-12-22');
-  const colors = () => page.evaluate(() => ['.rail', '.toolbar', '.now-part'].map((part) => getComputedStyle(document.querySelector(part)!).backgroundColor));
-  const plain = ['rgb(233, 241, 247)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'];
-  for (const [i, color] of (await colors()).entries()) expect(color).not.toBe(plain[i]);
+  const color = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const plain = 'rgb(238, 243, 248)';
+  expect(await color()).not.toBe(plain);
   await choose(app, 'Seasonal look', 'Off');
   await expect(page.locator('.season')).toHaveCount(0);
   await openAt(app, '2027-12-22');
   await expect(html(app)).not.toHaveAttribute('data-season');
-  expect(await colors()).toEqual(plain);
+  expect(await color()).toBe(plain);
   await choose(app, 'Seasonal look', 'On');
   await expect(html(app)).toHaveAttribute('data-season', 'christmas');
 });

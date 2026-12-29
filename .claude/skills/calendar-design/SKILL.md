@@ -20,7 +20,7 @@ The structure started from the owner's `pwhl-ui-design` skill. Ideas about gener
 | `references/calendar-patterns.md` | You build or change a month, week, day, event, form, repeat or list |
 | `references/wall-and-phone.md` | Always for layout. Sizes, reach, reading distance, themes, offline |
 
-Read `CLAUDE.md` too. Its layout decisions (two regions, 880 px sidebar, high contrast) are the owner's. Do not change them without asking.
+Read `CLAUDE.md` too. Its layout decisions (the regions and their widths, high contrast) are the owner's. Do not change them without asking.
 
 ## Process
 

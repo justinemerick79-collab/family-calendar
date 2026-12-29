@@ -85,7 +85,7 @@ export function DayView({ day, today, now, events = [], onEvent, onAdd, asked }:
         )}
       </div>
       <div className="day-row day-hours" ref={hours}>
-        {HOURS.map((h) => <span key={h} className="hour" style={{ top: `${(h / 24) * 100}%` }}>{formatTime(`${h}:00`)}</span>)}
+        {HOURS.filter((h) => !isToday || !isUnderNow(h, minutesOf(now))).map((h) => <span key={h} className="hour" style={{ top: `${(h / 24) * 100}%` }}>{formatTime(`${h}:00`)}</span>)}
         {columns.map(({ person }, i) => (
           <div
             key={person?.id ?? ''}
@@ -115,6 +115,9 @@ export function DayView({ day, today, now, events = [], onEvent, onAdd, asked }:
     </div>
   );
 }
+
+/** The mark for now would stand on the words of this hour. In minutes: half its height, and that and the height of the words. */
+const isUnderNow = (hour: number, now: number) => now > hour * 60 - 12 && now < hour * 60 + 34;
 
 function useWidth(box: React.RefObject<HTMLElement | null>) {
   const [width, setWidth] = useState(Infinity);

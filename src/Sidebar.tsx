@@ -34,8 +34,8 @@ interface Props {
 const Clock = ({ now }: { now: Date }) => <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>;
 
 /** What stays of the sidebar while it is closed. It stands next to the title. */
-export const NowBar = ({ now, weather, timer, children }: Pick<Props, 'now' | 'weather' | 'timer'> & { children: ReactNode }) => (
-  <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} />{timer}{children}</div>
+export const NowBar = ({ now, weather, timer }: Pick<Props, 'now' | 'weather' | 'timer'>) => (
+  <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} />{timer}</div>
 );
 
 /** Clock, weather, the timer while it runs, and today: the dinner, the events and how many tasks are left. */
@@ -55,6 +55,7 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
           <Weather weather={weather} now={now} />
         </div>
         {timer}
+        <section className="side-card">
         <div className="today-head">
           <h2>Today{only && ` for ${only.name}`}</h2>
           {todays.length > 0 && <span className="quiet">{eventCount(todays.length)}</span>}
@@ -67,6 +68,7 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
           {events && todays.length === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
         <TasksLine backend={backend} today={today} onOpen={onTasks} />
+        </section>
         {coming}
       </div>
       {list && <div className="lists-part">{list}</div>}

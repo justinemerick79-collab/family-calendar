@@ -22,7 +22,7 @@ export function ComingUp({ coming, today, onEvent }: { coming: ComingEvents; tod
     <>
       {coming.error && <p className="banner" role="alert">Coming up: {coming.error}</p>}
       {all.length > 0 && (
-        <section className="coming" aria-label="Coming up">
+        <section className="side-card coming" aria-label="Coming up">
           <h2>Coming up</h2>
           {lines(all.slice(0, LINES))}
           {more > 0 && <button className="coming-line" onClick={() => setIsOpen(true)}>{more} more</button>}

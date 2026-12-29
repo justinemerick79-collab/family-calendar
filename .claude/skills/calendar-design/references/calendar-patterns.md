@@ -47,7 +47,7 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - **Two rows of four boxes,** so that a title has room. The first box is today (owner, 2026-12-25). The eighth box shows the dates of the next seven days and goes there. Phones do not have it.
 - Each box has the day, the number of events, then the cards. An empty day stays empty: that is an answer.
 - A tap on the date opens the day. **A tap on an empty place adds an event on that day.** With no connection it opens the day, because events cannot change.
-- The time and the place share one line. About five cards fit in a box on the wall. A longer day scrolls, and the number of events says that there is more.
+- The time and the place share one line. About four cards fit in a box on the wall. A longer day ends in "+3 more", which opens the day. No card is cut.
 - Cards in time order, not a grid of hours. A family has few events, and an hour grid is mostly empty. The day view has the hours.
 - Two events at the same time stand one after the other. If a clash matters, say it in words.
 
@@ -72,7 +72,7 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - A card: title, then the time range and the place on one line. "All day" replaces the time.
 - Badges sit at the right.
 - **All-day and multi-day events come first** in a day. A month joins them in one bar; the week repeats the card.
-- A past event is quiet and still readable. It leaves the sidebar, but not the month or week.
+- A past event is quiet and still readable. It leaves the sidebar, but not the month or week. In a full day it goes behind "+3 more" first.
 - A linked event that nobody goes to is quiet too, with a line through its title. It leaves "Today" and the counts, and is last in a month cell. One button for each person says "Alex is going" or "Alex is not going".
 
 ## Now and next

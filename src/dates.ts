@@ -75,6 +75,8 @@ export function eventsOn(events: CalEvent[], day: Day): CalEvent[] {
 }
 
 export const isPast = (event: CalEvent, now: Date) => (event.allDay ? eventDays(event).last < toDay(now) : new Date(event.end) <= now);
+/** For a day that can be too full: what is over is the first to go behind "+3 more". */
+export const pastLast = (list: CalEvent[], now: Date) => [...list.filter((e) => !isPast(e, now)), ...list.filter((e) => isPast(e, now))];
 
 /** "4:30p": for a narrow day of the month. */
 export const shortTime = (time: string) => formatTime(time).replace(/ ([AP])M/, (_, half: string) => half.toLowerCase());

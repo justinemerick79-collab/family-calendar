@@ -183,8 +183,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     />
   );
   const timer = <Timer open={timerOpen} onOpen={setTimerOpen} />;
-  const art = <SeasonArt season={season.season} place="title" />;
-  const nowBar = sidebar.closed && <NowBar now={now} weather={weather} timer={timer}>{art}</NowBar>;
+  const nowBar = sidebar.closed && <NowBar now={now} weather={weather} timer={timer} />;
   const sidebarButton = sidebar.wide && <button className="icon" onClick={sidebar.toggle} aria-label={sidebar.closed ? 'Show sidebar' : 'Hide sidebar'}><SidebarIcon /></button>;
   const dinnerProblem = dinners.error || recipes.error;
   const dinnerError = dinnerProblem && <p className="banner" role="alert">Dinner: {dinnerProblem}</p>;
@@ -199,7 +198,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           {PLACES.map(([name, label, PlaceIcon]) => (
             <button key={name} aria-pressed={name === (section === 'lists' ? list : section)} onClick={() => go(name)}><PlaceIcon />{label}</button>
           ))}
-          <SeasonArt season={season.season} place="rail" />
+          <SeasonArt season={season.season} />
           <div className="rail-tools">
             <button onClick={() => setTimerOpen('new')}><TimerIcon />Timer</button>
             <button onClick={toggle} aria-label={look === 'dark' ? 'Use light look' : 'Use dark look'}>{look === 'dark' ? <><SunIcon />Light</> : <><MoonIcon />Dark</>}</button>
@@ -208,7 +207,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         </nav>
         {large ? <main className="calendar board">
           <header className="toolbar">
-            <h1>{PLACES.find(([name]) => name === list)![1]}{!nowBar && art}</h1>
+            <h1>{PLACES.find(([name]) => name === list)![1]}</h1>
             {nowBar}
             {list === 'chores' && <PersonPicker />}
             {sidebarButton}
@@ -216,7 +215,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           {openList}
         </main> : section === 'dinner' ? <main className="calendar board">
           <header className="toolbar">
-            <h1>Dinner{!nowBar && art}</h1>
+            <h1>Dinner</h1>
             {nowBar}
             <button onClick={() => setOpen({ kind: 'meals' })}>All meals</button>
             {sidebarButton}
@@ -225,14 +224,15 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           <DinnerPlan plan={dinners} recipes={recipes} today={today} onDay={onDinner} />
         </main> : <main className="calendar">
           <header className="toolbar" data-view={view}>
-            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : view === 'day' ? (sidebar.wide ? longDay(anchor) : format(anchor, { weekday: 'short', month: 'long', day: 'numeric' })) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}{!nowBar && art}</h1>
+            {/* Before the title: after it, the arrows would move with the length of the month. */}
+            <div className="group">
+              <button onClick={() => move(-1)} aria-label={`Previous ${view}`}>‹</button>
+              <button onClick={() => { setPicked(null); setAsked(asked + 1); }}>Today</button>
+              <button onClick={() => move(1)} aria-label={`Next ${view}`}>›</button>
+            </div>
+            <h1>{view === 'month' ? format(anchor, { month: 'long', year: 'numeric' }) : view === 'day' ? (sidebar.wide ? longDay(anchor) : format(anchor, { weekday: 'short', month: 'long', day: 'numeric' })) : `${weekRange(days)}, ${days.at(-1)!.slice(0, 4)}`}</h1>
             {nowBar}
             <PersonPicker />
-            <div className="group">
-              <button className="icon" onClick={() => move(-1)} aria-label={`Previous ${view}`}>‹</button>
-              <button onClick={() => { setPicked(null); setAsked(asked + 1); }}>Today</button>
-              <button className="icon" onClick={() => move(1)} aria-label={`Next ${view}`}>›</button>
-            </div>
             <div className="group segmented" role="group" aria-label="View">
               {VIEWS.map(([value, label]) => <button key={value} aria-pressed={view === value} onClick={() => show(value)}>{label}</button>)}
             </div>
