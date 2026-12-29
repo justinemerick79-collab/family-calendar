@@ -39,8 +39,8 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 The week view starts with today, and goes on by seven days (owner, 2026-12-25). The month starts on Sunday.
 
 Assumptions shown to the owner and not corrected: 12-hour times; the wall stays signed in as one
-of the two accounts, with no PIN; the sidebar shows a clock, today's
-remaining events and one list at a time.
+of the two accounts, with no PIN; the sidebar shows a clock and today's
+remaining events.
 
 - **Look (2026-12-22):** soft but bright colors. Light by day, dark at night, with a Light / Dark / Auto control on the
   touchscreen. It must not look "AI generated". The owner first picked "Bright stickers", then
@@ -181,7 +181,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The look of the season (owner, 2026-12-25): `src/seasons.ts` (pure) says which look a day has, from the date only. `src/Season.tsx` has our own drawings, and
   `src/styles.css` two colors for each look: the rail by day and by night. Only the rail, the title bar and the clock change. The drawings use only free space
   in the title, so they never move a button or take an event line. On or Off is a choice of each device (`src/useSeason.ts`).
-- "Today" is as tall as its content, up to two thirds of the sidebar. On the wall an event there is one line, without its place.
+- The sidebar is only for today (owner, 2026-12-28): no lists and no tabs. One line, "3 tasks left today" (`src/tasks.ts`, pure), opens Tasks. It counts what Tasks shows. On the wall an event there is one line, without its place.
 - The week for chores and stars starts on **Monday**. The month starts on Sunday, and the week view with today.
 - A missing file in `/assets/` must be an error, not the page, and nothing is stored for a year: for some seconds after a deploy, a
   server can have the new page without its files. `tests/hosting.test.ts` checks this.

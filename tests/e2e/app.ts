@@ -12,10 +12,8 @@ export class App {
     await expect(this.page.locator('.view')).toHaveAttribute('aria-busy', 'false');
   }
 
-  /** Phones show one part at a time, from the bottom bar. The wall has tabs in the sidebar. */
   async openList(name: 'Groceries' | 'Tasks' | 'Notes') {
-    const place = this.isWall ? this.page.getByRole('group', { name: 'Lists' }) : this.page.getByRole('navigation', { name: 'Sections' });
-    await place.getByRole('button', { name }).click();
+    await this.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
   }
 
   sheet = () => this.page.getByRole('dialog');

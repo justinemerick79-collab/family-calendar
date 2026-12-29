@@ -133,8 +133,9 @@ const lists: { [N in ListName]: Lists[N][] } = {
   recipeDrafts: [],
   notes: [{ id: 'n1', text: 'Wifi for guests is on the fridge.\nSpare key: ask next door.', updatedAt: 1 }],
 };
-const watchers = new Map<ListName, (items: never[]) => void>();
-const announce = (name: ListName) => watchers.get(name)?.([...lists[name]] as never[]);
+// Two parts of the screen can watch the same list, as with Firestore.
+const watchers = new Set<{ name: ListName; onChange: (items: never[]) => void }>();
+const announce = (name: ListName) => watchers.forEach((w) => w.name === name && w.onChange([...lists[name]] as never[]));
 
 const earlier = (id: string, choreId: string, day: Day, text: string, state: ChoreRecord['state'] = 'done'): ChoreRecord =>
   ({ id, choreId, person: 'alex', by: ['alex'], due: day, doneOn: day, state, stars: 1, text, at: toDate(day).getTime() });
@@ -144,7 +145,8 @@ log.push({ ...routineRecord(lists.routines[0]!, 'alex', today), at: 0, checked: 
 const dinnerOn = (n: number, mealId: string, name: string): Dinner => ({ id: addDays(today, n), day: addDays(today, n), mealId, name });
 let dinners = [dinnerOn(-1, 'm3', 'Chicken and rice'), dinnerOn(0, 'm1', 'Tacos'), dinnerOn(2, 'm2', 'Pizza'), dinnerOn(3, '', 'Leftovers')];
 let notifyDinners: ((dinners: Dinner[]) => void) | undefined;
-let notifyLog: ((records: ChoreRecord[]) => void) | undefined;
+const logWatchers = new Set<(records: ChoreRecord[]) => void>();
+const notifyLog = (records: ChoreRecord[]) => logWatchers.forEach((onChange) => onChange(records));
 function finish(id: string, change: (finishedBy: Record<string, Day>) => void) {
   lists.chores = lists.chores.map((c) => {
     if (c.id !== id) return c;
@@ -232,13 +234,13 @@ const SOCCER: LinkedAnswer = { isCut: false, byTime: false, events: [game('s1', 
 
 export const demo: Backend = {
   watchChoreLog(_since, onChange) {
-    notifyLog = onChange;
+    logWatchers.add(onChange);
     onChange(log);
-    return () => (notifyLog = undefined);
+    return () => void logWatchers.delete(onChange);
   },
   async saveRecord(record, once) {
     log = [...log.filter((r) => r.id !== record.id), record];
-    notifyLog?.(log);
+    notifyLog(log);
     if (once) finish(record.choreId, (by) => (by[record.person] = record.doneOn));
   },
   async saveSteps(record, steps) {
@@ -248,17 +250,18 @@ export const demo: Backend = {
       else delete checked[step];
     }
     log = [...log.filter((r) => r.id !== record.id), { ...record, checked }];
-    notifyLog?.(log);
+    notifyLog(log);
   },
   async removeRecord({ id, person, choreId }, once) {
     log = log.filter((r) => r.id !== id);
-    notifyLog?.(log);
+    notifyLog(log);
     if (once) finish(choreId, (by) => delete by[person]);
   },
   watchList(name, onChange) {
-    watchers.set(name, onChange as (items: never[]) => void);
+    const watcher = { name, onChange: onChange as (items: never[]) => void };
+    watchers.add(watcher);
     announce(name);
-    return () => watchers.delete(name);
+    return () => void watchers.delete(watcher);
   },
   async addItem(name, item) {
     // As in Firestore, the same ID writes over the old one.

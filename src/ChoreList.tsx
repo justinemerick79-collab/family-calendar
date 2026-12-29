@@ -1,10 +1,10 @@
-import { Activity, useContext, useEffect, useState } from 'react';
+import { Activity, useContext, useState } from 'react';
 import type { Backend } from './backend';
 import { AllTasks } from './AllTasks';
 import { ANYONE, checksOf, choreWeek, inOrder, isOff, offRecord, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
 import { ChoreGroup } from './ChoreGroup';
 import { ChoreSheet } from './ChoreSheet';
-import { addDays, toDay, type Day } from './dates';
+import { addDays, toDay } from './dates';
 import { newItemId, type Person } from './lists';
 import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
 import { isNow, partName, renewed, routineRecord, routinesFor, type Routine, type RoutineTurn } from './routines';
@@ -12,6 +12,7 @@ import { RoutineSheet } from './RoutineSheet';
 import { Sheet } from './Sheet';
 import { goalFor, rewardOwed, type Goal } from './stars';
 import { rewardRecord, StarRow, StarSheet } from './StarSheet';
+import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
 import { useTemporary } from './useTemporary';
 import { SchoolContext } from './useSchools';
@@ -35,8 +36,7 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
   const goals = goalList.items ?? NO_GOALS;
   const today = toDay(now);
   const week = choreWeek(today);
-  // Last week too, because a chore from then can still be overdue.
-  const { records, logError } = useChoreLog(backend, addDays(week, -7));
+  const { records, logError } = useChoreLog(backend, today);
   const [editing, setEditing] = useState<{ chore: Chore | null; turn?: Turn } | { routine: Routine | null } | null>(null);
   const [asking, setAsking] = useState<Turn | null>(null);
   const [starsOf, setStarsOf] = useState<string | null>(null);
@@ -248,13 +248,6 @@ export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
       )}
     </section>
   );
-}
-
-function useChoreLog(backend: Backend, since: Day) {
-  const [records, setRecords] = useState<ChoreRecord[]>();
-  const [logError, setLogError] = useState('');
-  useEffect(() => backend.watchChoreLog(since, setRecords, setLogError), [backend, since]);
-  return { records, logError };
 }
 
 function WhoDidIt({ text, onClose, onChoose }: { text: string; onClose: () => void; onChoose: (person: string) => void }) {

@@ -77,7 +77,7 @@ test('a town that is not saved says so', async ({ app, page }) => {
   await expect(part.getByRole('alert')).toContainText('Not saved.');
 });
 
-test('all of a full day shows on the wall, and the list keeps its third', async ({ app, page }) => {
+test('all of a full day shows on the wall, with a timer too', async ({ app, page }) => {
   await app.open();
   const today = page.locator('.today-part');
   await expect(today.locator('.chip')).toHaveCount(6);
@@ -85,22 +85,19 @@ test('all of a full day shows on the wall, and the list keeps its third', async 
   await expect(weather(app)).toContainText('42°');
   if (!app.isWall) return;
   expect(await today.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
-  const third = page.viewportSize()!.height / 3;
-  expect((await page.locator('.lists-part').boundingBox())!.height).toBeGreaterThanOrEqual(third - 1);
   await page.getByRole('button', { name: 'Timer' }).click();
   await page.getByRole('button', { name: 'Start 15 minutes' }).click();
   await expect(page.locator('.timer-small')).toBeVisible();
-  expect((await page.locator('.lists-part').boundingBox())!.height).toBeGreaterThanOrEqual(third - 1);
+  expect(await today.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
 });
 
-test('on an empty day the list has most of the sidebar', async ({ app, page }) => {
+test('late in the evening, Today says that nothing else comes', async ({ app, page }) => {
   await app.open();
   await expect(page.locator('.today-part .chip')).toHaveCount(6);
   await page.clock.setSystemTime(Date.parse('2027-01-13T23:30:00-08:00'));
   await page.clock.runFor(6000);
   await expect(page.locator('.today-part')).toContainText('Nothing else today.');
   await expect(page.locator('.today-head')).not.toContainText('event');
-  if (app.isWall) expect((await page.locator('.lists-part').boundingBox())!.height).toBeGreaterThan(page.viewportSize()!.height / 2);
 });
 
 test('the widest clock and the longest weather have room next to each other on the wall', async ({ app, page }) => {

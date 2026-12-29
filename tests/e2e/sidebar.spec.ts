@@ -55,3 +55,29 @@ test('on a laptop the title bar has no part outside the screen, with the sidebar
   await page.getByRole('button', { name: 'Hide sidebar' }).click();
   expect(await extra()).toBeLessThanOrEqual(0);
 });
+
+test('the menu has the order of the owner, and the sidebar is only for today', async ({ app, page }) => {
+  await app.open();
+  const places = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
+  expect((await places.allTextContents()).slice(0, 5)).toEqual(['Calendar', 'Tasks', 'Dinner', 'Groceries', 'Notes']);
+  if (app.isWall) await expect(page.locator('.lists-part')).toHaveCount(0);
+  await app.openList('Groceries');
+  await expect(page.getByRole('region', { name: 'Groceries' })).toHaveCount(1);
+  if (app.isWall) await expect(page.locator('.sidebar .chip')).toHaveCount(6);
+});
+
+test('the line under today says how many tasks are left, and opens them', async ({ app, page }) => {
+  await app.open();
+  const line = page.locator('.tasks-line');
+  const left = async () => parseInt((await line.textContent())!, 10);
+  await expect(line).toHaveText(/^\d+ tasks left today$/);
+  const before = await left();
+  await line.click();
+  const cat = page.getByRole('checkbox', { name: /Feed the cat/ });
+  await cat.click();
+  await expect(cat).toBeInViewport();
+  if (!app.isWall) await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Calendar' }).click();
+  await expect.poll(left).toBe(before - 1);
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Sam' }).click();
+  expect(await left()).toBeLessThan(before - 1);
+});

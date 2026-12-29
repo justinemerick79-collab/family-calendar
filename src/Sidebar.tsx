@@ -2,27 +2,30 @@ import { useContext, type ReactNode } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DinnerLine } from './DinnerPlan';
-import { eventCount, eventsOn, longDay, toDay } from './dates';
+import { eventCount, eventsOn, longDay, toDay, type Day } from './dates';
 import { EventChip } from './EventChip';
 import { Holiday } from './Holiday';
-import { OnlyContext, PersonPicker } from './People';
+import { ChoresIcon } from './Icons';
+import { readChore } from './chores';
+import { OnlyContext, PeopleContext, PersonPicker } from './People';
 import { SharedList } from './SharedList';
+import { countTasks, tasksText } from './tasks';
+import { useChoreLog } from './useChoreLog';
+import { useList } from './useList';
+import { SchoolContext } from './useSchools';
 import type { ListName } from './lists';
 import type { Dinners } from './useDinners';
 import type { FamilyWeather } from './useWeather';
 import { Weather } from './Weather';
-
-export const LISTS = [['grocery', 'Groceries'], ['chores', 'Tasks'], ['notes', 'Notes']] as const;
 
 interface Props {
   backend: Backend;
   now: Date;
   events: CalEvent[] | undefined;
   onEvent: (e: CalEvent) => void;
-  list: ListName;
-  onList: (list: ListName) => void;
-  /** False while the same list is open in the large area. */
-  showList: boolean;
+  onTasks: () => void;
+  /** Only on phones, where a list stands below. Other screens show it in the large area. */
+  list: ListName | null;
   timer: ReactNode;
   weather: FamilyWeather;
   dinners: Dinners;
@@ -36,8 +39,8 @@ export const NowBar = ({ now, weather, timer, children }: Pick<Props, 'now' | 'w
   <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} />{timer}{children}</div>
 );
 
-/** Clock, weather, the timer while it runs, today's dinner and events and, next to the calendar, one shared list at a time. */
-export function Sidebar({ backend, now, events, onEvent, list, onList, showList, timer, weather, dinners, onDinner }: Props) {
+/** Clock, weather, the timer while it runs, and today: the dinner, the events and how many tasks are left. */
+export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, weather, dinners, onDinner }: Props) {
   const { only } = useContext(OnlyContext);
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
@@ -64,16 +67,25 @@ export function Sidebar({ backend, now, events, onEvent, list, onList, showList,
           ))}
           {events && todays.length === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
+        <TasksLine backend={backend} today={today} onOpen={onTasks} />
       </div>
-      {showList && <div className="lists-part">
-        <div className="tabs" role="group" aria-label="Lists">
-          {LISTS.map(([name, label]) => (
-            <button key={name} aria-pressed={list === name} onClick={() => onList(name)}>{label}</button>
-          ))}
-        </div>
-        {list === 'chores' && <div className="phone-only"><PersonPicker /></div>}
+      {list && <div className="lists-part">
+        {list === 'chores' && <PersonPicker />}
         <SharedList backend={backend} now={now} list={list} />
       </div>}
     </aside>
   );
+}
+
+/** A look at the tasks from the calendar. Nothing can be checked here. */
+function TasksLine({ backend, today, onOpen }: { backend: Backend; today: Day; onOpen: () => void }) {
+  const people = useContext(PeopleContext);
+  const { only } = useContext(OnlyContext);
+  const { hasSchool } = useContext(SchoolContext);
+  const { items: chores } = useList(backend, 'chores');
+  const { items: routines } = useList(backend, 'routines');
+  const { records } = useChoreLog(backend, today);
+  if (!chores || !routines || !records) return null;
+  const text = tasksText(countTasks({ chores: chores.map((c) => readChore(c, people)), routines, people, log: new Map(records.map((r) => [r.id, r])), hasSchool }, only, today));
+  return text && <button className="tasks-line" onClick={onOpen}><ChoresIcon />{text}</button>;
 }

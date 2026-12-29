@@ -17,7 +17,7 @@ import { SeasonArt } from './Season';
 import { SettingsSheet } from './SettingsSheet';
 import type { ListName, Person } from './lists';
 import { SharedList } from './SharedList';
-import { LISTS, NowBar, Sidebar } from './Sidebar';
+import { NowBar, Sidebar } from './Sidebar';
 import { useLook } from './theme';
 import { Timer, type TimerOpen } from './Timer';
 import { useDinners } from './useDinners';
@@ -42,7 +42,8 @@ type View = 'day' | 'week' | 'month';
 const VIEWS: [View, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
 
 const NOBODY: Person[] = [];
-const LIST_ICONS = { grocery: GroceriesIcon, chores: ChoresIcon, notes: NotesIcon };
+/** The menu, in the owner's order (2026-12-28). */
+const PLACES = [['calendar', 'Calendar', CalendarIcon], ['chores', 'Tasks', ChoresIcon], ['dinner', 'Dinner', DinnerIcon], ['grocery', 'Groceries', GroceriesIcon], ['notes', 'Notes', NotesIcon]] as const;
 /** The wall goes back to the calendar of everyone after this long without a touch. */
 const BACK_MS = 3 * 60_000;
 /** Food can be in the oven for a long time between two steps. */
@@ -60,7 +61,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [timerOpen, setTimerOpen] = useState<TimerOpen>(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [list, setList] = useState<ListName>('grocery');
-  // Phones show one part at a time. Bigger screens always show the sidebar, next to the calendar, the dinners or one large list.
+  // Phones show one part at a time. Bigger screens show today in the sidebar, next to the calendar, the dinners or one large list.
   const [section, setSection] = useState<'calendar' | 'dinner' | 'lists'>('calendar');
   const { items: people = NOBODY } = useList(backend, 'people');
   const [onlyId, setOnlyId] = useState<string | null>(null);
@@ -112,6 +113,15 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     setView(next);
   };
   const swipe = useSwipe(move);
+  const go = (place: (typeof PLACES)[number][0]) => {
+    if (place === 'calendar' || place === 'dinner') setSection(place);
+    else {
+      setSection('lists');
+      setList(place);
+    }
+    // On a phone the page is one long column, and the next place starts at its top.
+    scrollTo(0, 0);
+  };
   const close = () => setOpen(null);
   const changed = (forPeople?: string[]) => {
     close();
@@ -143,23 +153,9 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     <SchoolContext value={schools.days}>
       <div className={`layout${sidebar.closed ? ' no-sidebar' : ''}`} data-section={section}>
         <nav className="rail" aria-label="Sections">
-          <button aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}><CalendarIcon />Calendar</button>
-          <button aria-pressed={section === 'dinner'} onClick={() => setSection('dinner')}><DinnerIcon />Dinner</button>
-          {LISTS.map(([name, label]) => {
-            const ListIcon = LIST_ICONS[name];
-            return (
-              <button
-                key={name}
-                aria-pressed={section === 'lists' && list === name}
-                onClick={() => {
-                  setSection('lists');
-                  setList(name);
-                }}
-              >
-                <ListIcon />{label}
-              </button>
-            );
-          })}
+          {PLACES.map(([name, label, PlaceIcon]) => (
+            <button key={name} aria-pressed={name === (section === 'lists' ? list : section)} onClick={() => go(name)}><PlaceIcon />{label}</button>
+          ))}
           <SeasonArt season={season.season} place="rail" />
           <div className="rail-tools">
             <button onClick={() => setTimerOpen('new')}><TimerIcon />Timer</button>
@@ -169,7 +165,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         </nav>
         {large ? <main className="calendar board">
           <header className="toolbar">
-            <h1>{LISTS.find(([name]) => name === list)![1]}{!nowBar && art}</h1>
+            <h1>{PLACES.find(([name]) => name === list)![1]}{!nowBar && art}</h1>
             {nowBar}
             {list === 'chores' && <PersonPicker />}
             {sidebarButton}
@@ -224,7 +220,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
+        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={sidebar.wide ? null : list} onTasks={() => go('chores')} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />

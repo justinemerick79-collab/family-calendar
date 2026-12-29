@@ -95,11 +95,11 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 ## Navigation (`FamilyCalendar.tsx`)
 
 - The rail has the places at the top and the tools (Timer, look, Settings) at the bottom. On a phone it is the bottom bar, and the tools are next to "+ Add".
-- "Today" has up to two thirds of the sidebar, and the list has the rest. On the wall, an event in "Today" is one line: title, badges, time.
+- The order is Calendar, Tasks, Dinner, Groceries, Notes. The sidebar is only for today, with no list (owner, 2026-12-28). Its last line, "3 tasks left today", opens Tasks. On the wall, an event in "Today" is one line: title, badges, time.
   Its place shows after a tap (owner, 2026-12-25). Six events and the dinner fit with no scroll.
 - The last button of the title bar closes and opens the sidebar (wall and laptop). It is always in the same bar. While the sidebar is closed, the clock,
   the weather and the timers stand next to the title. Today's list and the dinner do not show there. The wall never opens the sidebar by itself.
-- A list from the rail takes the place of the calendar. The clock and "Today" stay. The sidebar also has the lists, for a quick look.
+- A list from the rail takes the place of the calendar. The clock and "Today" stay.
 - The wall goes back to the calendar after 3 minutes without a touch, but never while a form or the keyboard is open.
 
 ## One person (`PersonPicker` in `People.tsx`)
