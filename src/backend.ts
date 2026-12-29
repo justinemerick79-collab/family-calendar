@@ -3,6 +3,7 @@ import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
 import type { Dinner } from './dinners';
+import type { Grocery, GroceryList } from './grocery';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
 import type { Night } from './night';
@@ -33,6 +34,8 @@ export interface Backend {
   addItem<N extends ListName>(name: N, item: Lists[N]): Promise<void>;
   changeItem<N extends ListName>(name: N, id: string, change: Partial<Omit<Lists[N], 'id'>>): Promise<void>;
   removeItems(name: ListName, ids: string[]): Promise<void>;
+  /** All or nothing, so that a list and its items stay together. `moves` = the new list of items that are there already. */
+  saveGroceries(changes: { lists?: GroceryList[]; items?: Grocery[]; moves?: { id: string; list: string }[]; removeLists?: string[]; removeItems?: string[] }): Promise<void>;
   watchChoreLog(since: Day, onChange: (records: ChoreRecord[]) => void, onError: (message: string) => void): () => void;
   /** `once` = the record is for a one-time chore, which is marked too: both or neither. */
   saveRecord(record: ChoreRecord, once: boolean): Promise<void>;

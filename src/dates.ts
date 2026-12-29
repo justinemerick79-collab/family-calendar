@@ -57,7 +57,7 @@ export function formatTime(time: string): string {
 }
 
 /** First and last day an event covers. One that ends at midnight does not count on the next day. */
-export function eventDays(event: CalEvent): { first: Day; last: Day } {
+export function eventDays(event: Pick<CalEvent, 'allDay' | 'start' | 'end'>): { first: Day; last: Day } {
   if (event.allDay) return { first: event.start, last: addDays(event.end, -1) };
   const start = new Date(event.start);
   const end = new Date(event.end);

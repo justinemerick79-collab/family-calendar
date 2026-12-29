@@ -87,6 +87,15 @@ export const live: Backend = {
     ids.forEach((id) => batch.delete(doc(db, name, id)));
     return batch.commit();
   },
+  saveGroceries: ({ lists = [], items = [], moves = [], removeLists = [], removeItems = [] }) => {
+    const batch = writeBatch(db);
+    lists.forEach(({ id, ...fields }) => batch.set(doc(db, 'groceryLists', id), fields));
+    items.forEach(({ id, ...fields }) => batch.set(doc(db, 'grocery', id), fields));
+    moves.forEach(({ id, list }) => batch.update(doc(db, 'grocery', id), { list }));
+    removeLists.forEach((id) => batch.delete(doc(db, 'groceryLists', id)));
+    removeItems.forEach((id) => batch.delete(doc(db, 'grocery', id)));
+    return batch.commit();
+  },
   watchChoreLog: (since, onChange, onError) =>
     onSnapshot(
       query(collection(db, 'choreLog'), where('doneOn', '>=', since)),

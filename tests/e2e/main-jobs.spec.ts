@@ -47,8 +47,8 @@ test('deletes one date of a weekly event and keeps the others', async ({ app, pa
 test('checks off and clears a grocery', async ({ app, page }) => {
   await app.open();
   await app.openList('Groceries');
-  await page.getByLabel('Add a grocery').fill('Olive oil');
-  await page.getByRole('region', { name: 'Groceries' }).getByRole('button', { name: 'Add' }).click();
+  await page.getByLabel('Add an item').fill('Olive oil');
+  await page.getByRole('region', { name: 'Groceries' }).getByRole('button', { name: 'Add', exact: true }).click();
   const oil = page.getByRole('checkbox', { name: 'Olive oil' });
   await oil.click();
   await expect(oil).toBeChecked();

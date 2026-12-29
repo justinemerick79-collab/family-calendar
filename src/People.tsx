@@ -67,14 +67,14 @@ export function PeopleButtons({ value, kept = [], childrenOnly, onChange }: { va
 }
 
 /** Chooses nobody in particular (an empty list), or one or more people. */
-export function Who({ value, onChange, nobody }: { value: string[]; onChange: (ids: string[]) => void; nobody: 'Whole family' | 'Anyone' }) {
+export function Who({ label = 'Who', value, onChange, nobody }: { label?: string; value: string[]; onChange: (ids: string[]) => void; nobody: 'Whole family' | 'Anyone' }) {
   const people = useContext(PeopleContext);
   const [kept] = useState(value);
   const current = people.filter((p) => !p.removed);
   if (current.length === 0 && kept.length === 0) return null;
   const everyone = nobody === 'Whole family' && current.length > 1 && current.every((p) => value.includes(p.id));
   return (
-    <div className="field" role="group" aria-label="Who">Who
+    <div className="field" role="group" aria-label={label}>{label}
       <div className="options">
         <button aria-pressed={value.length === 0} onClick={() => onChange([])}>{nobody}</button>
         <PeopleButtons value={value} kept={kept} onChange={onChange} />

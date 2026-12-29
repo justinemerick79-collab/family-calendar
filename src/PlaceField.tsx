@@ -5,9 +5,9 @@ import { placeText } from './places';
 
 const PAUSE_MS = 400;
 
-/** "Location", with places from Google while a person types. Any other text is good too. */
-export function PlaceField({ backend, near, value, onChange, onWait }: {
-  backend: Backend; near: PlaceSearch['near']; value: string; onChange: (text: string) => void;
+/** A location, with places from Google while a person types. Any other text is good too. */
+export function PlaceField({ label = 'Location', backend, near, value, onChange, onWait }: {
+  label?: string; backend: Backend; near: PlaceSearch['near']; value: string; onChange: (text: string) => void;
   /** True while the address of a tapped place is on its way. */
   onWait: (waits: boolean) => void;
 }) {
@@ -65,7 +65,7 @@ export function PlaceField({ backend, near, value, onChange, onWait }: {
 
   return (
     <div className="place-field" ref={box}>
-      <label className="field">Location
+      <label className="field">{label}
         <input value={value} maxLength={1000} autoComplete="off" enterKeyHint="done" onChange={(e) => type(e.target.value)} />
       </label>
       {error && <p role="alert">{error}</p>}

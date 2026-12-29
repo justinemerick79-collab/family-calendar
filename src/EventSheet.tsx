@@ -5,7 +5,9 @@ import { colorOf, type Category } from './categories';
 import { ColorChoice } from './ColorChoice';
 import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
 import { DinnerFields, saveDinner } from './DinnerPlan';
+import type { RunTime } from './grocery';
 import { useUnsaved } from './left';
+import { newEventId } from './lists';
 import { Badge, PeopleContext, PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
 import { PlaceField } from './PlaceField';
@@ -65,18 +67,19 @@ interface Props {
   asDinner: boolean;
   plan: Dinners;
   recipes: Recipes;
+  /** For a grocery run: how many items are left in its list. */
+  run?: { left: number; onOpen: () => void };
   onClose: () => void;
-  /** After a save, with the people of the event. */
-  onChanged: (people?: string[]) => void;
+  /** After a save, with the people and the time of the event. */
+  onChanged: (people: string[], event: RunTime) => void;
+  onDeleted: (id: string) => void;
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-// Google event ids allow 0-9 and a-v; hex digits fit.
-const newId = () => crypto.randomUUID().replaceAll('-', '');
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, event, day, at, today, near, asDinner, plan, recipes, onClose, onChanged }: Props) {
+export function EventSheet({ backend, online, categories, event, day, at, today, near, asDinner, plan, recipes, run: grocery, onClose, onChanged, onDeleted }: Props) {
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
   // The form before a person changed it.
@@ -85,7 +88,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
   const [link, setLink] = useState('');
   // Set when the whole series is being edited.
   const [series, setSeries] = useState<CalEvent | null>(null);
-  const [id] = useState(() => event?.id ?? newId());
+  const [id] = useState(() => event?.id ?? newEventId());
   const [busy, setBusy] = useState(false);
   // The address of a tapped place is on its way.
   const [waits, setWaits] = useState(false);
@@ -124,14 +127,15 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       // Google writes the end of the repeats in another way for an all-day event.
       const moved = series && (form.startDay !== formFromEvent(event!).startDay || form.allDay !== series.allDay);
       if (event && !moved && isSameRepeat(form.repeat, (series ?? event).repeat)) delete draft.repeat;
-      await backend.saveEvent({ id: series?.id ?? id, isNew: !event, draft });
-      onChanged(form.people);
+      const target = series?.id ?? id;
+      await backend.saveEvent({ id: target, isNew: !event, draft });
+      onChanged(form.people, { ...draft, id: target });
     });
 
   const remove = (target: string) =>
     run(async () => {
       await backend.deleteEvent(target);
-      onChanged();
+      onDeleted(target);
     });
 
   const alert = error && <p className="banner" role="alert">{error}</p>;
@@ -175,7 +179,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       >
         {what}
         {alert}
-        <FormFields backend={backend} near={near} onWait={setWaits} form={form} setForm={setForm} categories={categories} series={series} tapped={event} isOccurrence={Boolean(event?.seriesId && !series)} />
+        <FormFields backend={backend} near={near} onWait={setWaits} form={form} setForm={setForm} categories={categories} series={series} tapped={event} canRepeat={!(event?.seriesId && !series) && !grocery} />
       </Sheet>
     );
   }
@@ -215,6 +219,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
     >
       {alert}
       <Details event={event!} categories={categories} />
+      {grocery && <div className="row"><button className="primary" onClick={grocery.onOpen}>Open list ({grocery.left} left)</button></div>}
       {event!.seriesId && <RepeatLine backend={backend} id={event!.seriesId} />}
       {step === 'edit-which' && (
         <div className="row" role="group" aria-label="What to edit">
@@ -253,8 +258,8 @@ function RepeatLine({ backend, id }: { backend: Backend; id: string }) {
   return <p className="quiet">{text ? `Repeats ${text[0]!.toLowerCase()}${text.slice(1)}` : 'Repeats'}</p>;
 }
 
-function FormFields({ backend, near, onWait, form, setForm, categories, series, tapped, isOccurrence }: {
-  backend: Backend; near: PlaceSearch['near']; onWait: (waits: boolean) => void; form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; series: CalEvent | null; tapped: CalEvent | null; isOccurrence: boolean;
+function FormFields({ backend, near, onWait, form, setForm, categories, series, tapped, canRepeat }: {
+  backend: Backend; near: PlaceSearch['near']; onWait: (waits: boolean) => void; form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; series: CalEvent | null; tapped: CalEvent | null; canRepeat: boolean;
 }) {
   const set = (change: Partial<EventForm>) => setForm({ ...form, ...change });
   // Moving a pattern such as "every Tuesday and Thursday" to another day would break it.
@@ -277,7 +282,7 @@ function FormFields({ backend, near, onWait, form, setForm, categories, series, 
           {!form.allDay && <TimeField label="End time" value={form.endTime} onChange={(endTime) => set({ endTime })} />}
         </div>
       </div>
-      {!isOccurrence && (
+      {canRepeat && (
         <RepeatFields
           value={form.repeat}
           first={series ? toSeriesForm(form, tapped!, series).startDay : form.startDay}

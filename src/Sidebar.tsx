@@ -7,13 +7,11 @@ import { EventChip } from './EventChip';
 import { Holiday } from './Holiday';
 import { ChoresIcon } from './Icons';
 import { readChore } from './chores';
-import { OnlyContext, PeopleContext, PersonPicker } from './People';
-import { SharedList } from './SharedList';
+import { OnlyContext, PeopleContext } from './People';
 import { countTasks, tasksText } from './tasks';
 import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
 import { SchoolContext } from './useSchools';
-import type { ListName } from './lists';
 import type { Dinners } from './useDinners';
 import type { FamilyWeather } from './useWeather';
 import { Weather } from './Weather';
@@ -25,7 +23,7 @@ interface Props {
   onEvent: (e: CalEvent) => void;
   onTasks: () => void;
   /** Only on phones, where a list stands below. Other screens show it in the large area. */
-  list: ListName | null;
+  list: ReactNode;
   timer: ReactNode;
   weather: FamilyWeather;
   dinners: Dinners;
@@ -69,10 +67,7 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
         </div>
         <TasksLine backend={backend} today={today} onOpen={onTasks} />
       </div>
-      {list && <div className="lists-part">
-        {list === 'chores' && <PersonPicker />}
-        <SharedList backend={backend} now={now} list={list} />
-      </div>}
+      {list && <div className="lists-part">{list}</div>}
     </aside>
   );
 }

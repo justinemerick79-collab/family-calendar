@@ -310,7 +310,6 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .clock { white-space: nowrap; font-size: 4.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .date { font-size: 1.65rem; margin: 0.4rem 0 1.1rem; }
 .board > .list { width: 100%; }
-.board > .list > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 2rem; }
 .sidebar h2 { margin-bottom: 0.5rem; }
 
 .today-part { flex: 1; min-height: 0; overflow-y: auto; padding: calc(var(--gap) * 1.5); }
@@ -347,12 +346,31 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 .box { flex: none; display: grid; place-content: center; width: 1.6em; height: 1.6em; border: 2px solid var(--edge); border-radius: 50%; background: var(--panel); line-height: 1; }
 .check[aria-checked='true'] .box { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
 .check[aria-checked='true'] .text { color: var(--quiet); text-decoration: line-through; }
+/* Chosen, not done. */
+.choice[aria-checked='true'] .text { color: var(--text); text-decoration: none; }
 .text { min-width: 0; overflow-wrap: anywhere; }
 .text small { display: block; color: var(--quiet); font-size: 0.8em; }
 .chore-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.8rem; align-items: start; }
 /* In the large area everyone stays in one row, so nobody is below the screen. Five fit on the wall. With more it scrolls, and the wider columns leave a part of the next one in sight. */
 .board .chore-groups { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(16rem, 1fr); overflow-x: auto; }
 .board .chore-groups:has(> :nth-child(6)) { grid-auto-columns: minmax(17rem, 1fr); }
+.grocery-list { display: grid; gap: 0.6rem; align-content: start; min-width: 0; }
+.grocery-list h3 { min-width: 0; gap: 0.6rem; justify-content: space-between; overflow-wrap: anywhere; }
+.grocery-list h3 > button { min-width: 0; min-height: var(--touch); text-decoration: underline 0.06em var(--edge); text-underline-offset: 0.2em; }
+.grocery-list h3 small { flex: none; }
+.grocery-list > button { justify-self: start; }
+/* The usual gray of a button is the gray of this card. */
+.grocery-list > button, .grocery-list > .row button:not(.primary), .grocery-list > .add-row button:not(.primary), .grocery-list input { background-color: var(--panel); }
+/* The check is at the left, as on a paper list. */
+.chore-group.grocery-list .check { flex-direction: row; padding: 0.4rem 1.2rem 0.4rem 0.5rem; }
+.chore-group.grocery-list .check[aria-checked='true'] .text { text-decoration: line-through; }
+/* Alone it has the full width, so its items stand in columns. */
+.grocery-list:only-child > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 0.8rem; }
+.fresh { display: grid; gap: 0.4rem; padding: 0.7rem 0.9rem; border-radius: 1.2rem; background: var(--panel); overflow-wrap: anywhere; }
+.list-line { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.5rem 1rem; border-radius: 16px; text-align: left; overflow-wrap: anywhere; }
+.clamp { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.list-line small { flex: none; color: var(--quiet); }
+.item-choice { margin-top: 0.4rem; gap: 0; }
 /* Each person has their own tint, made from the color of their badge. */
 .chore-group { --own: var(--edge); --soft: color-mix(in srgb, var(--own) 9%, var(--panel)); --mid: color-mix(in srgb, var(--own) 18%, var(--panel)); --full: color-mix(in srgb, var(--own) 34%, var(--panel)); padding: 0.5rem 0.7rem 0.7rem; border-radius: 1.7rem; background: var(--soft); }
 .chore-group h3 { display: flex; align-items: center; gap: 0.6rem; min-height: var(--touch); font-size: 1.65rem; }

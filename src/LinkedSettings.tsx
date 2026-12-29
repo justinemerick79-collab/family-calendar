@@ -97,7 +97,7 @@ function LinkedForm({ backend, categories, calendar, onClose, onSave, onRemove }
     onSave(id, { ...form, name: form.name.trim() }, answer);
   }
 
-  const next = answer?.events.filter((e) => eventDays({ ...e, id: '', repeat: 'none' }).last >= toDay(new Date())).slice(0, 3) ?? [];
+  const next = answer?.events.filter((e) => eventDays(e).last >= toDay(new Date())).slice(0, 3) ?? [];
   return (
     <Sheet title={calendar ? calendar.name : 'Add calendar'} onClose={onClose} action={<button className="primary" disabled={reading} onClick={save}>Save</button>}>
       {error && <p className="banner" role="alert">{error}</p>}

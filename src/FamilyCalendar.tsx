@@ -9,14 +9,18 @@ import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
 import { dinnerName, type Dinner } from './dinners';
 import { EventSheet, LinkedSheet } from './EventSheet';
 import { isOut } from './linked';
+import { ChoreList } from './ChoreList';
+import { openIn, type RunTime } from './grocery';
+import { GroceryLists } from './GroceryList';
+import { NoteList } from './NoteList';
+import { useFollowRuns, useGroceries } from './useGroceries';
 import { CalendarIcon, ChoresIcon, DinnerIcon, GroceriesIcon, MoonIcon, NotesIcon, SettingsIcon, SidebarIcon, SunIcon, TimerIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
 import { isFor, OnlyContext, PeopleContext, PersonPicker } from './People';
 import { SeasonArt } from './Season';
 import { SettingsSheet } from './SettingsSheet';
-import type { ListName, Person } from './lists';
-import { SharedList } from './SharedList';
+import type { Person } from './lists';
 import { NowBar, Sidebar } from './Sidebar';
 import { useLook } from './theme';
 import { Timer, type TimerOpen } from './Timer';
@@ -60,7 +64,9 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [open, setOpen] = useState<Open | null>(null);
   const [timerOpen, setTimerOpen] = useState<TimerOpen>(null);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
-  const [list, setList] = useState<ListName>('grocery');
+  const [list, setList] = useState<'grocery' | 'chores' | 'notes'>('grocery');
+  /** The grocery list that a person opened. null = "Items we need". */
+  const [groceryList, setGroceryList] = useState<string | null>(null);
   // Phones show one part at a time. Bigger screens show today in the sidebar, next to the calendar, the dinners or one large list.
   const [section, setSection] = useState<'calendar' | 'dinner' | 'lists'>('calendar');
   const { items: people = NOBODY } = useList(backend, 'people');
@@ -70,6 +76,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const sidebar = useSidebar();
   const large = sidebar.wide && section === 'lists';
   const dinners = useDinners(backend, today);
+  const groceries = useGroceries(backend, today, online, section === 'lists' && list === 'grocery');
   const recipes = useRecipes(backend);
   const weather = useWeather(backend);
   const night = useNight(backend);
@@ -102,6 +109,8 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const loaded = useEvents(backend, useMemo(() => (view === 'week' ? daysFrom(anchor, 14) : monthDays(anchor)), [view, anchor]));
   const week = useMemo(() => daysFrom(today, 7), [today]);
   const todays = useEvents(backend, week);
+  useFollowRuns(groceries, loaded.events, loaded.loadedAt);
+  useFollowRuns(groceries, todays.events, todays.loadedAt);
   const shown = view === 'day' && !loaded.events && week.includes(anchor) ? todays : loaded;
 
   const move = (n: number) => {
@@ -118,19 +127,28 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     else {
       setSection('lists');
       setList(place);
+      setGroceryList(null);
     }
     // On a phone the page is one long column, and the next place starts at its top.
     scrollTo(0, 0);
   };
   const close = () => setOpen(null);
-  const changed = (forPeople?: string[]) => {
-    close();
-    // What was just saved must not be hidden.
-    if (!isFor(forPeople, only)) setOnlyId(null);
+  const refresh = () => {
     // Not `shown`: that can be the copy of the next seven days.
     void loaded.refresh();
     void todays.refresh();
   };
+  const saved = (forPeople: string[]) => {
+    // What was just saved must not be hidden.
+    if (!isFor(forPeople, only)) setOnlyId(null);
+    refresh();
+  };
+  const changed = (forPeople: string[], event: RunTime) => {
+    close();
+    groceries.changed(event);
+    saved(forPeople);
+  };
+  const run = open?.kind === 'event' ? groceries.ofRun(open.event.id) : undefined;
 
   // With no events from Google yet, the day is not known, so the others wait too.
   const events = shown.events ? [...shown.events, ...linked.between(days[0]!, days.at(-1)!)].filter((e) => isFor(e.people, only)) : [];
@@ -139,6 +157,26 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   const onDinner = (day: Day) => setOpen(dinners.dinners?.has(day) ? { kind: 'dinner', day } : { kind: 'new', day, dinner: true });
+  const openList = list === 'chores' ? <ChoreList backend={backend} now={now} /> : list === 'notes' ? <NoteList backend={backend} /> : (
+    <GroceryLists
+      backend={backend}
+      groceries={groceries}
+      today={today}
+      online={online}
+      near={weather.town ?? undefined}
+      wide={sidebar.wide}
+      shown={groceryList}
+      onShow={setGroceryList}
+      onDay={(day) => {
+        go('calendar');
+        // The run can be for a person who is not shown now.
+        setOnlyId(null);
+        setPicked(day === today ? null : day);
+        setOpen({ kind: 'day', day });
+      }}
+      onPlanned={saved}
+    />
+  );
   const timer = <Timer open={timerOpen} onOpen={setTimerOpen} />;
   const art = <SeasonArt season={season.season} place="title" />;
   const nowBar = sidebar.closed && <NowBar now={now} weather={weather} timer={timer}>{art}</NowBar>;
@@ -170,7 +208,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
             {list === 'chores' && <PersonPicker />}
             {sidebarButton}
           </header>
-          <SharedList backend={backend} now={now} list={list} />
+          {openList}
         </main> : section === 'dinner' ? <main className="calendar board">
           <header className="toolbar">
             <h1>Dinner{!nowBar && art}</h1>
@@ -220,7 +258,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={sidebar.wide ? null : list} onTasks={() => go('chores')} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
+        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={!sidebar.wide && <>{list === 'chores' && <PersonPicker />}{openList}</>} onTasks={() => go('chores')} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
@@ -239,8 +277,21 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           asDinner={open.kind === 'new' && Boolean(open.dinner)}
           plan={dinners}
           recipes={recipes}
+          run={run && {
+            left: openIn(run, groceries.items ?? [], groceries.lists ?? []).length,
+            onOpen: () => {
+              close();
+              go('grocery');
+              setGroceryList(run.id);
+            },
+          }}
           onClose={close}
           onChanged={changed}
+          onDeleted={(id) => {
+            close();
+            groceries.runDeleted(id);
+            refresh();
+          }}
         />
       )}
       {open?.kind === 'dinner' && <DinnerSheet day={open.day} today={today} plan={dinners} recipes={recipes} onTimer={setTimerOpen} onClose={close} onRemove={() => {

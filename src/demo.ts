@@ -78,7 +78,11 @@ const READ: ReadRecipe = {
 const steps = (...texts: string[]) => texts.map((text, i) => ({ id: `s${i + 1}`, text, picture: '' }));
 const hasSchools = new URLSearchParams(location.search).has('school');
 const lists: { [N in ListName]: Lists[N][] } = {
-  grocery: ['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
+  grocery: [
+    ...['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
+    ...(asked('manylists') ? Array.from({ length: 60 }, (_, i) => ({ id: `m${i}`, text: i === 7 ? 'Extra-long-item-name-'.repeat(9) : `Item ${i + 1}`, done: i % 6 === 5, createdAt: 10 + i, list: i < 30 ? null : `l${i % 5}` })) : []),
+  ],
+  groceryLists: asked('manylists') ? ['Costco', 'Party', 'Hardware store', 'Farmers market', 'A very long name of a list '.repeat(7).trim()].map((name, i) => ({ id: `l${i}`, name, ends: addDays(today, i === 1 ? -1 : 7 - i), createdAt: i, seenAt: 0, run: null })) : [],
   chores: [
     { id: 'c1', text: 'Feed the cat', people: ['alex'], when: 'days', days: EVERY_DAY, part: 'morning', from: week, createdAt: 1 },
     // Made before chores had people and days.
@@ -275,6 +279,13 @@ export const demo: Backend = {
   async removeItems(name, ids) {
     (lists as Record<ListName, { id: string }[]>)[name] = lists[name].filter((i) => !ids.includes(i.id));
     announce(name);
+  },
+  async saveGroceries({ lists: saved = [], items = [], moves = [], removeLists = [], removeItems = [] }) {
+    for (const l of saved) await demo.addItem('groceryLists', l);
+    for (const i of items) await demo.addItem('grocery', i);
+    for (const { id, list } of moves) await demo.changeItem('grocery', id, { list });
+    await demo.removeItems('groceryLists', removeLists);
+    await demo.removeItems('grocery', removeItems);
   },
   watchDinners(_since, onChange) {
     notifyDinners = onChange;

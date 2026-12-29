@@ -82,7 +82,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `listSchoolDays`, `listLinkedEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked` and `&nolinked`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked` and `&manylists`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -113,6 +113,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.
 - On the wall a window closes after 5 minutes with no touch (owner, 2026-12-27), because an open window holds back updates (`src/left.ts`). A form with a change stays:
   each new form must call `useUnsaved` with what it holds. A dinner has its own 60 minutes (`stays`). A window also waits while a timer is in the center.
+- Groceries (owner, 2026-12-28): the rules are in `src/grocery.ts` (pure), the data in `src/useGroceries.ts`. An item in `grocery` has the ID of its list; with none, or with a list that is
+  gone, it is in "Items we need". So a list that ends needs no change of its open items, and none can get lost. Other lists are in `groceryLists`, with a last day.
+- A grocery run is a normal event in Google Calendar, with nothing hidden in it: the list knows the event, not the other way around. The event is saved first, then the list and its items in one write.
+  A run list ends the day after the run and moves with it. Before that the app asks Google for the event. Any device with a connection ends a list, but not while a person looks at Groceries there.
 - Lists live in Firestore: `grocery`, `chores`, `notes`. Changes made offline are kept on the device and sent later, so never
   wait for a list write to finish before updating the screen. Event changes are disabled offline.
 - People live in Firestore `people` and use the list code. An event holds only their IDs, in Google's hidden

@@ -84,7 +84,7 @@ test('a tap on an empty hour starts an event at that hour, for that person', asy
   await expect(page.getByRole('group', { name: 'Who' }).getByRole('button', { name: app.isWall ? 'Sam' : 'Whole family' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await context.setOffline(true);
-  await expect(page.getByText(/^Offline/)).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Offline');
   await tapHour(app, who, 14);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

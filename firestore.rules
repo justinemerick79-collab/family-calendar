@@ -18,6 +18,10 @@ service cloud.firestore {
     match /grocery/{id} {
       allow read, write: if isFamily();
     }
+    // Each has a last day, and sometimes a run on the calendar. An item has the ID of its list.
+    match /groceryLists/{id} {
+      allow read, write: if isFamily();
+    }
     match /chores/{id} {
       allow read, write: if isFamily();
     }
