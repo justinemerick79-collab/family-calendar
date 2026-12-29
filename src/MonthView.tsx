@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { colorOf } from './categories';
 import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, type Day } from './dates';
 import { EventChip } from './EventChip';
 import { Holiday, useDayName } from './Holiday';
+import { isOut, linesOf } from './linked';
+import { OnlyContext } from './People';
 
 interface Props {
   days: Day[];
@@ -18,9 +20,14 @@ interface Props {
 export function MonthView({ days, month, events, today, now, onDay, onEvent }: Props) {
   const rows = days.length / 7;
   const nameOf = useDayName();
+  const { only } = useContext(OnlyContext);
+  // An event that nobody goes to never hides another one.
+  const inOrder = (day: Day) => {
+    const list = barsFirst(eventsOn(events, day));
+    return [...list.filter((e) => !isOut(e, only)), ...list.filter((e) => isOut(e, only))];
+  };
   const grid = useRef<HTMLDivElement>(null);
   const room = useRoom(grid, rows);
-  const linesOf = (list: CalEvent[]) => (list.length > most(room) ? list.slice(0, Math.max(0, most(room) - 1)) : list);
   return (
     <div className="month">
       <div className="weekdays" aria-hidden="true">
@@ -30,12 +37,13 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
       </div>
       <div className="month-grid" ref={grid} style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
         {days.map((day, n) => {
-          const list = barsFirst(eventsOn(events, day));
-          const visible = linesOf(list);
-          const before = n % 7 ? linesOf(barsFirst(eventsOn(events, addDays(day, -1)))) : [];
+          const list = inOrder(day);
+          const going = list.filter((e) => !isOut(e, only));
+          const { visible, more } = linesOf(list, most(room), only);
+          const before = n % 7 ? linesOf(inOrder(addDays(day, -1)), most(room), only).visible : [];
           const bars = visible.filter(isBar).length;
           const lines = visible.length < list.length ? 1 : linesEach(room, bars, visible.length - bars);
-          const label = `${longDay(day)}, ${list.length} event${list.length === 1 ? '' : 's'}${nameOf(day, 'month') && `, ${nameOf(day, 'month')}`}`;
+          const label = `${longDay(day)}, ${going.length} event${going.length === 1 ? '' : 's'}${nameOf(day, 'month') && `, ${nameOf(day, 'month')}`}`;
           return (
             <div key={day} className={`cell${day.startsWith(month) ? '' : ' outside'}${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => onDay(day)}>
               <div className="cell-top">
@@ -51,10 +59,10 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
                   const joins = before[line]?.id === e.id;
                   return <EventChip key={e.id} event={e} now={now} compact={{ runsIn: first < day, runsOn: day < last, named: !joins, lines: isBar(e) ? 1 : lines }} onClick={() => onEvent(e)} />;
                 })}
-                {visible.length < list.length && <span className="more">+{list.length - visible.length} more</span>}
+                {more > 0 && <span className="more">+{more} more</span>}
               </div>
               <div className="dots" aria-hidden="true">
-                {list.slice(0, 4).map((e) => (
+                {going.slice(0, 4).map((e) => (
                   <i key={e.id} style={{ background: colorOf(e.colorId).dot }} />
                 ))}
               </div>

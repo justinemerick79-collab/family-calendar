@@ -1,5 +1,5 @@
 {
-  "gzipKb": 356,
-  "reason": "Size on 2026-12-25. Since 337 KB: the seasonal looks with 60 drawings of our own (9 KB), and the Day view, night hours, the sidebar that closes and US holidays (10 KB).",
+  "gzipKb": 373,
+  "reason": "Size on 2026-12-28. Since 356 KB: more ways to repeat an event, routines with drawings, school days, the place search, and linked calendars with \"Not going\".",
   "sweptAt": "c3af21be6af98703b844869e041f0dc6a1d98307"
 }

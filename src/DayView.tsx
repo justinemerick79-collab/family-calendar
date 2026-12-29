@@ -78,7 +78,7 @@ export function DayView({ day, today, now, events = [], onEvent, onAdd, asked }:
           <div className="day-row day-long">
             {long.map((list, i) => (
               <div key={columns[i]!.person?.id ?? ''}>
-                {list.map((e) => <EventChip key={e.id} event={e} now={now} compact={{ runsIn: false, runsOn: false, named: true, lines: 1 }} hideWho={!!columns[i]!.person} onClick={() => onEvent(e)} />)}
+                {list.map((e) => <EventChip key={e.id} event={e} now={now} compact={{ runsIn: false, runsOn: false, named: true, lines: 1 }} column={columns[i]!.person} onClick={() => onEvent(e)} />)}
               </div>
             ))}
           </div>
@@ -103,7 +103,7 @@ export function DayView({ day, today, now, events = [], onEvent, onAdd, asked }:
                 key={event.id}
                 event={event}
                 now={now}
-                hideWho={!!person}
+                column={person}
                 block={{ top: `${(top / DAY_MINUTES) * 100}%`, height: `${(height / DAY_MINUTES) * 100}%`, left: `${(lane / of) * 100}%`, width: `${100 / of}%` }}
                 onClick={() => onEvent(event)}
               />

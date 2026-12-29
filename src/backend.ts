@@ -1,4 +1,4 @@
-import type { CalEvent, Holiday, Place, PlaceSearch, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
+import type { CalEvent, Holiday, LinkedAnswer, Place, PlaceSearch, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
 import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Day } from './dates';
@@ -18,6 +18,12 @@ export interface Backend {
   trySchoolLink(id: string, link: string, isSaved: boolean): Promise<SchoolDate[]>;
   /** See `changesOf`. */
   changeSchool(id: string, changes: Record<string, unknown>): Promise<void>;
+  /** The events of a linked calendar. The error says what is wrong with the link. */
+  listLinkedEvents(id: string): Promise<LinkedAnswer>;
+  /** The same for a link that is not saved yet, as for a school. */
+  tryCalendarLink(id: string, link: string, isSaved: boolean): Promise<LinkedAnswer>;
+  /** Changes the answer of one person only, so that two phones do not undo each other. `notAt` = the time of the event that they do not go to, or null. */
+  setGoing(id: string, calendar: string, person: string, notAt: string | null): Promise<void>;
   getEvent(id: string): Promise<CalEvent>;
   saveEvent(request: SaveRequest): Promise<void>;
   deleteEvent(id: string): Promise<void>;

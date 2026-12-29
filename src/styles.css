@@ -222,9 +222,11 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 /* Only a block between the hours needs this box. */
 .words { display: contents; }
 .chip .when { font-weight: 500; }
-.chip:not(.past) .when, .chip:not(.past) .where { color: color-mix(in srgb, var(--text) 76%, var(--fill)); }
+.chip:not(.past, .out) :is(.when, .where) { color: color-mix(in srgb, var(--text) 76%, var(--fill)); }
 /* What is over steps back, and stays readable. */
-.chip.past { background: color-mix(in srgb, var(--fill) 55%, var(--cell)); color: var(--quiet); }
+/* Nobody goes. A past event has no line through its title. */
+.chip.out .what { text-decoration: line-through; text-decoration-thickness: 0.1em; }
+.chip:is(.past, .out) { background: color-mix(in srgb, var(--fill) 55%, var(--cell)); color: var(--quiet); }
 .chip:not(.compact) .what { display: block; font-size: 1.12em; line-height: 1.25; font-weight: 650; }
 .chip .where { font-weight: 450; }
 .chip .where::before { content: ', '; }

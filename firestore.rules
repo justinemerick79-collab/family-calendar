@@ -41,6 +41,14 @@ service cloud.firestore {
     match /schools/{id} {
       allow read, write: if isFamily();
     }
+    // Links to other calendars, such as a team. A link can be private.
+    match /calendars/{id} {
+      allow read, write: if isFamily();
+    }
+    // Who does not go to an event of such a calendar.
+    match /notGoing/{id} {
+      allow read, write: if isFamily();
+    }
     // What is for dinner on each day, and the meals that the family makes.
     match /dinners/{day} {
       allow read, write: if isFamily();

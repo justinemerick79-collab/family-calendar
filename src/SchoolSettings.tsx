@@ -106,7 +106,7 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
   }
 
   return (
-    <Sheet title={school ? school.name : 'Add school'} onClose={onClose} action={<button className="primary" onClick={save}>Save</button>}>
+    <Sheet title={school ? school.name : 'Add school'} onClose={onClose} action={<button className="primary" disabled={reading} onClick={save}>Save</button>}>
       {error && <p className="banner" role="alert">{error}</p>}
       <label className="field">Name<input value={form.name} maxLength={60} autoComplete="off" onChange={(e) => set({ name: e.target.value })} /></label>
       <div className="field" role="group" aria-label="Who goes there">Who goes there

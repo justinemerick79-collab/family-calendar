@@ -73,6 +73,7 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - Badges sit at the right.
 - **All-day and multi-day events come first** in a day. A month joins them in one bar; the week repeats the card.
 - A past event is quiet and still readable. It leaves the sidebar, but not the month or week.
+- A linked event that nobody goes to is quiet too, with a line through its title. It leaves "Today" and the counts, and is last in a month cell. One button for each person says "Alex is going" or "Alex is not going".
 
 ## Now and next
 

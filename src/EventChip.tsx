@@ -1,8 +1,10 @@
-import type { CSSProperties } from 'react';
+import { useContext, type CSSProperties } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { colorOf } from './categories';
 import { formatTime, isPast, shortTime, timeRange, toTime } from './dates';
-import { Badges } from './People';
+import { goingOf, isOut } from './linked';
+import type { Person } from './lists';
+import { Badges, OnlyContext } from './People';
 
 interface Props {
   event: CalEvent;
@@ -13,14 +15,16 @@ interface Props {
   /** For a day with hours: its place and size. */
   block?: CSSProperties;
   /** In the column of one person, a badge says nothing new. */
-  hideWho?: boolean;
+  column?: Person | null;
 }
 
 /** An event, always in the same words: what, when, where, and whose. */
-export function EventChip({ event, now, onClick, compact, block, hideWho }: Props) {
-  const people = hideWho ? [] : event.people;
+export function EventChip({ event, now, onClick, compact, block, column }: Props) {
+  const { only } = useContext(OnlyContext);
+  const people = column ? [] : goingOf(event);
+  const out = isOut(event, column ?? only);
   const past = isPast(event, now);
-  const name = ['chip', compact && 'compact', block && 'block', compact?.runsIn && 'runs-in', compact?.runsOn && 'runs-on', past && 'past'].filter(Boolean).join(' ');
+  const name = ['chip', compact && 'compact', block && 'block', compact?.runsIn && 'runs-in', compact?.runsOn && 'runs-on', past && 'past', out && 'out'].filter(Boolean).join(' ');
   const start = event.allDay ? null : toTime(new Date(event.start));
   return (
     <button
@@ -31,6 +35,7 @@ export function EventChip({ event, now, onClick, compact, block, hideWho }: Prop
         onClick();
       }}
     >
+      {out && <span className="sr-only">Not going: </span>}
       {compact ? (
         <>
           <span className={compact.named ? 'line' : 'sr-only'}>

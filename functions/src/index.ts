@@ -8,6 +8,8 @@ import { GoogleAuth } from 'google-auth-library';
 import { publicAddress, toSchoolDates } from './calendarFile.js';
 import { draftProblem, fromGoogle, toGoogle, type GoogleEvent } from './google.js';
 import { HOLIDAYS_URL, readHolidays } from './holidays.js';
+import { hasFixedIds, readLinkedCalendar } from './linkedCalendar.js';
+import { isTimeZone } from './repeat.js';
 import { addressUrl, SEARCH_URL, toAddress, toPlaces, toSearch } from './places.js';
 import { checkRequest, mayRead, needsCheck, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
 import { freeName, READING_MS, type PlaceSearch, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
@@ -104,7 +106,7 @@ export const listHolidays = onCall(async (request) => {
   }
 });
 
-const MAX_FILE = 1_000_000;
+const MAX_FILE = 5_000_000;
 
 /** Follows each step by itself, so that a public address cannot send the function to a private one. */
 async function readPublicFile(link: string): Promise<string> {
@@ -117,17 +119,17 @@ async function readPublicFile(link: string): Promise<string> {
       url = publicAddress(new URL(next, url).href);
       continue;
     }
-    if (!answer.ok || !answer.body) throw new Error(`The school calendar answered ${answer.status}.`);
+    if (!answer.ok || !answer.body) throw new Error(`The calendar answered ${answer.status}.`);
     const parts: Uint8Array[] = [];
     let size = 0;
     for await (const part of answer.body) {
       size += part.length;
-      if (size > MAX_FILE) throw new Error('The school calendar is too large.');
+      if (size > MAX_FILE) throw new Error('The calendar is too large.');
       parts.push(part);
     }
     return Buffer.concat(parts).toString('utf8');
   }
-  throw new Error('The school calendar sends to an address that is not allowed.');
+  throw new Error('The calendar sends to an address that is not allowed.');
 }
 
 /** The dates of a school. The link comes from Firestore, never from the caller. `isNew` = the link that a parent is trying, not saved yet. */
@@ -148,6 +150,40 @@ export const listSchoolDays = onCall(async (request) => {
   }
   if (!file.includes('BEGIN:VCALENDAR')) throw new HttpsError('invalid-argument', 'This page is not a calendar file. Look for "Subscribe" or "iCal" on the website of the school.');
   return { dates: toSchoolDates(file, today!) };
+});
+
+/** The events of a linked calendar, such as the games of a team. As for a school, the caller gives an ID and never a link. */
+export const listLinkedEvents = onCall(async (request) => {
+  await requireFamily(request);
+  const { id, isNew, timeZone } = (request.data ?? {}) as { id?: string; isNew?: boolean; timeZone?: string };
+  if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id) || typeof timeZone !== 'string' || timeZone.length > 60 || !isTimeZone(timeZone)) throw new HttpsError('invalid-argument', 'This calendar was not found.');
+  const place = getFirestore().doc(`calendars/${id}`);
+  const calendar = (await place.get()).data();
+  const url = publicAddress(isNew ? calendar?.newLink : calendar?.link);
+  if (!url) throw new HttpsError('invalid-argument', 'This is not a calendar link. It starts with https:// or webcal://.');
+  const load = async () => {
+    const file = await readPublicFile(url);
+    if (!file.includes('BEGIN:VCALENDAR')) throw new HttpsError('invalid-argument', 'This page is not a calendar file. Look for "Subscribe", "Sync" or "iCal" where you found it.');
+    return file;
+  };
+  try {
+    const file = await load();
+    const options = { timeZone, now: Date.now(), byTime: !isNew && calendar?.byTime === true };
+    const answer = readLinkedCalendar(file, options);
+    if (!isNew && typeof calendar?.byTime === 'boolean') return { ...answer, byTime: options.byTime };
+    if (!answer.events.length) return { ...answer, byTime: null };
+    // Some services make new IDs each time. An ID from the clock changes only after a second.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const byTime = !hasFixedIds(answer.events, readLinkedCalendar(await load(), options).events);
+    // The calendar was empty when it was added. If it is gone now, there is nothing to change.
+    if (!isNew) await place.update({ byTime }).catch(() => {});
+    return byTime ? { ...readLinkedCalendar(file, { ...options, byTime }), byTime } : { ...answer, byTime };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    // Not the link: a person who has it can see the calendar.
+    logger.error('Linked calendar failed', error instanceof Error ? error.message : 'Unknown');
+    throw new HttpsError('unavailable', 'The calendar did not answer.');
+  }
 });
 
 /** Not the error itself: it holds what a person typed. */

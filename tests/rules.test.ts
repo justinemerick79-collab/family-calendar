@@ -33,7 +33,7 @@ test('strangers, unverified emails and signed-out visitors are refused', async (
 });
 
 test('the shared lists are for the family only', async () => {
-  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'routines', 'goals', 'dinners', 'meals', 'recipes', 'schools']) {
+  for (const name of ['grocery', 'chores', 'notes', 'people', 'choreLog', 'routines', 'goals', 'dinners', 'meals', 'recipes', 'schools', 'calendars', 'notGoing']) {
     await assertSucceeds(setDoc(doc(as('parent@example.com'), `${name}/one`), { text: 'x' }));
     await assertSucceeds(getDocs(collection(as('parent@example.com'), name)));
     for (const db of [as('stranger@example.com'), env.unauthenticatedContext().firestore()]) {
@@ -59,6 +59,14 @@ test('a one-time chore keeps a separate mark for each person, and the log can be
   expect((await getDoc(chore)).data()).toEqual({ text: 'x', doneOn: null, finishedBy: { [b]: '2026-12-22' } });
   const recent = await getDocs(query(collection(db, 'choreLog'), where('doneOn', '>=', '2026-12-22')));
   expect(recent.docs.map((d) => d.data().person)).toEqual([b]);
+});
+
+test('two phones say who is not going to one event, and no answer is lost', async () => {
+  // The same writes as setGoing in live.ts.
+  const answer = doc(as('parent@example.com'), 'notGoing/c_1');
+  const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+  for (const out of [{ [a]: 'x' }, { [b]: 'y' }, { [a]: deleteField() }]) await assertSucceeds(setDoc(answer, { calendar: 'c', out }, { merge: true }));
+  expect((await getDoc(answer)).data()).toEqual({ calendar: 'c', out: { [b]: 'y' } });
 });
 
 test('two devices check steps of one routine, and no check is lost', async () => {

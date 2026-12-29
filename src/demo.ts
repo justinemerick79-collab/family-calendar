@@ -1,4 +1,4 @@
-import type { CalEvent, EventDraft, Holiday, Place, ReadRecipe, SchoolDate } from '../functions/src/types';
+import type { CalEvent, EventDraft, Holiday, LinkedAnswer, LinkedEvent, Place, ReadRecipe, SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, SCHOOL_DAYS, type ChoreRecord } from './chores';
@@ -99,6 +99,11 @@ const lists: { [N in ListName]: Lists[N][] } = {
   schools: hasSchools ? [
     { id: 'sch1', name: 'Hill School', people: ['alex'], link: 'https://example.com/dates.ics', answers: {}, weekly: { weekday: 3, time: '14:25', from: addDays(today, -90), to: addDays(today, 150) }, days: {}, createdAt: 1 },
   ] : [],
+  calendars: new URLSearchParams(location.search).has('linked') ? [
+    { id: 'hockey', name: 'Hockey', people: ['sam'], colorId: '7', link: 'https://example.com/hockey.ics', shown: true, byTime: false, createdAt: 1 },
+    { id: 'soccer', name: 'Soccer', people: ['alex', 'sam'], colorId: '10', link: 'https://example.com/soccer.ics', shown: true, byTime: false, createdAt: 2 },
+  ] : [],
+  notGoing: [],
   meals: [
     { id: 'm1', name: 'Tacos', link: 'https://example.com/tacos', removed: false, createdAt: 1 },
     { id: 'm2', name: 'Pizza', link: '', removed: false, createdAt: 2 },
@@ -214,6 +219,17 @@ const SCHOOL_DATES: SchoolDate[] = [
   { title: 'No School Winter Break', from: '2027-01-26', to: '2027-01-29' },
 ];
 
+const game = (key: string, title: string, days: number, from: string, to: string, place: string): LinkedEvent =>
+  ({ key, title, allDay: false, start: iso(addDays(today, days), from), end: iso(addDays(today, days), to), location: place, notes: '' });
+const HOCKEY: LinkedAnswer = {
+  isCut: false, byTime: false, events: [
+    game('g1', 'Ice Hogs at Polar Kings', 0, '20:15', '21:30', '4500 N Grand Ave E, Springfield, IL 62702'),
+    game('g2', 'Polar Kings vs Blades', 2, '21:45', '23:00', ''),
+    { ...game('g3', 'Winter tournament', 9, '08:00', '09:00', ''), allDay: true, start: addDays(today, 9), end: addDays(today, 12) },
+  ],
+};
+const SOCCER: LinkedAnswer = { isCut: false, byTime: false, events: [game('s1', 'Indoor soccer', 0, '17:00', '18:00', 'Gym')] };
+
 export const demo: Backend = {
   watchChoreLog(_since, onChange) {
     notifyLog = onChange;
@@ -303,6 +319,23 @@ export const demo: Backend = {
       return next as unknown as typeof s;
     });
     announce('schools');
+  },
+  async listLinkedEvents(id) {
+    // For the tests, which count the readings.
+    console.debug('listLinkedEvents', id);
+    await wait();
+    if (asked('nolinked')) throw new Error('The calendar did not answer.');
+    return id === 'soccer' ? SOCCER : HOCKEY;
+  },
+  async tryCalendarLink(_id, link) {
+    await wait();
+    if (!/^(https|webcal):\/\/.*\.ics$/.test(link)) throw new Error('This is not a calendar link. It starts with https:// or webcal://.');
+    if (link.includes('empty')) return { events: [], isCut: false, byTime: null };
+    return { ...HOCKEY, byTime: link.includes('newids') };
+  },
+  async setGoing(id, calendar, person, notAt) {
+    const { [person]: _, ...out } = lists.notGoing.find((a) => a.id === id)?.out ?? {};
+    await demo.addItem('notGoing', { id, calendar, out: notAt ? { ...out, [person]: notAt } : out });
   },
   async getEvent(id) {
     await wait();

@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { CalEvent, PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
-import { COLORS, colorOf, type Category } from './categories';
+import { colorOf, type Category } from './categories';
+import { ColorChoice } from './ColorChoice';
 import { eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
 import { DinnerFields, saveDinner } from './DinnerPlan';
 import { useUnsaved } from './left';
-import { PeopleNames, Who } from './People';
+import { Badge, PeopleContext, PeopleNames, Who } from './People';
 import { DateField, TimeField } from './Pickers';
 import { PlaceField } from './PlaceField';
 import { mapLink } from './places';
@@ -15,6 +16,38 @@ import { Sheet } from './Sheet';
 import type { Dinners } from './useDinners';
 import type { Recipes } from './useRecipes';
 import { isWall } from './wall';
+
+/** An event of a linked calendar. Nobody can change it, but each person can say that they do not go. */
+export function LinkedSheet({ event, categories, onGoing, onClose }: { event: CalEvent; categories: Category[]; onGoing: (person: string, goes: boolean) => void; onClose: () => void }) {
+  const people = useContext(PeopleContext);
+  const { name, who, out, hasMoved } = event.linked!;
+  return (
+    <Sheet key="card" kind="card" title={event.title} onClose={onClose}>
+      <Details event={event} categories={categories} />
+      <p className="quiet">From {name}</p>
+      <div className="options going">{who.map((id) => {
+        const goes = !out.includes(id);
+        const person = people.find((p) => p.id === id);
+        return <button key={id} aria-pressed={goes} onClick={() => onGoing(id, !goes)}>{person && <Badge person={person} />}{person ? `${person.name} is` : 'We are'} {goes ? 'going' : 'not going'}</button>;
+      })}</div>
+      {hasMoved && <p role="status">Moved since you chose. Check the new time.</p>}
+    </Sheet>
+  );
+}
+
+/** What each event says: when, what kind, whose, where and the notes. */
+function Details({ event, categories }: { event: CalEvent; categories: Category[] }) {
+  const category = categories.find((c) => c.colorId === event.colorId)?.name;
+  return (
+    <>
+      <p className="detail"><b>{whenText(event)}</b></p>
+      {category && !event.linked && <p className="detail"><i style={{ background: colorOf(event.colorId).dot }} />{category}</p>}
+      {!event.linked && <PeopleNames ids={event.people} />}
+      {event.location && <Where location={event.location} />}
+      {event.notes && <p className="detail notes">{event.notes}</p>}
+    </>
+  );
+}
 
 interface Props {
   backend: Backend;
@@ -167,7 +200,6 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
     );
   }
 
-  const category = categories.find((c) => c.colorId === event!.colorId)?.name;
   return (
     <Sheet
       key="card"
@@ -182,11 +214,7 @@ export function EventSheet({ backend, online, categories, event, day, at, today,
       )}
     >
       {alert}
-      <p className="detail"><b>{whenText(event!)}</b></p>
-      {category && <p className="detail"><i style={{ background: colorOf(event!.colorId).dot }} />{category}</p>}
-      <PeopleNames ids={event!.people} />
-      {event!.location && <Where location={event!.location} />}
-      {event!.notes && <p className="detail notes">{event!.notes}</p>}
+      <Details event={event!} categories={categories} />
       {event!.seriesId && <RepeatLine backend={backend} id={event!.seriesId} />}
       {step === 'edit-which' && (
         <div className="row" role="group" aria-label="What to edit">
@@ -231,9 +259,6 @@ function FormFields({ backend, near, onWait, form, setForm, categories, series, 
   const set = (change: Partial<EventForm>) => setForm({ ...form, ...change });
   // Moving a pattern such as "every Tuesday and Thursday" to another day would break it.
   const fixedDay = form.repeat === 'custom' || (series !== null && isPattern(form.repeat));
-  // An event colored in Google Calendar keeps its color even if that color has no name here.
-  const unnamed = form.colorId && !categories.some((c) => c.colorId === form.colorId);
-  const choices = [{ colorId: null, name: 'None' }, ...categories, ...(unnamed ? [{ colorId: form.colorId, name: COLORS[form.colorId!] ?? 'Other' }] : [])];
   return (
     <>
       <label className="field">Title
@@ -264,15 +289,7 @@ function FormFields({ backend, near, onWait, form, setForm, categories, series, 
           }}
         />
       )}
-      <div className="field" role="group" aria-label="Category">Category
-        <div className="options">
-          {choices.map((c) => (
-            <button key={c.colorId ?? 'none'} aria-pressed={form.colorId === c.colorId} onClick={() => set({ colorId: c.colorId })}>
-              <i style={{ background: colorOf(c.colorId).dot }} />{c.name}
-            </button>
-          ))}
-        </div>
-      </div>
+      <ColorChoice label="Category" categories={categories} value={form.colorId} onChange={(colorId) => set({ colorId })} />
       <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
       <PlaceField backend={backend} near={near} value={form.location} onChange={(location) => set({ location })} onWait={onWait} />
       <label className="field">Notes

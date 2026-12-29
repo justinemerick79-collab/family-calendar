@@ -16,7 +16,7 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 ## Data
 - **Google Calendar is the source of truth** for events: one shared family calendar, read and written through the
   Google Calendar API. Never build our own event storage. A temporary on-device copy of the last loaded events,
-  for showing during a wifi drop, is allowed (`src/savedEvents.ts`).
+  for showing during a wifi drop, is allowed (`src/savedEvents.ts`). Linked calendars are shown in the same way, from a copy on the device (owner, 2026-12-28).
 - Firebase: Hosting, Auth (Google sign-in, two accounts only), Firestore for everything that is not an event.
 - **Calendar access** goes through Cloud Functions running as the app's own service account, which the calendar is
   shared with. No key file: the function uses its runtime identity. Accepted trade-offs: events made in the app
@@ -79,10 +79,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 ```
 
 ## How it fits together
-- `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `listSchoolDays`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
+- `functions/src/index.ts`: callables `listEvents`, `listHolidays`, `listSchoolDays`, `listLinkedEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces` and `&noaddress`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked` and `&nolinked`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -171,6 +171,13 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - "School days" on a routine or chore is Monday to Friday together, with no field of its own (owner, 2026-12-28). `hasSchool` then asks the school of each child. A person with no
   school has Monday to Friday, and a title with no answer is a school day. What was started or done on a day stays when that day becomes a day off (`isOnDay` in `src/chores.ts`).
   No calendar says when summer is, so a parent sets `summer` for each school. Without it the tasks show.
+- Linked calendars (owner, 2026-12-28), such as the games of a team: `calendars` in Firestore has the link, the people and the color. `listLinkedEvents` takes an ID, never a link,
+  and `functions/src/linkedCalendar.ts` (pure) reads the file with the package `node-ical`. The events are **never** saved in Google Calendar or Firestore: each device keeps a copy
+  for an hour (`src/useLinked.ts`; `src/useCopies.ts` is shared with the schools). Nobody can change them. A link can be private: never put one in this repo, a log or an error.
+- Everyone goes to a linked event until a person says no; there is no "Not decided" (owner, 2026-12-28). `notGoing/{calendar}_{event}` has one field for each person, with the time that the event had. The rules are in
+  `src/linked.ts` (pure): with nobody going, an event is faded with a line through it, is not in "Today", and is not counted. The key of an event comes from its ID in the file, so the answer
+  stays when it moves. A calendar with new IDs at each reading (`byTime`) uses the title and time. For one that is empty, this is null, and the function checks it at the first event.
+- `node-ical` takes UTC for a time with no zone and for a zone name that it does not know. `readLinkedCalendar` gives both the right zone first, and adds the extra dates (RDATE), which it does not read: keep its tests when you update the package.
 - The look of the season (owner, 2026-12-25): `src/seasons.ts` (pure) says which look a day has, from the date only. `src/Season.tsx` has our own drawings, and
   `src/styles.css` two colors for each look: the rail by day and by night. Only the rail, the title bar and the clock change. The drawings use only free space
   in the title, so they never move a button or take an event line. On or Off is a choice of each device (`src/useSeason.ts`).

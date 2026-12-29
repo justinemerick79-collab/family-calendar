@@ -7,7 +7,8 @@ import { DaySheet } from './DaySheet';
 import { DayView } from './DayView';
 import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
 import { dinnerName, type Dinner } from './dinners';
-import { EventSheet } from './EventSheet';
+import { EventSheet, LinkedSheet } from './EventSheet';
+import { isOut } from './linked';
 import { CalendarIcon, ChoresIcon, DinnerIcon, GroceriesIcon, MoonIcon, NotesIcon, SettingsIcon, SidebarIcon, SunIcon, TimerIcon } from './Icons';
 import { Keyboard } from './Keyboard';
 import { MonthView } from './MonthView';
@@ -30,6 +31,7 @@ import { useWeather } from './useWeather';
 import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
 import { HolidayContext, useHolidays } from './useHolidays';
+import { useLinked } from './useLinked';
 import { SchoolContext, useSchools } from './useSchools';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
@@ -90,6 +92,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   }, [view]));
   const holidays = useHolidays(backend);
   const schools = useSchools(backend, people, only);
+  const linked = useLinked(backend, people);
   useEffect(() => backend.watchCategories(setCategories), [backend]);
 
   const days = useMemo(() => (view === 'month' ? monthDays(anchor) : daysFrom(anchor, view === 'week' ? 7 : 1)), [view, anchor]);
@@ -119,7 +122,10 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     void todays.refresh();
   };
 
-  const events = (shown.events ?? []).filter((e) => isFor(e.people, only));
+  // With no events from Google yet, the day is not known, so the others wait too.
+  const events = shown.events ? [...shown.events, ...linked.between(days[0]!, days.at(-1)!)].filter((e) => isFor(e.people, only)) : [];
+  const todaysEvents = todays.events && [...todays.events, ...linked.between(today, today)].filter((e) => isFor(e.people, only) && !isOut(e, only));
+  const openLinked = open?.kind === 'event' && open.event.linked ? linked.find(open.event.id) ?? open.event : null;
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   const onDinner = (day: Day) => setOpen(dinners.dinners?.has(day) ? { kind: 'dinner', day } : { kind: 'new', day, dinner: true });
@@ -218,12 +224,13 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todays.events?.filter((e) => isFor(e.people, only))} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
+        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={list} onList={setList} showList={!large} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} />}
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
       )}
-      {(open?.kind === 'event' || open?.kind === 'new') && (
+      {openLinked && <LinkedSheet event={openLinked} categories={categories} onGoing={(person, goes) => linked.setGoing(openLinked, person, goes)} onClose={close} />}
+      {!openLinked && (open?.kind === 'event' || open?.kind === 'new') && (
         <EventSheet
           backend={backend}
           online={online}
@@ -246,7 +253,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       }} />}
       {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
-      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} schools={schools} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
+      {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} schools={schools} linked={linked} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
     </SchoolContext>
     </HolidayContext>

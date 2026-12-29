@@ -34,7 +34,11 @@ export interface CalEvent {
   /** IDs of family members; absent = the whole family. */
   people?: string[];
   repeat: Repeat;
+  /** Set by the app for an event of a linked calendar, which nobody can change. */
+  linked?: Linked;
 }
+/** `who` = the people who can say that they do not go, or only 'family'. `out` = those who did. `hasMoved` = since then. */
+interface Linked { calendar: string; name: string; key: string; who: string[]; out: string[]; hasMoved: boolean }
 
 export interface EventDraft {
   title: string;
@@ -63,6 +67,11 @@ export interface Holiday { day: string; name: string; isPublic: boolean }
 
 /** One entry of a school's calendar. `to` is its last day. */
 export interface SchoolDate { title: string; from: string; to: string }
+
+/** An event from the calendar link of a club or a team. `key` stays the same when the event moves. All-day times are as in CalEvent. */
+export interface LinkedEvent { key: string; title: string; allDay: boolean; start: string; end: string; location: string; notes: string }
+/** `isCut` = there are more than the app shows. `byTime` = the calendar has no fixed IDs, so a moved event is a new one; null = not known, because it was empty until now. */
+export interface LinkedAnswer { events: LinkedEvent[]; isCut: boolean; byTime: boolean | null }
 
 /** `near` is the family's town. */
 export interface PlaceSearch { text: string; near?: { latitude: number; longitude: number } }

@@ -1,12 +1,13 @@
 import { signOut } from 'firebase/auth';
 import { collection, deleteDoc, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { READING_MS, type CalEvent, type Holiday, type Place, type PlaceSearch, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
+import { READING_MS, type CalEvent, type Holiday, type LinkedAnswer, type Place, type PlaceSearch, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Dinner } from './dinners';
 import { toDay } from './dates';
+import { clearSavedLinked } from './useLinked';
 import { clearSavedSchools } from './useSchools';
 import { clearSavedEvents } from './savedEvents';
 import { auth, db, functions } from './firebase';
@@ -21,6 +22,7 @@ const call = <In, Out>(name: string, timeout = 20_000) => {
 const list = call<{ from: string; to: string }, { events: CalEvent[] }>('listEvents');
 const holidays = call<null, { holidays: Holiday[] }>('listHolidays');
 const school = call<{ id: string; isNew: boolean; today: string }, { dates: SchoolDate[] }>('listSchoolDays', 60_000);
+const linked = call<{ id: string; isNew: boolean; timeZone: string }, LinkedAnswer>('listLinkedEvents', 60_000);
 const get = call<{ id: string }, { event: CalEvent }>('getEvent');
 const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
@@ -38,22 +40,28 @@ async function askWeather(url: string, parts: Record<string, string>): Promise<u
   return answer.json();
 }
 
+/** The function takes no link from a caller, so a link that a person is trying waits in Firestore for a moment. */
+async function tryLink<T>(path: string, link: string, isSaved: boolean, readIt: () => Promise<T>): Promise<T> {
+  const place = doc(db, path);
+  const written = setDoc(place, { newLink: link }, { merge: true });
+  try {
+    // With a bad connection the write waits for a better one, and does not fail.
+    await Promise.race([written, new Promise((_, stop) => setTimeout(() => stop(new Error('No connection. Try again.')), 15_000))]);
+    return await readIt();
+  } finally {
+    void (isSaved ? updateDoc(place, { newLink: deleteField() }) : deleteDoc(place)).catch(() => {});
+  }
+}
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const live: Backend = {
   listEvents: async (from, to) => (await list({ from, to })).events,
   listHolidays: async () => (await holidays(null)).holidays,
   listSchoolDays: async (id) => (await school({ id, isNew: false, today: toDay(new Date()) })).dates,
-  async trySchoolLink(id, link, isSaved) {
-    // The function takes no link from a caller, so the link waits in Firestore for a moment.
-    const place = doc(db, 'schools', id);
-    const written = setDoc(place, { newLink: link }, { merge: true });
-    try {
-      // With a bad connection the write waits for a better one, and does not fail.
-      await Promise.race([written, new Promise((_, stop) => setTimeout(() => stop(new Error('No connection. Try again.')), 15_000))]);
-      return (await school({ id, isNew: true, today: toDay(new Date()) })).dates;
-    } finally {
-      void (isSaved ? updateDoc(place, { newLink: deleteField() }) : deleteDoc(place)).catch(() => {});
-    }
-  },
+  trySchoolLink: async (id, link, isSaved) => (await tryLink(`schools/${id}`, link, isSaved, () => school({ id, isNew: true, today: toDay(new Date()) }))).dates,
+  listLinkedEvents: (id) => linked({ id, isNew: false, timeZone: timeZone() }),
+  tryCalendarLink: (id, link, isSaved) => tryLink(`calendars/${id}`, link, isSaved, () => linked({ id, isNew: true, timeZone: timeZone() })),
+  setGoing: (id, calendar, person, notAt) => setDoc(doc(db, 'notGoing', id), { calendar, out: { [person]: notAt ?? deleteField() } }, { merge: true }),
   changeSchool: (id, changes) => updateDoc(doc(db, 'schools', id), Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, value === undefined ? deleteField() : value]))),
   getEvent: async (id) => (await get({ id })).event,
   saveEvent: async (request) => void (await save(request)),
@@ -166,6 +174,7 @@ export const live: Backend = {
     clearSavedEvents();
     clearSavedWeather();
     clearSavedSchools();
+    clearSavedLinked();
     void signOut(auth);
   },
 };
