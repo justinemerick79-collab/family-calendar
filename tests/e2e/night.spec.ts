@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './app';
 
 test('a person changes the night hours, and two equal times are refused', async ({ app, page }) => {
@@ -18,6 +19,8 @@ test('a person changes the night hours, and two equal times are refused', async 
   if (app.isWall) {
     await part.getByRole('button', { name: '9', exact: true }).click();
     await part.getByRole('button', { name: 'PM', exact: true }).click();
+    // The words on all buttons of the picker can be read.
+    expect((await new AxeBuilder({ page }).include('.picker').withRules(['color-contrast']).analyze()).violations).toEqual([]);
     await part.getByRole('button', { name: 'Done' }).click();
   } else await time('From').fill('21:00');
   await expect(part.getByRole('alert')).toHaveCount(0);

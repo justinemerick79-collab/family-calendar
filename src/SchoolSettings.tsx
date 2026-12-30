@@ -24,8 +24,8 @@ export function SchoolSettings({ backend, family }: { backend: Backend; family: 
   const [editing, setEditing] = useState<School | 'new' | null>(null);
   const { schools, error, run, datesOf, isOld, remember } = family;
   return (
-    <section aria-label="Schools">
-      <h3>Schools</h3>
+    <section className="setting" aria-label="Schools">
+      <div className="setting-head"><h3>Schools</h3><button onClick={() => setEditing('new')}>+ Add school</button></div>
       {error && <p className="banner" role="alert">{error}</p>}
       <div className="cards">
         {schools.map((s) => {
@@ -39,7 +39,6 @@ export function SchoolSettings({ backend, family }: { backend: Backend; family: 
           );
         })}
       </div>
-      <div className="row"><button onClick={() => setEditing('new')}>+ Add school</button></div>
       {editing && (
         <SchoolSheet
           backend={backend}

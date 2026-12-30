@@ -10,8 +10,8 @@ export function NoteList({ backend }: { backend: Backend }) {
   const [editing, setEditing] = useState<Note | 'new' | null>(null);
   const sorted = [...(items ?? [])].sort((a, b) => b.updatedAt - a.updatedAt);
   return (
-    <section className="list" aria-label="Notes">
-      <button className="primary" onClick={() => setEditing('new')}>+ Add note</button>
+    <section className="list note-list" aria-label="Notes">
+      <div className="row"><button className="primary" onClick={() => setEditing('new')}>+ Add note</button></div>
       {error && <p className="banner" role="alert">{error}</p>}
       {sorted.map((n) => <button key={n.id} className="note" onClick={() => setEditing(n)}>{n.text}</button>)}
       {items?.length === 0 && <p className="quiet">No notes yet.</p>}

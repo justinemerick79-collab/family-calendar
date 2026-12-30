@@ -24,8 +24,7 @@ The clock is a deep blue card. At night the page is almost black, the cards a co
 **The owner kept these on purpose:** event color is the category, "+ Add" is in the top bar, Save is at the top of a form, people are letters
 and not photos, and no small labels in capital letters.
 
-**Order of the work.** Step 1, built 2026-12-29: the calendar, title bar, sidebar and menu. Step 2: the lists, forms and settings. Until then those have the new
-colors, font and corners, but the old shapes inside.
+**Order of the work.** Both steps were built on 2026-12-29: first the calendar, title bar, sidebar and menu, then the lists, forms and settings.
 
 We learn from other products and from Dribbble. **We take patterns only.** Never copy a logo, picture, icon, text or exact design.
 

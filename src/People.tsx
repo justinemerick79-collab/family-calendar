@@ -98,14 +98,13 @@ export function FamilySettings({ backend }: { backend: Backend }) {
     setEditing(null);
   };
   return (
-    <>
-      <h3>Family</h3>
+    <div className="setting" role="group" aria-label="Family">
+      <div className="setting-head"><h3>Family</h3><button onClick={() => setEditing('new')}>+ Add person</button></div>
       {error && <p className="banner" role="alert">{error}</p>}
-      <div className="row" role="group" aria-label="Family">
+      <div className="row">
         {people.filter((p) => !p.removed || showRemoved).sort(byAge).map((p) => (
           <button key={p.id} onClick={() => setEditing(p)}><Badge person={p} />{p.name}{p.removed && ' (removed)'}</button>
         ))}
-        <button onClick={() => setEditing('new')}>+ Add person</button>
         {removed.length > 0 && !showRemoved && <button onClick={() => setShowRemoved(true)}>Show removed</button>}
       </div>
       {editing && (
@@ -118,7 +117,7 @@ export function FamilySettings({ backend }: { backend: Backend }) {
           onRemove={(value) => save(backend.changeItem('people', (editing as Person).id, { removed: value }))}
         />
       )}
-    </>
+    </div>
   );
 }
 

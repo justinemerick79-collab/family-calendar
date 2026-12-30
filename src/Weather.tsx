@@ -111,9 +111,9 @@ export function WeatherSettings({ backend, town }: { backend: Backend; town: Tow
   };
 
   return (
-    <section className="town" aria-label="Weather">
+    <section className="setting" aria-label="Weather">
       <h3>Weather</h3>
-      {town && <div className="row"><p>{town.name}</p><button className="lose" onClick={() => choose(null)}>Remove town</button></div>}
+      {town && <div className="setting-head"><p>{town.name}</p><button className="lose" onClick={() => choose(null)}>Remove town</button></div>}
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); void find(); }}>
         <input aria-label="Town or ZIP code" placeholder={town ? 'Another town or ZIP code' : 'Town or ZIP code'} maxLength={60} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
         <button disabled={finding || !text.trim()}>{finding ? 'Finding…' : 'Find'}</button>

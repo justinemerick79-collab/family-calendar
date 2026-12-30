@@ -137,7 +137,7 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 - One tap checks an item. A checked item goes to the bottom, with a line through it. "Clear checked" removes it.
 - After an add, the field is empty and ready for the next item.
 - Groceries: "Items we need" comes first and is always there. Each other list has a column on the wall, and one line above it on a phone. A new item goes to "Items we need" with no question.
-- A chore is a round row with its check at the right. Groceries keep the check at the left.
+- A chore is a white row on the tint of its person, with its check at the right. A finished one goes back into the tint. Groceries keep the check at the left.
 - Each person has a tinted group with their badge, name and a pill such as "1 of 3" that fills. In the large area the groups stand in one row, never in two. A column is not narrower than its words need. When the row is full it scrolls sideways, with a part of the next column in sight.
 - "Tasks" is the word on the screen for routines and chores together. Each person has one column: stars, routines, then chores.
 - A routine is a white card in that column, with its steps in order. A step has its drawing at the left and its check at the right, and the next one has an outline. The circle in its title row completes all steps, and stands above their checks. A title row has no other button. The routine for now is open. The others are one line with a count, and never "Overdue". One count is only a fact: no red, no lost streak.

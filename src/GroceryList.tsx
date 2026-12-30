@@ -151,13 +151,13 @@ function ListCard({ list, groceries, online, isShown, onOpen, onDay, onDone }: {
 
   return (
     <section className="chore-group grocery-list" aria-label={name} ref={card}>
-      <h3>{list ? <button onClick={() => onOpen({ kind: 'edit', list })} aria-label={`${name}, edit`}><span className="clamp">{name}</span></button> : name}{mine.length > 0 && <small>{open.length} left</small>}</h3>
+      <h3>{list ? <button onClick={() => onOpen({ kind: 'edit', list })} aria-label={`${name}, edit`}><span className="clamp">{name}</span><span aria-hidden="true">⋯</span></button> : name}{mine.length > 0 && <small>{open.length} left</small>}</h3>
       {list && (list.name || !list.run) && <p className="quiet">{list.run ? `Run on ${shortDay(list.run.day)}` : `Ends ${shortDay(list.ends)}`}</p>}
       <div className="row">
         {list?.run ? <>
           <button onClick={() => onDay(list.run!.day)}>Show day</button>
           <button className="primary" onClick={() => onDone('Run finished.', groceries.end(list))}>Finish run</button>
-        </> : <button className={list ? '' : 'primary'} disabled={!online} onClick={() => onOpen({ kind: 'run', list })}>{online ? 'Plan a run' : 'Offline'}</button>}
+        </> : <button disabled={!online} onClick={() => onOpen({ kind: 'run', list })}>{online ? 'Plan a run' : 'Offline'}</button>}
         {open.length > 0 && <button onClick={() => onOpen({ kind: 'move', list })}>Move or remove</button>}
       </div>
       {list && fresh.length > 0 && (

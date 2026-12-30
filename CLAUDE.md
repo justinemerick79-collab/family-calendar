@@ -48,7 +48,7 @@ remaining events.
   asked for a calmer redesign the same day. On 2026-12-25 the owner chose "Close to Skylight" (serif titles, coral for today, softer
   colors), with our own icons and words. It replaced both. On 2026-12-29 the owner asked for
   a professional polish with vibrant colors, and chose "bright tint" event colors: one sans font, white cards on a tinted page, one spacing system. This is the look now, and is in the design skill.
-  It is built in two steps: the calendar, title bar, sidebar and menu first, then the lists, forms and settings. On the wall, Auto is light from 7 AM and dark
+  It was built in two steps, both on 2026-12-29: the calendar, title bar, sidebar and menu first, then the lists, forms and settings. On the wall, Auto is light from 7 AM and dark
   from 7 PM; other devices follow their own setting.
 
 ## How we work

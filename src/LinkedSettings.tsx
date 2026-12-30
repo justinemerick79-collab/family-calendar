@@ -26,8 +26,8 @@ export function LinkedSettings({ backend, categories, family }: { backend: Backe
     return at ? `Updated ${toDay(new Date(at)) === toDay(new Date()) ? '' : `${short(new Date(at))}, `}${formatTime(toTime(new Date(at)))}` : 'Not read yet';
   };
   return (
-    <section aria-label="Linked calendars">
-      <h3>Linked calendars</h3>
+    <section className="setting" aria-label="Linked calendars">
+      <div className="setting-head"><h3>Linked calendars</h3><button onClick={() => setEditing('new')}>+ Add calendar</button></div>
       {error && <p className="banner" role="alert">{error}</p>}
       <div className="cards">
         {calendars.map((c) => (
@@ -38,7 +38,6 @@ export function LinkedSettings({ backend, categories, family }: { backend: Backe
           </button>
         ))}
       </div>
-      <div className="row"><button onClick={() => setEditing('new')}>+ Add calendar</button></div>
       {editing && (
         <LinkedForm
           backend={backend}

@@ -57,44 +57,48 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
       <FamilySettings backend={backend} />
       <SchoolSettings backend={backend} family={schools} />
       <LinkedSettings backend={backend} categories={categories} family={linked} />
-      <h3>Categories</h3>
-      <p className="quiet">Name the colors you use. A color with no name is not offered when you add an event.</p>
-      <div className="category-names">
-        {Object.entries(COLORS).map(([colorId, label]) => (
-          <label key={colorId}>
-            <i style={{ background: colorOf(colorId).dot }} />
-            <input aria-label={`${label} category`} placeholder={label} maxLength={20} value={names[colorId] ?? ''} onChange={(e) => setNames({ ...names, [colorId]: e.target.value })} />
-          </label>
-        ))}
-      </div>
+      <section className="setting" aria-label="Categories">
+        <h3>Categories</h3>
+        <p className="quiet">Name the colors you use. A color with no name is not offered when you add an event.</p>
+        <div className="category-names">
+          {Object.entries(COLORS).map(([colorId, label]) => (
+            <label key={colorId}>
+              <i style={{ background: colorOf(colorId).dot }} />
+              <input aria-label={`${label} category`} placeholder={label} maxLength={20} value={names[colorId] ?? ''} onChange={(e) => setNames({ ...names, [colorId]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+      </section>
       <WeatherSettings backend={backend} town={town} />
-      <section aria-label="Place search">
+      <section className="setting" aria-label="Place search">
         <h3>Place search</h3>
         {/* Google asks for this notice. The wall never opens another site. */}
         <p className="credit">Place search uses <span translate="no">Google Maps</span>.{!isWall() && <> <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noreferrer">Google’s terms</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Privacy policy</a></>}</p>
       </section>
       <NightSettings backend={backend} night={night} />
-      <h3>This device</h3>
-      <div className="field" role="group" aria-label="Look">Look
-        <div className="options">
-          {LOOKS.map(([value, label]) => <button key={value} aria-pressed={look === value} onClick={() => onLook(value)}>{label}</button>)}
+      <section className="setting" aria-label="This device">
+        <h3>This device</h3>
+        <div className="field" role="group" aria-label="Look">Look
+          <div className="options">
+            {LOOKS.map(([value, label]) => <button key={value} aria-pressed={look === value} onClick={() => onLook(value)}>{label}</button>)}
+          </div>
         </div>
-      </div>
-      <div className="field" role="group" aria-label="Seasonal look">Seasonal look
-        <div className="options">
-          {[true, false].map((on) => <button key={String(on)} aria-pressed={season.on === on} onClick={() => season.choose(on)}>{on ? 'On' : 'Off'}</button>)}
+        <div className="field" role="group" aria-label="Seasonal look">Seasonal look
+          <div className="options">
+            {[true, false].map((on) => <button key={String(on)} aria-pressed={season.on === on} onClick={() => season.choose(on)}>{on ? 'On' : 'Off'}</button>)}
+          </div>
         </div>
-      </div>
-      <div className="field" role="group" aria-label="US holidays">US holidays
-        <div className="options">
-          {HOLIDAY_CHOICES.map(([value, label]) => <button key={value} aria-pressed={holidays.choice === value} onClick={() => holidays.choose(value)}>{label}</button>)}
+        <div className="field" role="group" aria-label="US holidays">US holidays
+          <div className="options">
+            {HOLIDAY_CHOICES.map(([value, label]) => <button key={value} aria-pressed={holidays.choice === value} onClick={() => holidays.choose(value)}>{label}</button>)}
+          </div>
         </div>
-      </div>
-      <div className="row">
-        <button aria-pressed={isWall()} onClick={() => setWall(!isWall())}>{isWall() ? 'Stop using as the wall screen' : 'Use as the wall screen'}</button>
-        <button onClick={() => backend.signOut()}>Sign out</button>
-      </div>
-      <p className="quiet">The wall screen gets its own touch keyboard and larger date and time buttons.</p>
+        <div className="row">
+          <button aria-pressed={isWall()} onClick={() => setWall(!isWall())}>{isWall() ? 'Stop using as the wall screen' : 'Use as the wall screen'}</button>
+          <button onClick={() => backend.signOut()}>Sign out</button>
+        </div>
+        <p className="quiet">The wall screen gets its own touch keyboard and larger date and time buttons.</p>
+      </section>
     </Sheet>
   );
 }

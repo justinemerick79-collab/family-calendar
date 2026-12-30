@@ -74,7 +74,10 @@ Sizes use `rem`. One `rem` is 28 px on the wall, 18 px on a laptop and 17 px on 
 - **Space:** steps of `--u` (8 px wall, 5 laptop, 4 phone). `--gap` (24, 14, 12) is around and between cards. Never write another number of pixels.
 - **Corners:** three only. `--round` for a control or an event, `--round-group` for a group in a card, `--round-card` for a card or a sheet. Fully round: badges, checks and today.
 - **Boxes of buttons:** `--bar` high, with `--inside` around the buttons. An `::after` gives each button the full `--touch`.
-- **Field:** `label.field` is the box, with the name inside at the top. It gets a dark outline while a person types.
+- **Buttons in a form or a list:** `--control` high, with `--space` between them. An `::after` gives each one the full `--touch`, so a smaller space makes two targets overlap.
+- **Settings:** each subject is a `.setting` card. Its button "+ Add" stands at the right of the title (`.setting-head`), never under the entries.
+- **Yes or no:** `.toggle` is one line with a switch and the word. The line has no fill of its own when it is on.
+- **Field:** `label.field` is the box, with the name inside at the top. It gets an outline in the accent color while a person types.
 - **Shadow:** `--card-shadow` under a card on the page, and one soft shadow under a sheet. Nothing in a card has a shadow.
 - **Motion:** 120 to 180 ms, only as an answer to a touch.
 
