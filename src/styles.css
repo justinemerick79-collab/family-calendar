@@ -395,19 +395,55 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 /* It goes on to the edge of the card, so that a column is cut there and not in the middle of the white. */
 .board .chore-groups { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(15.5rem, 1fr); margin-inline: calc(-1 * var(--gap)); padding-inline: var(--gap); scroll-padding-inline: var(--gap); overflow-x: auto; }
 .board .chore-groups:has(> :nth-child(6)) { grid-auto-columns: minmax(17rem, 1fr); }
+/* Each list scrolls by itself, so that a long one does not take the others away, and the buttons for selected items stay in sight. */
+.board > .groceries { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.board > .groceries > .chore-groups { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); overflow-y: hidden; }
+.board > .groceries .grocery-list { max-height: 100%; overflow-y: auto; }
 .grocery-list { display: grid; gap: calc(1.5 * var(--u)); align-content: start; min-width: 0; }
 .chore-group.grocery-list { background: var(--raised); }
 /* Two buttons in one row, also in a narrow column. */
 .grocery-list > .row { gap: var(--u); }
 .grocery-list > .row > button { flex: 1 1 auto; padding: 0 0.5rem; font-size: 0.93rem; white-space: nowrap; }
-.grocery-list h3 + p { margin-top: calc(-2 * var(--u)); }
-.grocery-list h3 { min-width: 0; min-height: var(--touch); margin: 0; gap: calc(1.5 * var(--u)); justify-content: space-between; overflow-wrap: anywhere; }
+.list-head { display: flex; align-items: center; gap: calc(1.5 * var(--u)); min-height: var(--touch); }
+.list-head small { flex: none; color: var(--quiet); font-weight: 600; }
+.list-head + p { margin-top: calc(-2 * var(--u)); }
+.list-head .icon { position: relative; flex: none; width: var(--control); min-height: var(--control); padding: 0; font-size: 1.3rem; background: var(--panel); color: var(--quiet); }
+.list-head .icon::after { content: ''; position: absolute; inset: calc((var(--control) - var(--touch)) / 2); }
+.grocery-list h3 { flex: 1; min-width: 0; min-height: 0; margin: 0; overflow-wrap: anywhere; }
 .grocery-list h3 > button { min-width: 0; min-height: var(--touch); gap: var(--u); }
 .grocery-list h3 > button > :last-child { flex: none; color: var(--quiet); }
-.grocery-list h3 small { flex: none; }
+/* The run is on: a band with the words and a bar, not only a color. */
+.grocery-list.shopping { box-shadow: inset 0 0 0 0.15rem var(--accent); }
+.now-strip { display: flex; align-items: center; justify-content: space-between; min-height: var(--control); padding: 0 calc(2 * var(--u)) var(--u); border-radius: var(--round); background: linear-gradient(to right, var(--star-bar) var(--done), color-mix(in srgb, var(--on-accent) 35%, var(--accent)) 0) bottom / 100% var(--u) no-repeat, var(--accent); color: var(--on-accent); font-weight: 700; overflow: hidden; }
+.list-line .now { color: var(--accent); font-weight: 700; }
+/* In reach also in a long list. */
+.grocery-list > .selecting { position: sticky; top: 0; z-index: 1; flex-wrap: nowrap; align-items: center; padding-block: var(--u); background: inherit; }
+.board .grocery-list > .selecting { top: calc(-2 * var(--u)); }
+.grocery-list > .selecting > .cancel { flex: 0 0 var(--control); padding: 0; font-size: 1.4rem; }
+.grocery-list > .selecting > span { flex: none; font-weight: 650; }
+.grocery-list > .row > .lose { color: var(--danger); }
+.grocery-list .bought .text { color: var(--quiet); text-decoration: line-through; }
+.grocery-list li.found { box-shadow: inset 0 0 0 0.15rem var(--accent); }
+.field > .add-row, .field > .when-row + p { margin-top: var(--u); }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space); color: var(--quiet); overflow-wrap: anywhere; }
+.notice > span { min-width: 0; }
+.notice > button { flex: none; min-height: var(--touch); }
+.new-items { display: grid; margin-top: var(--u); }
+/* The first button is also touched above its edge. */
+.sheet-body > .answers:first-child { padding-top: calc((var(--touch) - var(--control)) / 2); }
+.new-items li { display: flex; align-items: center; justify-content: space-between; gap: var(--space); border-bottom: 2px solid var(--line); overflow-wrap: anywhere; }
+.new-items .text { min-width: 0; }
+.new-items button { flex: none; width: var(--touch); min-height: var(--touch); padding: 0; background: none; color: var(--quiet); font-size: 1.4rem; }
+.archived { display: grid; gap: var(--u); }
+.archived .check { width: 100%; min-height: var(--touch); padding: 0.3rem calc(2 * var(--u)); border-radius: var(--round); }
+.archived .check[aria-pressed='false'] { background: var(--raised); }
+.archived .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.archived small { flex: none; color: var(--quiet); }
+.list-line small { text-align: right; }
+.answers small { display: block; font-weight: 500; }
 .grocery-list > button { justify-self: start; }
 /* The usual gray of a button is the gray of this card. */
-.grocery-list > button, .grocery-list > .row button:not(.primary), .grocery-list > .add-row button:not(.primary), .grocery-list input { background-color: var(--panel); }
+.grocery-list > button, .grocery-list > .row button:not(.primary), .grocery-list > .add-row button:not(.primary), .grocery-list > .notice button, .grocery-list input { background-color: var(--panel); }
 /* The check is at the left, as on a paper list. */
 .chore-group.grocery-list .check { flex-direction: row; padding: 0.3rem calc(2 * var(--u)) 0.3rem calc(1.5 * var(--u)); }
 .chore-group.grocery-list .check[aria-checked='true'] .text { text-decoration: line-through; }
@@ -794,9 +830,10 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .lists-part { padding: 0; }
   /* They stand on the page here, not on a card. */
   .lists-part .row > button:not(.primary) { background: var(--panel); }
+  .lists-part .list-line { background: var(--panel); }
   .lists-part .picker-people { margin-bottom: var(--gap); }
   .chore-group.grocery-list { background: var(--panel); box-shadow: var(--card-shadow); }
-  .grocery-list li:not(:has([aria-checked='true'])), .lists-part .grocery-list > .row > button:not(.primary), .grocery-list > button, .grocery-list > .add-row button:not(.primary), .grocery-list input, .fresh { background-color: var(--raised); }
+  .grocery-list li:not(:has([aria-checked='true'])), .lists-part .grocery-list > .row > button:not(.primary), .grocery-list > button, .grocery-list > .add-row button:not(.primary), .grocery-list > .notice button, .list-head .icon, .grocery-list input, .fresh { background-color: var(--raised); }
   .sidebar { display: block; margin-top: var(--gap); }
   .side-card { padding: calc(4 * var(--u)); }
   .layout[data-section='lists'] .sidebar { min-height: 80dvh; }

@@ -92,6 +92,10 @@ const lists: { [N in ListName]: Lists[N][] } = {
   ],
   plans: [],
   groceryLists: asked('manylists') ? ['Costco', 'Party', 'Hardware store', 'Farmers market', 'A very long name of a list '.repeat(7).trim()].map((name, i) => ({ id: `l${i}`, name, ends: addDays(today, i === 1 ? -1 : 7 - i), createdAt: i, seenAt: 0, run: null })) : [],
+  groceryArchive: asked('manylists') ? Array.from({ length: 100 }, (_, i) => ({
+    id: `a${i}`, name: i === 1 ? 'A very long name of a list '.repeat(7).trim() : `Market ${i + 1}`, day: addDays(today, -7 * i), endedAt: toDate(addDays(today, -4 * i), '17:10').getTime(), hadRun: i !== 2,
+    items: ['Apples', 'Rice', 'Oat milk', 'Paper towels'].map((text, n) => ({ text, bought: n < 3 && i !== 2 })),
+  })) : [],
   chores: [
     { id: 'c1', text: 'Feed the cat', people: ['alex'], when: 'days', days: EVERY_DAY, part: 'morning', from: week, createdAt: 1 },
     // Made before chores had people and days.
@@ -289,12 +293,14 @@ export const demo: Backend = {
     (lists as Record<ListName, { id: string }[]>)[name] = lists[name].filter((i) => !ids.includes(i.id));
     announce(name);
   },
-  async saveGroceries({ lists: saved = [], items = [], moves = [], removeLists = [], removeItems = [] }) {
+  async saveGroceries({ lists: saved = [], items = [], archive = [], moves = [], removeLists = [], removeItems = [], removeArchive = [] }) {
     for (const l of saved) await demo.addItem('groceryLists', l);
     for (const i of items) await demo.addItem('grocery', i);
-    for (const { id, list } of moves) await demo.changeItem('grocery', id, { list });
+    for (const { id, list } of moves) await demo.changeItem('grocery', id, { list, done: false });
+    for (const l of archive) await demo.addItem('groceryArchive', l);
     await demo.removeItems('groceryLists', removeLists);
     await demo.removeItems('grocery', removeItems);
+    await demo.removeItems('groceryArchive', removeArchive);
   },
   async savePlan(id, fields) {
     await demo.addItem('plans', { ...lists.plans.find((p) => p.id === id), ...fields, id });

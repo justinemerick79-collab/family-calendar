@@ -12,7 +12,7 @@ import { isOut } from './linked';
 import { ChoreList } from './ChoreList';
 import type { Plan } from './coming';
 import { ComingUp } from './ComingUp';
-import { openIn, type RunTime } from './grocery';
+import { isShopping, openIn, type RunTime } from './grocery';
 import { GroceryLists } from './GroceryList';
 import { NoteList } from './NoteList';
 import { useFollowRuns, useGroceries } from './useGroceries';
@@ -131,7 +131,9 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     else {
       setSection('lists');
       setList(place);
-      setGroceryList(null);
+      // On a phone in the store, the list of the run is one tap away and not two.
+      const shopping = groceries.lists?.filter((l) => isShopping(l, groceries.items ?? [], new Date())) ?? [];
+      setGroceryList(!sidebar.wide && shopping.length === 1 ? shopping[0]!.id : null);
     }
     // On a phone the page is one long column, and the next place starts at its top.
     scrollTo(0, 0);
@@ -166,7 +168,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     <GroceryLists
       backend={backend}
       groceries={groceries}
-      today={today}
+      now={now}
       online={online}
       near={weather.town ?? undefined}
       wide={sidebar.wide}
@@ -179,7 +181,15 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         setPicked(day === today ? null : day);
         setOpen({ kind: 'day', day });
       }}
-      onPlanned={saved}
+      onCalendar={(forPeople, event) => {
+        // A run can count its days too.
+        if (coming.plans?.some((p) => p.id === event)) coming.changed({ id: event });
+        saved(forPeople);
+      }}
+      onDeleted={(event) => {
+        coming.deleted(event);
+        refresh();
+      }}
     />
   );
   const timer = <Timer open={timerOpen} onOpen={setTimerOpen} />;

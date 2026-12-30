@@ -1,4 +1,4 @@
-import { expect, test as base, type Browser, type Page } from '@playwright/test';
+import { expect, test as base, type Browser, type Locator, type Page } from '@playwright/test';
 
 /** The demo builds its events around today, so each test starts at the same Wednesday morning. */
 const START = new Date('2027-01-13T08:00:00-08:00');
@@ -58,4 +58,25 @@ export const test = base.extend<{ app: App }, { apart: void }>({
     expect(problems, 'errors in the browser console').toEqual([]);
   },
 });
+/** The controls that touch each other, or are too small for a finger. */
+export const crowded = (part: Locator, isWall: boolean) => part.evaluate((body, least) => {
+  const seen = (selector: string) => [...body.querySelectorAll<HTMLElement>(selector)].filter((el) => el.offsetWidth);
+  const nameOf = (el: HTMLElement) => el.ariaLabel || el.textContent || el.tagName;
+  const all = seen('button, input, h3');
+  const close = all.flatMap((a, i) => all.slice(i + 1).flatMap((b) => {
+    const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    const space = Math.max(q.left - p.right, p.left - q.right, q.top - p.bottom, p.top - q.bottom);
+    // The two halves of a switch between forms stand together on purpose.
+    return space > 3.5 || a.contains(b) || a.closest('.segmented') ? [] : [`${nameOf(a)} | ${nameOf(b)}: ${space}`];
+  }));
+  const small = seen('button').flatMap((el) => {
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const at = (y: number) => document.elementFromPoint((left + right) / 2, y)?.closest('button') === el;
+    const middle = (top + bottom) / 2;
+    return at(middle + least / 2 - 1.5) && at(middle - least / 2 + 1.5) ? [] : [`${nameOf(el)} is small`];
+  });
+  return [...close, ...small];
+}, isWall ? 76 : 44);
+
 export { expect };

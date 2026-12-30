@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test, type App } from './app';
+import { expect, test, type App, crowded } from './app';
 
 /** What each dialog is for is in Sheet.tsx: look in a card, change in a panel, and a question before a delete. */
 const boxOf = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
@@ -110,26 +110,7 @@ for (const [name, open] of FORMS) {
     const form = page.getByRole('dialog', { name, exact: true });
     await expect(form).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const wrong = await form.locator('.sheet-body').evaluate((body, least) => {
-      const seen = (selector: string) => [...body.querySelectorAll<HTMLElement>(selector)].filter((el) => el.offsetWidth);
-      const nameOf = (el: HTMLElement) => el.ariaLabel || el.textContent || el.tagName;
-      const all = seen('button, input, h3');
-      const close = all.flatMap((a, i) => all.slice(i + 1).flatMap((b) => {
-        const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
-        const space = Math.max(q.left - p.right, p.left - q.right, q.top - p.bottom, p.top - q.bottom);
-        // The two halves of a switch between forms stand together on purpose.
-        return space > 3.5 || a.closest('.segmented') ? [] : [`${nameOf(a)} | ${nameOf(b)}: ${space}`];
-      }));
-      const small = seen('button').flatMap((el) => {
-        el.scrollIntoView({ block: 'center', behavior: 'instant' });
-        const { left, right, top, bottom } = el.getBoundingClientRect();
-        const at = (y: number) => document.elementFromPoint((left + right) / 2, y)?.closest('button') === el;
-        const middle = (top + bottom) / 2;
-        return at(middle + least / 2 - 1.5) && at(middle - least / 2 + 1.5) ? [] : [`${nameOf(el)} is small`];
-      });
-      return [...close, ...small];
-    }, app.isWall ? 76 : 44);
-    expect(wrong).toEqual([]);
+    expect(await crowded(form.locator('.sheet-body'), app.isWall)).toEqual([]);
   });
 }
 

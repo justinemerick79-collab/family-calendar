@@ -117,10 +117,14 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.
 - On the wall a window closes after 5 minutes with no touch (owner, 2026-12-27), because an open window holds back updates (`src/left.ts`). A form with a change stays:
   each new form must call `useUnsaved` with what it holds. A dinner has its own 60 minutes (`stays`). A window also waits while a timer is in the center.
-- Groceries (owner, 2026-12-28): the rules are in `src/grocery.ts` (pure), the data in `src/useGroceries.ts`. An item in `grocery` has the ID of its list; with none, or with a list that is
+- Groceries (owner, 2026-12-28, second version 2026-12-30): the rules are in `src/grocery.ts` (pure), the data in `src/useGroceries.ts`. An item in `grocery` has the ID of its list; with none, or with a list that is
   gone, it is in "Items we need". So a list that ends needs no change of its open items, and none can get lost. Other lists are in `groceryLists`, with a last day.
+- **Items are crossed off only in a run** ("Shopping now", `isShopping`): from the start time of its event, or while an item is crossed off. At all other times a tap selects items, to move or delete them, and there are no circles.
+- A list shows an item one time (`isSame`: capitals, spaces and a simple plural). Two phones can still save two: `itemsIn` shows one line, and each change must take the copies along (`withCopies`, `arrive`).
 - A grocery run is a normal event in Google Calendar, with nothing hidden in it: the list knows the event, not the other way around. The event is saved first, then the list and its items in one write.
+  "Start now" makes the event in this hour, or moves the planned one. It never moves or deletes a run that repeats. Deleting a list with a planned run deletes its event too, after a question.
   A run list ends the day after the run and moves with it. Before that the app asks Google for the event. Any device with a connection ends a list, but not while a person looks at Groceries there.
+- A list that ends goes to `groceryArchive`, one document with its items and the ID of the list, so two devices make one. It goes away after a year. A deleted list does not go there. Its items can only be copied.
 - Birthdays and "Coming up" (owner, 2026-12-28): a birthday is a yearly all-day event in Google Calendar with its own form (`src/birthdays.ts`, pure). Two hidden fields next to `people`: `remind` (days before, or `all`)
   and `birthday` (the year of birth, or `yes`). A save without them leaves them alone. An edit or a delete is always for all years. February 29 is "the last day of February" (`on: 'last-day'`, yearly).
 - `src/coming.ts` (pure) says which lines show. `listComingUp` reads 400 days and picks the events with `remind`; each device keeps a copy for an hour (`src/useComing.ts`). Firestore `plans/{event or series}` has

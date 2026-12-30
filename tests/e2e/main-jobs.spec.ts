@@ -44,17 +44,18 @@ test('deletes one date of a weekly event and keeps the others', async ({ app, pa
   await expect(practice).toHaveCount(1);
 });
 
-test('checks off and clears a grocery', async ({ app, page }) => {
+test('adds a grocery, and crosses it off in the store', async ({ app, page }) => {
   await app.open();
   await app.openList('Groceries');
   await page.getByLabel('Add an item').fill('Olive oil');
   await page.getByRole('region', { name: 'Groceries' }).getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Start now' }).click();
   const oil = page.getByRole('checkbox', { name: 'Olive oil' });
   await oil.click();
   await expect(oil).toBeChecked();
-  await page.getByRole('button', { name: /Clear checked/ }).click();
-  await expect(oil).toHaveCount(0);
-  await expect(page.getByRole('checkbox', { name: 'Milk' })).toBeVisible();
+  await page.getByRole('button', { name: 'End run' }).click();
+  await expect(page.getByText('Olive oil')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Milk', exact: true })).toBeVisible();
 });
 
 test('finishes a daily chore, which comes back the next day', async ({ app, page }) => {

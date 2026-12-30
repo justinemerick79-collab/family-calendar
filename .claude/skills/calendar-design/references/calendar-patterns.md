@@ -134,9 +134,10 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 
 ## Lists
 
-- One tap checks an item. A checked item goes to the bottom, with a line through it. "Clear checked" removes it.
+- Groceries: a circle means "Shopping now", and one tap crosses an item off. It goes to the bottom, with a line through it. Without a run there are no circles: a tap selects, and "Move to", "Delete" and × take the place of the other buttons, in sight during scrolling.
+- "Shopping now" is a blue band with the words, "4 of 12" and a bar. These lists come first. Each column on the wall scrolls by itself.
 - After an add, the field is empty and ready for the next item.
-- Groceries: "Items we need" comes first and is always there. Each other list has a column on the wall, and one line above it on a phone. A new item goes to "Items we need" with no question.
+- "Items we need" is always there, before the lists with no run. Each other list has a column on the wall, and one line above it on a phone. A new item goes to "Items we need" with no question.
 - A chore is a white row on the tint of its person, with its check at the right. A finished one goes back into the tint. Groceries keep the check at the left.
 - Each person has a tinted group with their badge, name and a pill such as "1 of 3" that fills. In the large area the groups stand in one row, never in two. A column is not narrower than its words need. When the row is full it scrolls sideways, with a part of the next column in sight.
 - "Tasks" is the word on the screen for routines and chores together. Each person has one column: stars, routines, then chores.

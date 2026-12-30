@@ -90,13 +90,15 @@ export const live: Backend = {
     ids.forEach((id) => batch.delete(doc(db, name, id)));
     return batch.commit();
   },
-  saveGroceries: ({ lists = [], items = [], moves = [], removeLists = [], removeItems = [] }) => {
+  saveGroceries: ({ lists = [], items = [], archive = [], moves = [], removeLists = [], removeItems = [], removeArchive = [] }) => {
     const batch = writeBatch(db);
     lists.forEach(({ id, ...fields }) => batch.set(doc(db, 'groceryLists', id), fields));
     items.forEach(({ id, ...fields }) => batch.set(doc(db, 'grocery', id), fields));
-    moves.forEach(({ id, list }) => batch.update(doc(db, 'grocery', id), { list }));
+    moves.forEach(({ id, list }) => batch.update(doc(db, 'grocery', id), { list, done: false }));
+    archive.forEach(({ id, ...fields }) => batch.set(doc(db, 'groceryArchive', id), fields));
     removeLists.forEach((id) => batch.delete(doc(db, 'groceryLists', id)));
     removeItems.forEach((id) => batch.delete(doc(db, 'grocery', id)));
+    removeArchive.forEach((id) => batch.delete(doc(db, 'groceryArchive', id)));
     return batch.commit();
   },
   savePlan: (id, fields) => setDoc(doc(db, 'plans', id), fields, { merge: true }),

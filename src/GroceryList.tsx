@@ -1,22 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
-import type { Day } from './dates';
-import { alsoIn, endOf, itemsIn, listName, NEEDS, newFor, newText, openIn, runName, shortDay, type Grocery, type GroceryList } from './grocery';
-import { useUnsaved } from './left';
-import { DateField } from './Pickers';
-import { ItemChoice, RunSheet } from './RunSheet';
-import { Sheet } from './Sheet';
+import { toDay, type Day } from './dates';
+import { inOrder, isShopping, itemsIn, listName, NEEDS, openIn, runTime, shortDay, type Grocery, type GroceryList } from './grocery';
+import { GroceryArchive } from './GroceryArchive';
+import { GroceryCard } from './GroceryCard';
+import { DeleteList, EditList, itemCount, ListChoice, NewList } from './GroceryForms';
+import { RunSheet } from './RunSheet';
 import type { Groceries } from './useGroceries';
 import { useTemporary } from './useTemporary';
 
-const UNDO_MS = 5000;
-const ALSO_MS = 8000;
+const UNDO_MS = 8000;
 
 interface Props {
   backend: Backend;
   groceries: Groceries;
-  today: Day;
+  now: Date;
   online: boolean;
   near: PlaceSearch['near'];
   /** Phones show one list at a time. Other screens show all, side by side. */
@@ -25,49 +24,99 @@ interface Props {
   shown: string | null;
   onShow: (list: string | null) => void;
   onDay: (day: Day) => void;
-  /** A run is on the calendar now. */
-  onPlanned: (people: string[]) => void;
+  /** The calendar has a run more, or one at another time. */
+  onCalendar: (people: string[], event: string) => void;
+  onDeleted: (event: string) => void;
 }
 
-/** `null` = "Items we need". `moved` = the items that go to a new list. */
-type Open = { kind: 'run' | 'move'; list: GroceryList | null } | { kind: 'edit'; list: GroceryList } | { kind: 'new'; moved: Grocery[] };
+/** `null` = "Items we need". `moved` and `texts` = the items that go to a new list. */
+type Open =
+  | { kind: 'run'; list: GroceryList | null }
+  | { kind: 'move'; list: GroceryList | null; chosen: Grocery[]; after: () => void }
+  | { kind: 'edit' | 'delete'; list: GroceryList }
+  | { kind: 'new'; moved: Grocery[]; texts: string[]; after?: () => void }
+  | { kind: 'archive' };
 
-export function GroceryLists({ backend, groceries, today, online, near, wide, shown, onShow, onDay, onPlanned }: Props) {
+export function GroceryLists({ backend, groceries, now, online, near, wide, shown, onShow, onDay, onCalendar, onDeleted }: Props) {
   const { items, lists, error } = groceries;
+  const today = toDay(now);
   const [open, setOpen] = useState<Open | null>(null);
   const [undo, setUndo] = useTemporary<{ label: string; back: () => void } | null>(null, UNDO_MS);
+  /** The list whose run is being saved. '' = "Items we need". */
+  const [starting, setStarting] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
   const close = () => setOpen(null);
   const done = (label: string, back: () => void) => setUndo({ label, back });
 
   if (!items || !lists) return <section className="list" aria-label="Groceries" aria-busy="true">{error && <p className="banner" role="alert">{error}</p>}</section>;
 
+  const failed = (e: unknown) => setProblem(e instanceof Error ? e.message : String(e));
+  const start = async (list: GroceryList | null) => {
+    setStarting(list?.id ?? '');
+    setProblem('');
+    try {
+      const { listId, event, people, isNew, undo: back } = await groceries.start(list);
+      onShow(listId);
+      onCalendar(people, event);
+      done('The run is on the calendar.', () => void back().then(() => (isNew ? onDeleted(event) : onCalendar(people, event)), failed));
+    } catch (e) {
+      failed(e);
+    }
+    setStarting(null);
+  };
+  const end = (list: GroceryList) => {
+    const { back, undo: putBack } = groceries.end(list);
+    done(back ? `${itemCount(back)} went back to ${NEEDS}.` : 'Run ended.', putBack);
+    onShow(null);
+  };
+  const removeList = async (list: GroceryList, keepItems: boolean, event: string | null) => {
+    const back = await groceries.removeList(list, keepItems, event);
+    // The event cannot come back, so its list does not either.
+    if (list.run) setUndo(null);
+    else done(`Deleted ${listName(list, lists)}.`, back);
+    onShow(null);
+  };
+
+  const order = inOrder(items, lists, now);
   const one = lists.find((l) => l.id === shown) ?? null;
   const card = (list: GroceryList | null) => (
-    <ListCard
+    <GroceryCard
       key={list?.id ?? ''}
       list={list}
+      now={now}
       groceries={{ ...groceries, items, lists }}
       online={online}
       isShown={wide && list !== null && list.id === shown}
-      onOpen={setOpen}
+      isStarting={starting === (list?.id ?? '')}
+      onStart={() => void start(list)}
+      onEnd={() => end(list!)}
+      onPlan={() => setOpen({ kind: 'run', list })}
+      onEdit={() => setOpen({ kind: 'edit', list: list! })}
+      onDelete={() => (list!.run || itemsIn(list, items, lists).length ? setOpen({ kind: 'delete', list: list! }) : void removeList(list!, false, null))}
+      onMove={(chosen, after) => setOpen({ kind: 'move', list, chosen, after })}
       onDay={onDay}
       onDone={done}
     />
   );
+  const about = (l: GroceryList) =>
+    isShopping(l, items, now) ? <small className="now">Shopping now</small> : <small>{itemCount(openIn(l, items, lists).length)}, {l.run ? `run ${runTime(l.run)}` : `ends ${shortDay(l.ends)}`}</small>;
 
   return (
-    <section className="list" aria-label="Groceries">
+    <section className="list groceries" aria-label="Groceries">
       <div className="row">
         {!wide && one && <button onClick={() => onShow(null)}>‹ All lists</button>}
-        {(wide || !one) && <button onClick={() => setOpen({ kind: 'new', moved: [] })}>+ New list</button>}
+        {(wide || !one) && <>
+          <button onClick={() => setOpen({ kind: 'new', moved: [], texts: [] })}>+ New list</button>
+          <button onClick={() => setOpen({ kind: 'archive' })}>Archived lists</button>
+        </>}
       </div>
-      {error && <p className="banner" role="alert">{error}</p>}
-      {wide ? <div className="chore-groups">{[null, ...lists].map(card)}</div> : (
+      {(problem || error) && <p className="banner" role="alert">{problem || error}</p>}
+      {wide ? <div className="chore-groups">{order.map(card)}</div> : (
         <>
-          {!one && lists.map((l) => (
+          {!one && order.map((l) => l && (
             <button key={l.id} className="list-line" onClick={() => onShow(l.id)}>
-              <span className="clamp">{listName(l)}</span>
-              <small>{openIn(l, items, lists).length} left{!l.run && `, ends ${shortDay(l.ends)}`}</small>
+              <span className="clamp">{listName(l, lists)}</span>
+              {about(l)}
             </button>
           ))}
           {card(one)}
@@ -86,171 +135,74 @@ export function GroceryLists({ backend, groceries, today, online, near, wide, sh
             const id = groceries.plan(event, open.list?.id ?? null, chosen, openedAt);
             close();
             onShow(id);
-            onPlanned(people);
+            onCalendar(people, event.id);
           }}
         />
       )}
       {open?.kind === 'move' && (
-        <MoveSheet
-          list={open.list}
-          items={openIn(open.list, items, lists)}
-          others={[null, ...lists].filter((l) => l?.id !== open.list?.id)}
+        <ListChoice
+          title={`Move ${itemCount(open.chosen.length)} to`}
+          choices={order.filter((l) => l?.id !== open.list?.id)}
+          lists={lists}
           onClose={close}
-          onMove={(moved, to) => {
-            done(`Moved to ${listName(to)}.`, groceries.move(moved, to?.id ?? null));
+          onChoose={(to) => {
+            const { there, undo: back } = groceries.move(open.chosen, to);
+            done(`Moved to ${listName(to, lists)}.${there ? ` ${there} ${there === 1 ? 'was' : 'were'} there already.` : ''}`, back);
+            open.after();
             close();
           }}
-          onNew={(moved) => setOpen({ kind: 'new', moved })}
-          onRemove={(gone) => {
-            done('Removed.', groceries.remove(gone));
-            close();
-          }}
+          onNew={() => setOpen({ kind: 'new', moved: open.chosen, texts: [], after: open.after })}
         />
       )}
       {open?.kind === 'new' && (
-        <ListSheet today={today} list={null} onClose={close} onSave={(name, ends) => {
-          const id = groceries.create(name, ends);
-          if (open.moved.length) done(`Moved to ${name}.`, groceries.move(open.moved, id));
+        <NewList today={today} items={items} lists={lists} moved={open.moved} texts={open.texts} onClose={close} onSave={(name, ends, texts, moved) => {
+          const { id, undo: back } = groceries.create(name, ends, texts, moved);
+          if (open.moved.length) done(`Moved to ${name}.`, back);
+          open.after?.();
           close();
           onShow(id);
         }} />
       )}
       {open?.kind === 'edit' && (
-        <ListSheet today={today} list={open.list} onClose={close} onSave={(name, ends) => {
+        <EditList today={today} list={open.list} onClose={close} onSave={(name, ends) => {
           groceries.change(open.list.id, open.list.run ? { name } : { name, ends });
           close();
-        }} onRemove={open.list.run ? undefined : () => {
-          done('List removed.', groceries.end(open.list));
-          close();
-          onShow(null);
         }} />
+      )}
+      {open?.kind === 'delete' && (
+        <DeleteList
+          list={open.list}
+          lists={lists}
+          count={itemsIn(open.list, items, lists).length}
+          online={online}
+          readEvent={groceries.event}
+          onClose={close}
+          onDelete={async (keepItems, event) => {
+            await removeList(open.list, keepItems, event?.id ?? null);
+            close();
+            if (event) onDeleted(event.id);
+          }}
+        />
+      )}
+      {open?.kind === 'archive' && (
+        <GroceryArchive
+          backend={backend}
+          today={today}
+          now={now}
+          items={items}
+          lists={lists}
+          onClose={close}
+          onCopy={(texts, list) => {
+            const { count, undo: back } = groceries.copy(texts, list);
+            const there = texts.length - count;
+            done(`${count} copied to ${listName(list, lists)}.${there ? ` ${there} ${there === 1 ? 'was' : 'were'} there already.` : ''}`, back);
+            close();
+            onShow(list?.id ?? null);
+          }}
+          onNew={(texts) => setOpen({ kind: 'new', moved: [], texts })}
+        />
       )}
       {undo && <div className="undo over" role="status">{undo.label} <button onClick={() => { undo.back(); setUndo(null); }}>Undo</button></div>}
     </section>
-  );
-}
-
-function ListCard({ list, groceries, online, isShown, onOpen, onDay, onDone }: {
-  list: GroceryList | null; groceries: Groceries & { items: Grocery[]; lists: GroceryList[] }; online: boolean; isShown: boolean;
-  onOpen: (open: Open) => void; onDay: (day: Day) => void; onDone: (label: string, back: () => void) => void;
-}) {
-  const { items, lists } = groceries;
-  const [text, setText] = useState('');
-  const [also, setAlso] = useTemporary('', ALSO_MS);
-  const field = useRef<HTMLInputElement>(null);
-  const card = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (isShown) card.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [isShown]);
-
-  const name = listName(list);
-  const mine = itemsIn(list, items, lists);
-  const open = mine.filter((i) => !i.done);
-  const bought = mine.filter((i) => i.done);
-  const fresh = list ? newFor(list, items, lists) : [];
-
-  return (
-    <section className="chore-group grocery-list" aria-label={name} ref={card}>
-      <h3>{list ? <button onClick={() => onOpen({ kind: 'edit', list })} aria-label={`${name}, edit`}><span className="clamp">{name}</span><span aria-hidden="true">⋯</span></button> : name}{mine.length > 0 && <small>{open.length} left</small>}</h3>
-      {list && (list.name || !list.run) && <p className="quiet">{list.run ? `Run on ${shortDay(list.run.day)}` : `Ends ${shortDay(list.ends)}`}</p>}
-      <div className="row">
-        {list?.run ? <>
-          <button onClick={() => onDay(list.run!.day)}>Show day</button>
-          <button className="primary" onClick={() => onDone('Run finished.', groceries.end(list))}>Finish run</button>
-        </> : <button disabled={!online} onClick={() => onOpen({ kind: 'run', list })}>{online ? 'Plan a run' : 'Offline'}</button>}
-        {open.length > 0 && <button onClick={() => onOpen({ kind: 'move', list })}>Move or remove</button>}
-      </div>
-      {list && fresh.length > 0 && (
-        <div className="fresh" role="status">
-          <p>{newText(fresh)}</p>
-          <div className="row">
-            <button onClick={() => groceries.answerNew(list, true)}>Add</button>
-            <button onClick={() => groceries.answerNew(list, false)}>Not this time</button>
-          </div>
-        </div>
-      )}
-      <form
-        className="add-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const item = text.trim();
-          if (item) {
-            const other = alsoIn(item, list, items, lists);
-            setAlso(other === undefined ? '' : `${item} is also on ${other?.run && !other.name ? shortDay(other.run.day) : listName(other)}`);
-            groceries.add(item, list?.id ?? null);
-          }
-          setText('');
-          // Ready for the next item.
-          field.current?.focus();
-        }}
-      >
-        <input ref={field} aria-label={list ? `Add an item to ${name}` : 'Add an item'} placeholder="Add an item" maxLength={200} enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
-        <button className={list ? '' : 'primary'}>Add</button>
-      </form>
-      {also && <p className="quiet" role="status">{also}</p>}
-      <ul>
-        {mine.map((item) => (
-          <li key={item.id}>
-            <button className="check" role="checkbox" aria-checked={item.done} onClick={() => groceries.tick(item)}>
-              <span className="box" aria-hidden="true">{item.done && '✓'}</span>
-              <span className="text">{item.text}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {mine.length === 0 && <p className="quiet">Nothing needed.</p>}
-      {bought.length > 0 && <button onClick={() => onDone('Cleared.', groceries.remove(bought))}>Clear checked ({bought.length})</button>}
-    </section>
-  );
-}
-
-function MoveSheet({ list, items, others, onClose, onMove, onNew, onRemove }: {
-  list: GroceryList | null; items: Grocery[]; others: (GroceryList | null)[]; onClose: () => void;
-  onMove: (moved: Grocery[], to: GroceryList | null) => void; onNew: (moved: Grocery[]) => void; onRemove: (gone: Grocery[]) => void;
-}) {
-  const [chosen, setChosen] = useState<string[]>([]);
-  // Another person can tick or remove one in the meantime.
-  const picked = items.filter((i) => chosen.includes(i.id));
-  const none = picked.length === 0;
-  return (
-    <Sheet title="Move or remove" onClose={onClose}>
-      <p className="quiet"><span className="clamp">From {listName(list)}</span></p>
-      <div className="field" role="group" aria-label="Move to">Move to
-        <div className="options">
-          {others.map((l) => <button key={l?.id ?? ''} disabled={none} onClick={() => onMove(picked, l)}><span className="clamp">{listName(l)}</span></button>)}
-          <button disabled={none} onClick={() => onNew(picked)}>New list</button>
-        </div>
-      </div>
-      <div className="row"><button className="lose" disabled={none} onClick={() => onRemove(picked)}>Remove</button></div>
-      <ItemChoice items={items} chosen={chosen} onChange={setChosen} />
-    </Sheet>
-  );
-}
-
-/** A new list, or the name and the end date of one. The end date of a run comes from its event. */
-function ListSheet({ today, list, onClose, onSave, onRemove }: { today: Day; list: GroceryList | null; onClose: () => void; onSave: (name: string, ends: Day) => void; onRemove?: () => void }) {
-  const [name, setName] = useState(list?.name ?? '');
-  const [ends, setEnds] = useState(list?.ends ?? endOf(today));
-  const [error, setError] = useState('');
-  useUnsaved([name, ends]);
-  const save = () => {
-    if (!name.trim() && !list?.run) setError('Type a name.');
-    else if (!list?.run && ends < today) setError('The end date is in the past.');
-    else onSave(name.trim(), ends);
-  };
-  return (
-    <Sheet title={list ? 'Edit list' : 'New list'} onClose={onClose} action={<button className="primary" onClick={save}>Save</button>}>
-      {error && <p className="banner" role="alert">{error}</p>}
-      <label className="field">List name
-        <input value={name} maxLength={200} enterKeyHint="done" placeholder={list?.run ? runName(list.run.day) : ''} onChange={(e) => setName(e.target.value)} />
-      </label>
-      {!list?.run && (
-        <div className="field" role="group" aria-label="Ends">Ends
-          <div className="when-row"><DateField label="Ends" value={ends} onChange={setEnds} /></div>
-          <p>Then its open items go back to {NEEDS}.</p>
-        </div>
-      )}
-      {onRemove && <div className="row"><button className="lose" onClick={onRemove}>Remove list</button></div>}
-    </Sheet>
   );
 }

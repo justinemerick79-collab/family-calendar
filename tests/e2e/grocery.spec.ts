@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type App } from './app';
+import { crowded, expect, test, type App } from './app';
 
 const full = { tag: '@full' };
 const card = (page: Page, name: string | RegExp) => page.getByRole('region', { name, exact: typeof name === 'string' });
@@ -16,13 +16,28 @@ async function show(app: App, name: string | RegExp) {
 }
 async function add(page: Page, list: string | RegExp, item: string) {
   await card(page, list).getByPlaceholder('Add an item').fill(item);
-  await card(page, list).getByRole('button', { name: 'Add', exact: true }).last().click();
+  await card(page, list).locator('.add-row button').click();
 }
-async function newList(app: App, name: string) {
+async function newList(app: App, name: string, ...items: string[]) {
   await show(app, 'Items we need');
   await app.page.getByRole('button', { name: '+ New list' }).click();
   await app.sheet().getByLabel('List name').fill(name);
+  const field = app.sheet().getByPlaceholder('Add an item');
+  for (const item of items) {
+    await field.fill(item);
+    await field.press('Enter');
+  }
   await app.sheet().getByRole('button', { name: 'Save' }).click();
+  await expect(app.sheet()).toHaveCount(0);
+}
+/** The words of its items, without "Bought". */
+const itemsOf = (page: Page, name: string | RegExp) => card(page, name).locator('li .text');
+const select = (page: Page, list: string | RegExp, item: string) => card(page, list).getByRole('button', { name: item, exact: true }).click();
+const undo = (page: Page) => page.getByRole('button', { name: 'Undo' }).click();
+/** A run in this hour with Milk, Bananas and Sandwich bread. */
+async function startRun(app: App) {
+  await needs(app.page).getByRole('button', { name: 'Start now' }).click();
+  await expect(card(app.page, RUN)).toContainText('Shopping now');
 }
 /** Plans a run for today with Milk and Bananas, not Sandwich bread. */
 async function planRun(app: App) {
@@ -40,67 +55,272 @@ const openRun = async (app: App) => {
 test('the old groceries are in "Items we need", and a list ends in 7 days', async ({ app, page }) => {
   await app.open();
   await app.openList('Groceries');
-  await expect(needs(page).getByRole('checkbox')).toHaveCount(4);
-  await expect(needs(page).getByRole('checkbox', { name: 'Eggs' })).toBeChecked();
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Milk', 'Bananas', 'Sandwich bread', 'Eggs']);
+  // Checked before items could only be checked in a run.
+  await needs(page).getByRole('button', { name: 'Clear checked (1)' }).click();
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(3);
   await newList(app, 'Costco');
   await expect(card(page, 'Costco')).toContainText('Ends Wed, Jan 20');
-  await add(page, 'Costco', 'milk');
-  await expect(card(page, 'Costco').getByRole('status')).toHaveText('milk is also on Items we need');
-  await expect(card(page, 'Costco').getByPlaceholder('Add an item')).toBeFocused();
-  await expect(card(page, 'Costco').getByRole('checkbox')).toHaveCount(1);
+  await expect(card(page, 'Costco')).toContainText('Nothing needed.');
 });
 
-test('moves items to a new list and back with Undo, and removes one', async ({ app, page }) => {
+test('nothing can be crossed off before a run: a tap selects, to move or delete', async ({ app, page }) => {
   await app.open();
   await app.openList('Groceries');
-  await needs(page).getByRole('button', { name: 'Move or remove' }).click();
-  await expect(app.sheet().getByRole('button', { name: 'New list' })).toBeDisabled();
-  await expect(app.sheet().getByText('From Items we need')).toBeInViewport();
-  await app.sheet().getByRole('button', { name: 'Select all' }).click();
-  await app.sheet().getByRole('button', { name: 'New list' }).click();
-  await app.sheet().getByLabel('List name').fill('Costco');
-  await app.sheet().getByRole('button', { name: 'Save' }).click();
-  await expect(card(page, 'Costco').getByRole('checkbox')).toHaveCount(3);
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(card(page, 'Costco').getByRole('checkbox')).toHaveCount(0);
+  await expect(needs(page).getByRole('checkbox')).toHaveCount(0);
+  await newList(app, 'Costco');
   await show(app, 'Items we need');
-  await expect(needs(page).getByRole('checkbox')).toHaveCount(4);
-  await needs(page).getByRole('button', { name: 'Move or remove' }).click();
-  await app.sheet().getByRole('checkbox', { name: 'Milk' }).click();
-  await app.sheet().getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(needs(page).getByRole('checkbox', { name: 'Milk' })).toHaveCount(0);
-  await expect(needs(page).getByRole('checkbox')).toHaveCount(3);
+  await select(page, 'Items we need', 'Milk');
+  await select(page, 'Items we need', 'Bananas');
+  await expect(needs(page)).toContainText('2 selected');
+  await needs(page).getByRole('button', { name: 'Move to' }).click();
+  await app.sheet().getByRole('button', { name: 'Costco' }).click();
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Sandwich bread', 'Eggs']);
+  await undo(page);
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
+  await select(page, 'Items we need', 'Milk');
+  await needs(page).getByRole('button', { name: 'Delete' }).click();
+  await expect(app.sheet()).toHaveCount(0);
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Bananas', 'Sandwich bread', 'Eggs']);
+  await undo(page);
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
+  await select(page, 'Items we need', 'Milk');
+  await needs(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(needs(page).getByRole('button', { name: 'Plan a run' })).toBeVisible();
 });
 
-test('plans a run, adds a new item to it, and finishes it', async ({ app, page }) => {
+test('makes a new list with moved and new items in one step', async ({ app, page }) => {
+  await app.open();
+  await app.openList('Groceries');
+  await select(page, 'Items we need', 'Milk');
+  await needs(page).getByRole('button', { name: 'Move to' }).click();
+  await app.sheet().getByRole('button', { name: '+ New list' }).click();
+  await app.sheet().getByRole('button', { name: 'Save' }).click();
+  await expect(app.sheet().getByRole('alert')).toHaveText('Type a name.');
+  await app.sheet().getByLabel('List name').fill('Costco');
+  const field = app.sheet().getByPlaceholder('Add an item');
+  await field.fill('milk');
+  await field.press('Enter');
+  await expect(app.sheet().getByRole('status')).toHaveText('milk is here already');
+  await field.fill('banana');
+  await field.press('Enter');
+  await expect(app.sheet().getByRole('status')).toHaveText('Moves here from Items we need');
+  await field.fill('Soap');
+  await field.press('Enter');
+  await app.sheet().getByRole('button', { name: 'Take out Soap' }).click();
+  // Still in the field.
+  await field.fill('Rice');
+  await app.sheet().getByRole('button', { name: 'Save' }).click();
+  expect((await itemsOf(page, 'Costco').allTextContents()).sort()).toEqual(['Bananas', 'Milk', 'Rice']);
+  await undo(page);
+  await expect(card(page, 'Costco')).toHaveCount(0);
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
+});
+
+test('a list never has the same item two times', async ({ app, page }) => {
+  await app.open();
+  await app.openList('Groceries');
+  await add(page, 'Items we need', 'banana');
+  await expect(needs(page).getByRole('status')).toHaveText('Bananas is here already');
+  await expect(needs(page).locator('li.found')).toHaveText('Bananas');
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
+  await newList(app, 'Costco', 'Rice', 'Milk');
+  await expect(itemsOf(page, 'Costco')).toHaveCount(2);
+  await add(page, 'Costco', 'bananas');
+  await expect(card(page, 'Costco').getByRole('status')).toHaveText('Moved from Items we need');
+  await expect(card(page, 'Costco').getByPlaceholder('Add an item')).toBeFocused();
+  await show(app, 'Items we need');
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Sandwich bread', 'Eggs']);
+  await add(page, 'Items we need', 'rice');
+  await expect(needs(page).getByRole('status')).toContainText('rice is already on Costco');
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(2);
+  await needs(page).getByRole('button', { name: 'Add anyway' }).click();
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(3);
+  await show(app, 'Costco');
+  await select(page, 'Costco', 'Rice');
+  await card(page, 'Costco').getByRole('button', { name: 'Move to' }).click();
+  await app.sheet().getByRole('button', { name: 'Items we need' }).click();
+  await expect(page.getByText('Moved to Items we need. 1 was there already.')).toBeVisible();
+  await show(app, 'Items we need');
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(3);
+});
+
+test('the delete icon asks only when something would be lost', async ({ app, page }) => {
+  await app.open();
+  await app.openList('Groceries');
+  const remove = () => card(page, 'Costco').getByRole('button', { name: 'Delete Costco' }).click();
+  await expect(needs(page).getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+  await newList(app, 'Costco');
+  await remove();
+  await expect(app.sheet()).toHaveCount(0);
+  await expect(card(page, 'Costco')).toHaveCount(0);
+  await undo(page);
+  await show(app, 'Costco');
+  await add(page, 'Costco', 'Rice');
+  await remove();
+  await expect(app.sheet().getByRole('heading', { name: 'Delete Costco and its 1 item?' })).toBeVisible();
+  await app.sheet().getByRole('button', { name: 'Cancel' }).click();
+  await expect(itemsOf(page, 'Costco')).toHaveCount(1);
+  await remove();
+  await app.sheet().getByRole('button', { name: 'Keep the items' }).click();
+  await expect(card(page, 'Costco')).toHaveCount(0);
+  await expect(itemsOf(page, 'Items we need').filter({ hasText: 'Rice' })).toHaveCount(1);
+  await newList(app, 'Costco', 'Beans');
+  await remove();
+  await app.sheet().getByRole('button', { name: 'Delete list and items' }).click();
+  await expect(card(page, 'Costco')).toHaveCount(0);
+  await expect(page.getByText('Beans')).toHaveCount(0);
+  // It is not a list that is over.
+  await page.getByRole('button', { name: 'Archived lists' }).click();
+  await expect(app.sheet()).toContainText('No archived lists yet.');
+});
+
+test('a list with a planned run goes together with its event', async ({ app, page }) => {
   await app.open();
   await app.openList('Groceries');
   await planRun(app);
-  await expect(card(page, 'Grocery run, Wed, Jan 13').getByRole('checkbox')).toHaveCount(2);
-  await expect(card(page, RUN)).not.toContainText('new item');
-  await show(app, 'Items we need');
-  // Bread was left out on purpose. Eggs is ticked.
-  await expect(needs(page).getByRole('checkbox')).toHaveCount(2);
-  await page.clock.runFor(1000);
-  await add(page, 'Items we need', 'Rice');
+  await card(page, RUN).getByRole('button', { name: /^Delete Grocery run/ }).click();
+  await expect(app.sheet()).toContainText('This also deletes the grocery run on Wed, Jan 13 from the calendar.');
+  await app.sheet().getByRole('button', { name: 'Keep the items' }).click();
+  await expect(app.sheet()).toHaveCount(0);
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Calendar' }).click();
+  await expect(page.locator('.sidebar .chip', { hasText: 'Dentist' })).toBeVisible();
+  await expect(page.locator('.sidebar .chip', { hasText: 'Grocery run' })).toHaveCount(0);
+});
+
+test('"Start now" puts the run on the calendar, and "End run" keeps the list', async ({ app, page }) => {
+  await app.open();
+  await app.openList('Groceries');
+  await startRun(app);
+  await expect(card(page, 'Grocery run, Wed, Jan 13').getByRole('checkbox')).toHaveCount(3);
+  await expect(card(page, RUN).getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+  const milk = card(page, RUN).getByRole('checkbox', { name: 'Milk' });
+  expect((await milk.locator('.box').boundingBox())!.x).toBeLessThan((await milk.locator('.text').boundingBox())!.x);
+  await milk.click();
+  await expect(milk).toBeChecked();
+  await expect(milk.locator('.text')).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(card(page, RUN)).toContainText('Shopping now 1 of 3');
   await openRun(app);
+  await expect(app.sheet()).toContainText('8 – 9 AM');
   await app.sheet().getByRole('button', { name: 'Open list (2 left)' }).click();
-  await expect(card(page, RUN)).toContainText('1 new item: Rice');
-  await card(page, RUN).getByRole('button', { name: 'Add', exact: true }).first().click();
-  await expect(card(page, RUN).getByRole('checkbox')).toHaveCount(3);
-  await expect(card(page, RUN)).not.toContainText('new item');
+  // Typed again, so it is needed again.
+  await add(page, RUN, 'milk');
+  await expect(card(page, RUN)).toContainText('0 of 3');
   await card(page, RUN).getByRole('checkbox', { name: 'Milk' }).click();
-  await card(page, RUN).getByRole('button', { name: 'Finish run' }).click();
-  await expect(card(page, RUN)).toHaveCount(0);
-  await expect(needs(page).getByRole('checkbox', { name: 'Rice' })).toBeVisible();
-  await expect(needs(page).getByRole('checkbox', { name: 'Milk' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await card(page, RUN).getByRole('button', { name: 'Select' }).click();
+  await select(page, RUN, 'Bananas');
+  await card(page, RUN).getByRole('button', { name: 'Delete' }).click();
+  await expect(card(page, RUN)).toContainText('1 of 2');
+  await card(page, RUN).getByRole('button', { name: 'End run' }).click();
+  await expect(page.getByText('1 item went back to Items we need.')).toBeVisible();
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Sandwich bread', 'Eggs']);
+  await undo(page);
   await show(app, RUN);
-  await expect(card(page, RUN).getByRole('checkbox')).toHaveCount(3);
-  await card(page, RUN).getByRole('button', { name: 'Finish run' }).click();
+  await expect(card(page, RUN)).toContainText('1 of 2');
+  await card(page, RUN).getByRole('button', { name: 'End run' }).click();
+  await page.getByRole('button', { name: 'Archived lists' }).click();
+  await app.sheet().getByRole('button', { name: /^Grocery run, Wed, Jan 13/ }).click();
+  await expect(app.sheet().locator('li')).toHaveText([/Sandwich bread.*Not bought/, /Milk.*✓ Bought/]);
+  await app.sheet().getByRole('button', { name: 'Select all' }).click();
+  await app.sheet().getByRole('button', { name: 'Copy to' }).click();
+  await app.sheet().last().getByRole('button', { name: 'Items we need' }).click();
+  await expect(page.getByText('1 copied to Items we need. 1 was there already.')).toBeVisible();
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Sandwich bread', 'Milk', 'Eggs']);
   // The event stays, with no list.
   await openRun(app);
   await expect(app.sheet().getByRole('button', { name: /Open list/ })).toHaveCount(0);
+});
+
+test('copies an archived list to a new list', full, async ({ app, page }) => {
+  await app.open('&manylists');
+  await app.openList('Groceries');
+  await page.getByRole('button', { name: 'Archived lists' }).click();
+  // 100 lists, one for every four days: those of more than a year ago are gone.
+  await expect(app.sheet().locator('.list-line')).toHaveCount(92);
+  await app.sheet().getByRole('button', { name: /^Market 1 / }).first().click();
+  await app.sheet().getByRole('button', { name: 'Select all' }).click();
+  await app.sheet().getByRole('button', { name: 'Copy to' }).click();
+  await app.sheet().last().getByRole('button', { name: '+ New list' }).click();
+  await app.sheet().getByLabel('List name').fill('Saturday');
+  await app.sheet().getByRole('button', { name: 'Save' }).click();
+  await expect(itemsOf(page, 'Saturday')).toHaveText(['Apples', 'Rice', 'Oat milk', 'Paper towels']);
+});
+
+test('"Undo" after "Start now" takes the run off the calendar', async ({ app, page }) => {
+  await app.open();
+  await app.openList('Groceries');
+  await startRun(app);
+  await undo(page);
+  await expect(card(page, RUN)).toHaveCount(0);
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Calendar' }).click();
+  await expect(page.locator('.sidebar .chip', { hasText: 'Dentist' })).toBeVisible();
+  await expect(page.locator('.sidebar .chip', { hasText: 'Grocery run' })).toHaveCount(0);
+});
+
+test('a planned run starts at its time, or earlier with "Start now" and the same event', async ({ app, page }) => {
+  await app.open();
+  await app.openList('Groceries');
+  await planRun(app);
+  await expect(card(page, RUN)).toContainText('Run on Wed, Jan 13, 9 AM');
+  await expect(card(page, RUN).getByRole('checkbox')).toHaveCount(0);
+  await card(page, RUN).getByRole('button', { name: 'Start now' }).click();
+  await expect(card(page, RUN)).toContainText('Shopping now 0 of 2');
+  await undo(page);
+  await expect(card(page, RUN)).toContainText('Run on Wed, Jan 13, 9 AM');
+  await card(page, RUN).getByRole('button', { name: 'Start now' }).click();
+  await expect(card(page, RUN)).toContainText('Shopping now');
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Calendar' }).click();
+  await expect(page.locator('.sidebar .chip', { hasText: 'Grocery run' })).toHaveCount(1);
+  await expect(page.locator('.sidebar .chip', { hasText: 'Grocery run' })).toContainText('8 – 9 AM');
+  // In the store the list is one tap away.
+  await app.openList('Groceries');
+  await expect(card(page, RUN)).toBeVisible();
+});
+
+test('a planned run starts by itself, also with no connection', full, async ({ app, page, context }) => {
+  await app.open();
+  await app.openList('Groceries');
+  await planRun(app);
+  await context.setOffline(true);
+  await page.clock.setSystemTime(new Date('2027-01-13T09:00:05-08:00'));
+  await page.clock.runFor(6000);
+  await card(page, RUN).getByRole('checkbox', { name: 'Milk' }).click();
+  await expect(card(page, RUN)).toContainText('Shopping now 1 of 2');
+  await card(page, RUN).getByRole('button', { name: 'End run' }).click();
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Bananas', 'Sandwich bread', 'Eggs']);
+  await context.setOffline(false);
+});
+
+test('changes nothing when the calendar does not answer', full, async ({ app, page }) => {
+  await app.open('&fail');
+  await app.openList('Groceries');
+  await needs(page).getByRole('button', { name: 'Start now' }).click();
+  await expect(page.getByRole('alert')).toContainText('Google Calendar did not answer');
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
+  await expect(needs(page).getByRole('button', { name: 'Start now' })).toBeEnabled();
+});
+
+test('a new item at home comes to the list of the run', async ({ app, page }) => {
+  await app.open();
+  await app.openList('Groceries');
+  await planRun(app);
+  await expect(itemsOf(page, RUN)).toHaveText(['Milk', 'Bananas']);
+  await expect(card(page, RUN)).not.toContainText('new item');
+  await show(app, 'Items we need');
+  await expect(itemsOf(page, 'Items we need')).toHaveText(['Sandwich bread', 'Eggs']);
+  await page.clock.runFor(1000);
+  await add(page, 'Items we need', 'Rice');
+  await show(app, RUN);
+  await expect(card(page, RUN)).toContainText('1 new item: Rice');
+  // The start does not answer the message.
+  await card(page, RUN).getByRole('button', { name: 'Start now' }).click();
+  await expect(card(page, RUN)).toContainText('Shopping now');
+  await expect(card(page, RUN)).toContainText('1 new item: Rice');
+  await card(page, RUN).locator('.fresh').getByRole('button', { name: 'Add' }).click();
+  await expect(itemsOf(page, RUN)).toHaveCount(3);
+  await expect(card(page, RUN)).not.toContainText('new item');
 });
 
 test('"Not this time" hides the message until the next new item', full, async ({ app, page }) => {
@@ -184,14 +404,6 @@ test('a view from before a move does not take the list back', full, async ({ app
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.filter((t) => t.includes('Jan 13')))).toEqual([]);
 });
 
-test('the check of a grocery is at the left, with a line through a bought item', async ({ app, page }) => {
-  await app.open();
-  await app.openList('Groceries');
-  const eggs = needs(page).getByRole('checkbox', { name: 'Eggs' });
-  expect((await eggs.locator('.box').boundingBox())!.x).toBeLessThan((await eggs.locator('.text').boundingBox())!.x);
-  await expect(eggs.locator('.text')).toHaveCSS('text-decoration-line', 'line-through');
-});
-
 test('moves nothing when the event cannot be saved', async ({ app, page }) => {
   await app.open('&fail');
   await app.openList('Groceries');
@@ -201,7 +413,7 @@ test('moves nothing when the event cannot be saved', async ({ app, page }) => {
   await expect(app.sheet().getByRole('alert')).toContainText('Google Calendar did not answer');
   await expect(app.sheet().getByLabel('Store')).toHaveValue('Corner store');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
-  await expect(needs(page).getByRole('checkbox')).toHaveCount(4);
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
   await expect(card(page, RUN)).toHaveCount(0);
 });
 
@@ -221,7 +433,7 @@ test('a run takes its list to another day', async ({ app, page }) => {
   await expect(app.sheet()).toHaveCount(0);
   await app.openList('Groceries');
   await show(app, RUN);
-  await expect(card(page, 'Grocery run, Fri, Jan 15').getByRole('checkbox')).toHaveCount(2);
+  await expect(itemsOf(page, 'Grocery run, Fri, Jan 15')).toHaveCount(2);
 });
 
 test('deleting a run gives back its items, but keeps a list that a person made', async ({ app, page }) => {
@@ -236,25 +448,26 @@ test('deleting a run gives back its items, but keeps a list that a person made',
   };
   await planRun(app);
   await deleteRun();
-  await expect(needs(page).getByRole('checkbox')).toHaveCount(4);
+  await expect(itemsOf(page, 'Items we need')).toHaveCount(4);
   await expect(page.getByText(RUN)).toHaveCount(0);
 
-  await newList(app, 'Costco');
-  await add(page, 'Costco', 'Rice');
+  await newList(app, 'Costco', 'Rice');
   await card(page, 'Costco').getByRole('button', { name: 'Plan a run' }).click();
   await app.sheet().getByRole('button', { name: 'Save' }).click();
-  await expect(card(page, 'Costco').getByRole('button', { name: 'Finish run' })).toBeVisible();
-  await expect(card(page, 'Costco').getByRole('checkbox', { name: 'Rice' })).toBeVisible();
+  await expect(card(page, 'Costco')).toContainText('Run on Wed, Jan 13, 9 AM');
+  await expect(itemsOf(page, 'Costco')).toHaveText(['Rice']);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Calendar' }).click();
+  await expect(page.locator('.sidebar .chip', { hasText: 'Grocery run: Costco' })).toBeVisible();
   await deleteRun();
   await show(app, 'Costco');
   await expect(card(page, 'Costco')).toContainText('Ends Wed, Jan 20');
-  await expect(card(page, 'Costco').getByRole('checkbox', { name: 'Rice' })).toBeVisible();
+  await expect(itemsOf(page, 'Costco')).toHaveText(['Rice']);
 });
 
 test('a list that ended gives back its open items, but not while a person looks', full, async ({ app, page }) => {
   await app.open('&manylists');
   await app.openList('Groceries');
-  const count = () => needs(page).getByRole('checkbox').count();
+  const count = () => itemsOf(page, 'Items we need').count();
   await expect(needs(page)).toBeVisible();
   const before = await count();
   await page.clock.runFor(40_000);
@@ -265,6 +478,8 @@ test('a list that ended gives back its open items, but not while a person looks'
   await expect(page.getByText('Party')).toHaveCount(0);
   // Party had 6 items. Item 36 and no other was bought.
   expect(await count()).toBe(before + 5);
+  await page.getByRole('button', { name: 'Archived lists' }).click();
+  await expect(app.sheet().getByRole('button', { name: /^Party/ })).toContainText('No run');
 });
 
 test('lists work with no connection, and a run waits', full, async ({ app, page, context }) => {
@@ -272,9 +487,8 @@ test('lists work with no connection, and a run waits', full, async ({ app, page,
   await app.openList('Groceries');
   await context.setOffline(true);
   await expect(needs(page).getByRole('button', { name: 'Offline' })).toBeDisabled();
-  await newList(app, 'Costco');
-  await add(page, 'Costco', 'Rice');
-  await expect(card(page, 'Costco').getByRole('checkbox', { name: 'Rice' })).toBeVisible();
+  await newList(app, 'Costco', 'Rice');
+  await expect(itemsOf(page, 'Costco')).toHaveText(['Rice']);
   await context.setOffline(false);
 });
 
@@ -293,7 +507,42 @@ test('many items and long names can all be read and reached', full, async ({ app
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   const long = /^A very long name/;
   await show(app, long);
-  const box = card(page, long).getByRole('checkbox').last();
+  const box = card(page, long).locator('li button').last();
   await box.scrollIntoViewIfNeeded();
   await expect(box).toBeInViewport();
+});
+
+test('nothing touches in a list, a selection, a run, a new list and the archive, and all can be read', full, async ({ app, page }) => {
+  await app.open('&manylists');
+  if (app.isWall) await page.getByRole('button', { name: 'Use dark look' }).click();
+  await app.openList('Groceries');
+  const check = async (what: string, part: Locator) => {
+    expect(await crowded(part, app.isWall), what).toEqual([]);
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(violations.map((v) => `${what}: ${v.id} ${v.nodes[0]!.target}`)).toEqual([]);
+  };
+  await show(app, 'Costco');
+  const costco = card(page, 'Costco');
+  await check('list', costco);
+  await select(page, 'Costco', 'Item 31');
+  await check('selection', costco);
+  await costco.getByRole('button', { name: 'Cancel' }).click();
+  await costco.getByRole('button', { name: 'Delete Costco' }).click();
+  await check('delete', app.sheet().locator('.sheet-body'));
+  await app.sheet().getByRole('button', { name: 'Cancel' }).click();
+  await costco.getByRole('button', { name: 'Start now' }).click();
+  await expect(costco).toContainText('Shopping now');
+  await page.clock.runFor(9000);
+  await costco.getByRole('checkbox', { name: 'Item 31' }).click();
+  await check('run', costco);
+  await show(app, 'Items we need');
+  await page.getByRole('button', { name: '+ New list' }).click();
+  await app.sheet().getByPlaceholder('Add an item').fill('Soap');
+  await app.sheet().getByPlaceholder('Add an item').press('Enter');
+  await check('new list', app.sheet().locator('.sheet-body'));
+  await app.sheet().getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Archived lists' }).click();
+  await app.sheet().getByRole('button', { name: /^Market 1 / }).first().click();
+  await app.sheet().getByRole('button', { name: 'Select all' }).click();
+  await check('archive', app.sheet().locator('.sheet-body'));
 });

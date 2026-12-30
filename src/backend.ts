@@ -4,7 +4,7 @@ import type { ChoreRecord } from './chores';
 import type { Plan } from './coming';
 import type { Day } from './dates';
 import type { Dinner } from './dinners';
-import type { Grocery, GroceryList } from './grocery';
+import type { ArchivedList, Grocery, GroceryList } from './grocery';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
 import type { Night } from './night';
@@ -37,8 +37,8 @@ export interface Backend {
   addItem<N extends ListName>(name: N, item: Lists[N]): Promise<void>;
   changeItem<N extends ListName>(name: N, id: string, change: Partial<Omit<Lists[N], 'id'>>): Promise<void>;
   removeItems(name: ListName, ids: string[]): Promise<void>;
-  /** All or nothing, so that a list and its items stay together. `moves` = the new list of items that are there already. */
-  saveGroceries(changes: { lists?: GroceryList[]; items?: Grocery[]; moves?: { id: string; list: string }[]; removeLists?: string[]; removeItems?: string[] }): Promise<void>;
+  /** All or nothing, so that a list and its items stay together. `moves` = the new list of items that are there already, still to buy. */
+  saveGroceries(changes: { lists?: GroceryList[]; items?: Grocery[]; archive?: ArchivedList[]; moves?: { id: string; list: string }[]; removeLists?: string[]; removeItems?: string[]; removeArchive?: string[] }): Promise<void>;
   /** Changes only the given fields, and makes the plan if there is none. */
   savePlan(id: string, fields: Partial<Omit<Plan, 'id'>>): Promise<void>;
   watchChoreLog(since: Day, onChange: (records: ChoreRecord[]) => void, onError: (message: string) => void): () => void;

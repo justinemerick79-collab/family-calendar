@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
 import { formProblem, moveStart, newForm, toDraft, type Day, type EventForm } from './dates';
-import { listName, type Grocery, type GroceryList, type RunTime } from './grocery';
+import { eventTitle, listName, type Grocery, type GroceryList, type RunTime } from './grocery';
 import { useUnsaved } from './left';
 import { newEventId } from './lists';
 import { Who } from './People';
@@ -18,7 +18,7 @@ export function RunSheet({ backend, online, near, today, list, items, onClose, o
   onSaved: (event: RunTime, chosen: string[], people: string[], openedAt: number) => void;
 }) {
   const [openedAt] = useState(Date.now);
-  const [form, setForm] = useState<EventForm>(() => ({ ...newForm(today, new Date()), title: 'Grocery run' }));
+  const [form, setForm] = useState<EventForm>(() => ({ ...newForm(today, new Date()), title: eventTitle(list) }));
   const [chosen, setChosen] = useState(() => (list ? [] : items.map((i) => i.id)));
   // The same one for a second try, so that it cannot make two events.
   const [id] = useState(newEventId);
@@ -65,7 +65,7 @@ export function RunSheet({ backend, online, near, today, list, items, onClose, o
 }
 
 /** Items to choose, with one button for all. */
-export function ItemChoice({ items, chosen, onChange }: { items: Grocery[]; chosen: string[]; onChange: (ids: string[]) => void }) {
+function ItemChoice({ items, chosen, onChange }: { items: Grocery[]; chosen: string[]; onChange: (ids: string[]) => void }) {
   if (items.length === 0) return <p className="quiet">No items yet. They can come later.</p>;
   const isAll = items.every((i) => chosen.includes(i.id));
   return (

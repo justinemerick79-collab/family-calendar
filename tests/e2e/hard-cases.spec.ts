@@ -19,10 +19,11 @@ test('locks events and keeps lists working with no connection', full, async ({ a
   await expect(page.getByRole('status')).toContainText('Offline');
   await expect(page.getByRole('button', { name: '+ Add', exact: true })).toBeDisabled();
   await app.openList('Groceries');
-  await page.getByRole('checkbox', { name: 'Milk' }).click();
-  await expect(page.getByRole('checkbox', { name: 'Milk' })).toBeChecked();
+  await page.getByRole('button', { name: 'Milk', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Milk', exact: true })).toHaveCount(0);
   await context.setOffline(false);
-  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toHaveCount(0);
 });
 
 test('the built app opens with no connection', full, async ({ page, context }) => {
@@ -129,12 +130,13 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
     await app.openList(list);
     await check(list);
     if (list === 'Groceries') {
-      await page.getByRole('button', { name: 'Move or remove' }).click();
-      await app.sheet().getByRole('button', { name: 'Select all' }).click();
+      await page.getByRole('button', { name: 'Milk', exact: true }).click();
+      await page.getByRole('button', { name: 'Move to' }).click();
       await check('move groceries');
       await app.sheet().getByRole('button', { name: 'New list' }).click();
       await check('new grocery list');
       await app.sheet().getByRole('button', { name: 'Close' }).click();
+      await page.getByRole('button', { name: 'Cancel' }).click();
       await page.getByRole('button', { name: 'Plan a run' }).click();
       await check('plan a run');
       await app.sheet().getByRole('button', { name: 'Save' }).click();
