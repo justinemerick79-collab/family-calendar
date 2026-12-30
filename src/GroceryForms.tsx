@@ -18,14 +18,14 @@ export const itemCount = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
 /** "Eggs is already on Sat, Jan 2" */
 export const alreadyOn = (text: string, list: GroceryList, lists: GroceryList[]) => `${text} is already on ${list.run && !list.name ? runTime(list.run) : listName(list, lists)}`;
 
-/** The field for a new item, ready for the next one at once. */
-export function AddItem({ label, strong, text, onText, onAdd }: { label: string; strong: boolean; text: string; onText: (text: string) => void; onAdd: (text: string) => Notice | null }) {
+/** The field for a new item, ready for the next one at once. Its button comes with the first letter, so that an empty field has nothing to press. */
+export function AddItem({ label, text, onText, onAdd }: { label: string; text: string; onText: (text: string) => void; onAdd: (text: string) => Notice | null }) {
   const [notice, setNotice] = useTemporary<Notice | null>(null, (n) => (n?.again ? ASK_MS : NOTICE_MS));
   const field = useRef<HTMLInputElement>(null);
   return (
     <>
       <form
-        className="add-row"
+        className="add-item"
         onSubmit={(e) => {
           e.preventDefault();
           const item = text.trim();
@@ -35,7 +35,7 @@ export function AddItem({ label, strong, text, onText, onAdd }: { label: string;
         }}
       >
         <input ref={field} aria-label={label} placeholder="Add an item" maxLength={200} enterKeyHint="done" value={text} onChange={(e) => onText(e.target.value)} />
-        <button className={strong ? 'primary' : ''}>Add</button>
+        {text.trim() && <button className="primary">Add</button>}
       </form>
       {notice && (
         <div className="notice" role="status">
@@ -94,13 +94,13 @@ export function NewList({ today, items, lists, moved, texts, onClose, onSave }: 
         <input value={name} maxLength={200} enterKeyHint="next" onChange={(e) => setName(e.target.value)} />
       </label>
       <div className="field" role="group" aria-label="Items">Items
-        <AddItem label="Add an item to the new list" strong={false} text={text} onText={setText} onAdd={(typed) => {
+        <AddItem label="Add an item to the new list" text={text} onText={setText} onAdd={(typed) => {
           const { entries: next, notice } = read(typed);
           setEntries(next);
           return notice;
         }} />
         {entries.length > 0 && (
-          <ul className="new-items">
+          <ul className="new-items rows">
             {/* The last one is next to the field, where the person looks. */}
             {[...entries].reverse().map((e) => (
               <li key={e.from?.id ?? e.text}>

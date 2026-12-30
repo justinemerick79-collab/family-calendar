@@ -16,7 +16,7 @@ async function show(app: App, name: string | RegExp) {
 }
 async function add(page: Page, list: string | RegExp, item: string) {
   await card(page, list).getByPlaceholder('Add an item').fill(item);
-  await card(page, list).locator('.add-row button').click();
+  await card(page, list).locator('.add-item button').click();
 }
 async function newList(app: App, name: string, ...items: string[]) {
   await show(app, 'Items we need');
@@ -60,8 +60,8 @@ test('the old groceries are in "Items we need", and a list ends in 7 days', asyn
   await needs(page).getByRole('button', { name: 'Clear checked (1)' }).click();
   await expect(itemsOf(page, 'Items we need')).toHaveCount(3);
   await newList(app, 'Costco');
-  await expect(card(page, 'Costco')).toContainText('Ends Wed, Jan 20');
-  await expect(card(page, 'Costco')).toContainText('Nothing needed.');
+  await expect(card(page, 'Costco')).toContainText('ends Wed, Jan 20');
+  await expect(card(page, 'Costco')).toContainText('Nothing needed');
 });
 
 test('nothing can be crossed off before a run: a tap selects, to move or delete', async ({ app, page }) => {
@@ -221,7 +221,7 @@ test('"Start now" puts the run on the calendar, and "End run" keeps the list', a
   await card(page, RUN).getByRole('button', { name: 'End run' }).click();
   await page.getByRole('button', { name: 'Archived lists' }).click();
   await app.sheet().getByRole('button', { name: /^Grocery run, Wed, Jan 13/ }).click();
-  await expect(app.sheet().locator('li')).toHaveText([/Sandwich bread.*Not bought/, /Milk.*✓ Bought/]);
+  await expect(app.sheet().locator('li')).toHaveText([/Sandwich bread.*Not bought/, /Milk.*Bought/]);
   await app.sheet().getByRole('button', { name: 'Select all' }).click();
   await app.sheet().getByRole('button', { name: 'Copy to' }).click();
   await app.sheet().last().getByRole('button', { name: 'Items we need' }).click();
@@ -263,12 +263,12 @@ test('a planned run starts at its time, or earlier with "Start now" and the same
   await app.open();
   await app.openList('Groceries');
   await planRun(app);
-  await expect(card(page, RUN)).toContainText('Run on Wed, Jan 13, 9 AM');
+  await expect(card(page, RUN)).toContainText('run Wed, Jan 13, 9 AM');
   await expect(card(page, RUN).getByRole('checkbox')).toHaveCount(0);
   await card(page, RUN).getByRole('button', { name: 'Start now' }).click();
   await expect(card(page, RUN)).toContainText('Shopping now 0 of 2');
   await undo(page);
-  await expect(card(page, RUN)).toContainText('Run on Wed, Jan 13, 9 AM');
+  await expect(card(page, RUN)).toContainText('run Wed, Jan 13, 9 AM');
   await card(page, RUN).getByRole('button', { name: 'Start now' }).click();
   await expect(card(page, RUN)).toContainText('Shopping now');
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Calendar' }).click();
@@ -454,13 +454,13 @@ test('deleting a run gives back its items, but keeps a list that a person made',
   await newList(app, 'Costco', 'Rice');
   await card(page, 'Costco').getByRole('button', { name: 'Plan a run' }).click();
   await app.sheet().getByRole('button', { name: 'Save' }).click();
-  await expect(card(page, 'Costco')).toContainText('Run on Wed, Jan 13, 9 AM');
+  await expect(card(page, 'Costco')).toContainText('run Wed, Jan 13, 9 AM');
   await expect(itemsOf(page, 'Costco')).toHaveText(['Rice']);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Calendar' }).click();
   await expect(page.locator('.sidebar .chip', { hasText: 'Grocery run: Costco' })).toBeVisible();
   await deleteRun();
   await show(app, 'Costco');
-  await expect(card(page, 'Costco')).toContainText('Ends Wed, Jan 20');
+  await expect(card(page, 'Costco')).toContainText('ends Wed, Jan 20');
   await expect(itemsOf(page, 'Costco')).toHaveText(['Rice']);
 });
 
@@ -542,7 +542,41 @@ test('nothing touches in a list, a selection, a run, a new list and the archive,
   await check('new list', app.sheet().locator('.sheet-body'));
   await app.sheet().getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Archived lists' }).click();
+  await expect(app.sheet().locator('.list-line').first()).toBeVisible();
+  const tight = await app.sheet().locator('.list-line').evaluateAll((all) => all.filter((el) => el.querySelector('small')!.offsetHeight + 12 > el.clientHeight).length);
+  expect(tight, 'archived lists whose words do not fit').toBe(0);
   await app.sheet().getByRole('button', { name: /^Market 1 / }).first().click();
   await app.sheet().getByRole('button', { name: 'Select all' }).click();
   await check('archive', app.sheet().locator('.sheet-body'));
+});
+
+test('the buttons of a list have their space on a laptop, a tablet and a small phone', full, async ({ app, page }) => {
+  // The wall has one size.
+  if (app.isWall) return;
+  for (const [width, height] of [[1440, 900], [1024, 768], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await app.open('&manylists');
+    await page.getByRole('button', { name: 'Groceries' }).first().click();
+    if (width < 700) await page.locator('.list-line', { hasText: 'Costco' }).click();
+    const costco = card(page, 'Costco');
+    expect(await crowded(costco, false), `${width} list`).toEqual([]);
+    await select(page, 'Costco', 'Item 31');
+    // The selection bar stays in sight, so it is above other things while the page is scrolled.
+    await page.evaluate(() => scrollTo(0, 0));
+    expect(await crowded(costco, false), `${width} selection`).toEqual([]);
+    await costco.getByRole('button', { name: 'Cancel' }).click();
+    await costco.getByRole('button', { name: 'Start now' }).click();
+    await expect(costco).toContainText('Shopping now');
+    // The Undo bar goes away.
+    await page.clock.runFor(9000);
+    expect(await crowded(costco, false), `${width} run`).toEqual([]);
+  }
+});
+
+test('a low window still shows some items of a long list', full, async ({ app, page }) => {
+  if (app.isWall) return;
+  await page.setViewportSize({ width: 1024, height: 420 });
+  await app.open('&manylists');
+  await page.getByRole('button', { name: 'Groceries' }).first().click();
+  expect(await needs(page).locator('.rows').evaluate((el) => el.clientHeight)).toBeGreaterThan(150);
 });

@@ -134,8 +134,10 @@ The shape tells a person what a dialog is for. Choose by the job, and do not mak
 
 ## Lists
 
-- Groceries: a circle means "Shopping now", and one tap crosses an item off. It goes to the bottom, with a line through it. Without a run there are no circles: a tap selects, and "Move to", "Delete" and × take the place of the other buttons, in sight during scrolling.
-- "Shopping now" is a blue band with the words, "4 of 12" and a bar. These lists come first. Each column on the wall scrolls by itself.
+- Groceries: a circle means "Shopping now", and one tap crosses an item off. It goes to the bottom, with a line through it. Without a run there are no circles: a tap selects, and "Move to", "Delete" and × take the place of the other buttons, and "2 selected" the place of the facts, so no item moves. They stay in sight during scrolling.
+- A grocery card has, from the top: the title with a quiet trash icon, one line of facts ("5 items, ends Wed, Jan 20"), one row of two buttons, the field, the items (owner asked for less clutter, 2026-12-30). "Add" is in the field and shows after the first letter.
+- Items are lines of one block (`.rows`) with a divider, not a box each. Between all other controls there is `--space`. `crowded` in `tests/e2e/app.ts` measures it.
+- "Shopping now" is a blue band at the top edge of the card with the words, "4 of 12" and a bar. These lists come first. On the wall only the items of a column scroll.
 - After an add, the field is empty and ready for the next item.
 - "Items we need" is always there, before the lists with no run. Each other list has a column on the wall, and one line above it on a phone. A new item goes to "Items we need" with no question.
 - A chore is a white row on the tint of its person, with its check at the right. A finished one goes back into the tint. Groceries keep the check at the left.

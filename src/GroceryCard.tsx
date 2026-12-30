@@ -56,6 +56,10 @@ export function GroceryCard({ list, now, groceries, online, isShown, isStarting,
     return null;
   };
 
+  const when = list && (list.run ? `run ${runTime(list.run)}` : `ends ${shortDay(list.ends)}`);
+  const count = open.length ? itemCount(open.length) : 'Nothing needed';
+  const about = shopping ? (open.length ? `${count} left` : 'All done') : when ? `${count}, ${when}` : count;
+
   return (
     <section className={`chore-group grocery-list${shopping ? ' shopping' : ''}`} aria-label={name} ref={card}>
       {shopping && (
@@ -65,21 +69,23 @@ export function GroceryCard({ list, now, groceries, online, isShown, isStarting,
       )}
       <div className="list-head">
         <h3>{list ? <button onClick={onEdit} aria-label={`${name}, edit`}><span className="clamp">{name}</span><span aria-hidden="true">⋯</span></button> : name}</h3>
-        {!shopping && open.length > 0 && <small>{itemCount(open.length)}</small>}
         {list && !shopping && <button className="icon" onClick={onDelete} aria-label={`Delete ${name}`}><TrashIcon /></button>}
       </div>
-      {list && !shopping && <p className="quiet">{list.run ? `Run on ${runTime(list.run)}` : `Ends ${shortDay(list.ends)}`}</p>}
+      {/* The words and the buttons for selected items take the place of the usual ones, so that no item moves under a finger. */}
       {selecting ? (
-        <div className="row selecting" role="group" aria-label="Selected items">
-          <span role="status">{chosen.length} selected</span>
-          <button disabled={!chosen.length} onClick={() => onMove(chosen, clear)}>Move to</button>
-          <button className="lose" disabled={!chosen.length} onClick={() => {
-            onDone(chosen.length === 1 ? `Deleted ${chosen[0]!.text}.` : `Deleted ${chosen.length} items.`, groceries.remove(chosen));
-            clear();
-          }}>Delete</button>
-          <button className="cancel" aria-label="Cancel" onClick={clear}>×</button>
+        <div className="selecting" role="group" aria-label="Selected items">
+          <p role="status">{chosen.length} selected</p>
+          <div className="row">
+            <button disabled={!chosen.length} onClick={() => onMove(chosen, clear)}>Move to</button>
+            <button className="lose" disabled={!chosen.length} onClick={() => {
+              onDone(chosen.length === 1 ? `Deleted ${chosen[0]!.text}.` : `Deleted ${chosen.length} items.`, groceries.remove(chosen));
+              clear();
+            }}>Delete</button>
+            <button className="cancel" aria-label="Cancel" onClick={clear}>×</button>
+          </div>
         </div>
-      ) : (
+      ) : <>
+        <p className="quiet about">{about}</p>
         <div className="row">
           {shopping ? <>
             <button className="primary" onClick={onEnd}>End run</button>
@@ -89,7 +95,7 @@ export function GroceryCard({ list, now, groceries, online, isShown, isStarting,
             {list?.run ? <button onClick={() => onDay(list.run!.day)}>Show day</button> : <button onClick={onPlan}>Plan a run</button>}
           </> : <button disabled>Offline</button>}
         </div>
-      )}
+      </>}
       {list && fresh.length > 0 && (
         <div className="fresh" role="status">
           <p>{newText(fresh)}</p>
@@ -99,8 +105,8 @@ export function GroceryCard({ list, now, groceries, online, isShown, isStarting,
           </div>
         </div>
       )}
-      <AddItem label={list ? `Add an item to ${name}` : 'Add an item'} strong={!list} text={text} onText={setText} onAdd={add} />
-      <ul>
+      <AddItem label={list ? `Add an item to ${name}` : 'Add an item'} text={text} onText={setText} onAdd={add} />
+      <ul className="rows">
         {mine.map((item) => (
           <li key={item.id} className={item.id === found ? 'found' : undefined}>
             {shopping && !selecting ? (
@@ -116,9 +122,8 @@ export function GroceryCard({ list, now, groceries, online, isShown, isStarting,
           </li>
         ))}
       </ul>
-      {mine.length === 0 && <p className="quiet">Nothing needed.</p>}
       {/* Checked before 2026-12-30, or by a phone with no connection after the run ended. */}
-      {!shopping && bought.length > 0 && <button onClick={() => onDone('Cleared.', groceries.remove(bought))}>Clear checked ({bought.length})</button>}
+      {!shopping && bought.length > 0 && <button className="clear" onClick={() => onDone('Cleared.', groceries.remove(bought))}>Clear checked ({bought.length})</button>}
     </section>
   );
 }

@@ -59,24 +59,27 @@ export const test = base.extend<{ app: App }, { apart: void }>({
   },
 });
 /** The controls that touch each other, or are too small for a finger. */
-export const crowded = (part: Locator, isWall: boolean) => part.evaluate((body, least) => {
+export const crowded = (part: Locator, isWall: boolean) => part.evaluate((body, [least, apart]) => {
   const seen = (selector: string) => [...body.querySelectorAll<HTMLElement>(selector)].filter((el) => el.offsetWidth);
   const nameOf = (el: HTMLElement) => el.ariaLabel || el.textContent || el.tagName;
   const all = seen('button, input, h3');
   const close = all.flatMap((a, i) => all.slice(i + 1).flatMap((b) => {
     const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
     const space = Math.max(q.left - p.right, p.left - q.right, q.top - p.bottom, p.top - q.bottom);
-    // The two halves of a switch between forms stand together on purpose.
-    return space > 3.5 || a.contains(b) || a.closest('.segmented') ? [] : [`${nameOf(a)} | ${nameOf(b)}: ${space}`];
+    // Two lines of one list, the halves of a switch, and a field with its own button stand together on purpose.
+    const joined = ['.rows', '.segmented', '.add-item'].some((one) => a.closest(one) && a.closest(one) === b.closest(one));
+    return space > apart! || a.contains(b) || joined ? [] : [`${nameOf(a)} | ${nameOf(b)}: ${space}`];
   }));
+  // Words that do not fit go over the edge of their button.
+  const cut = seen('button').filter((el) => el.scrollWidth > el.clientWidth + 1 && !el.querySelector('.clamp')).map((el) => `${nameOf(el)} is cut`);
   const small = seen('button').flatMap((el) => {
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
     const { left, right, top, bottom } = el.getBoundingClientRect();
     const at = (y: number) => document.elementFromPoint((left + right) / 2, y)?.closest('button') === el;
     const middle = (top + bottom) / 2;
-    return at(middle + least / 2 - 1.5) && at(middle - least / 2 + 1.5) ? [] : [`${nameOf(el)} is small`];
+    return at(middle + least! / 2 - 1.5) && at(middle - least! / 2 + 1.5) ? [] : [`${nameOf(el)} is small`];
   });
-  return [...close, ...small];
-}, isWall ? 76 : 44);
+  return [...close, ...cut, ...small];
+}, isWall ? [76, 7.5] : [44, 3.5]);
 
 export { expect };

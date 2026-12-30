@@ -54,12 +54,12 @@ export function GroceryArchive({ backend, today, now, items, lists, onClose, onC
             <button aria-pressed={isAll} onClick={() => setSelected(isAll ? [] : one.items.map((_, n) => n))}>Select all</button>
             <button className="primary" disabled={!selected.length} onClick={() => setCopying(true)}>Copy to</button>
           </div>
-          <ul className="archived">
+          <ul className="archived rows">
             {one.items.map((item, n) => (
               <li key={n}>
                 <button className="check" aria-pressed={selected.includes(n)} onClick={() => setSelected(selected.includes(n) ? selected.filter((other) => other !== n) : [...selected, n])}>
                   <span className="text">{item.text}</span>
-                  <small>{item.bought ? '✓ Bought' : 'Not bought'}</small>
+                  <small>{item.bought ? 'Bought' : 'Not bought'}</small>
                 </button>
               </li>
             ))}
