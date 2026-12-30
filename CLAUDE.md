@@ -23,7 +23,7 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
   show the app as creator, and the app cannot send guest invitations.
 - **Who may use it:** the Firestore document `config/access` `{ emails: [...] }` (lower case), edited only in the console.
   `firestore.rules#isFamily` and `functions/src/index.ts#requireFamily` both read it. Every function calls
-  `requireFamily` first. Never commit the emails.
+  `requireFamily` first. Never commit the emails. `npm run test:rules` makes `functions/.env.local` with made-up values for the emulator, so a test cannot reach the real calendar.
 - Project `family-calendar-23f1b` (Firestore `nam5`), live at https://family-calendar-23f1b.web.app. The function runs as the
   project's built-in `firebase-adminsdk-fbsvc` account (`CALENDAR_SERVICE_ACCOUNT` in `functions/.env`), the one the owner
   supplied. It has wider rights than the `calendar-app` account in SETUP.md; swapping means sharing the calendar with the new one.
@@ -74,7 +74,7 @@ React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `fu
 npm run dev                         # local app
 npm run build                       # type check and build to dist/
 npm test                            # calendar, date, dinner, recipe and weather logic
-npm run test:rules                  # Firestore rules and hosting settings, in the emulators (needs Java and a build)
+npm run test:rules                  # Firestore rules, hosting settings and the functions, in the emulators (needs Java and both builds)
 npm run test:e2e                    # browser tests with the demo data, wall and phone (needs Chrome)
 npm run qa                          # the checks that the staged files need; --full for all, --level to see the level
 npm --prefix functions run build    # type check and compile functions
@@ -82,7 +82,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 ```
 
 ## How it fits together
-- `functions/src/index.ts`: callables `listEvents`, `listComingUp`, `listHolidays`, `listSchoolDays`, `listLinkedEvents`, `getEvent`, `saveEvent`, `deleteEvent`. `google.ts` (pure) translates to and
+- `functions/src/index.ts`: one callable, `family`, has all calls but the recipe reader (`calls`: `listEvents`, `listComingUp`, `listHolidays`, `listSchoolDays`, `listLinkedEvents`, `findPlaces`, `getPlace`, `getEvent`, `saveEvent`, `deleteEvent`).
+  A function that nobody uses for some minutes stops, and its next start takes 3 seconds or more (measured 2026-12-30). The refresh of the events each minute keeps `family` ready. So a new call goes in `calls`,
+  not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
   in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, and `&nocoming`).

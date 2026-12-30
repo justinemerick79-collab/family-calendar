@@ -16,9 +16,10 @@ import type { ListName, Lists } from './lists';
 import { clearSavedWeather, readTown, readTowns } from './forecast';
 import { readNight } from './night';
 
-const call = <In, Out>(name: string, timeout = 20_000) => {
-  const run = httpsCallable<In, Out>(functions, name, { timeout });
-  return async (input: In) => (await run(input)).data;
+/** One function has all calls, so it is always in use and never has to start first. `own` = a function of its own. */
+const call = <In, Out>(name: string, timeout = 20_000, own = false) => {
+  const run = httpsCallable<unknown, Out>(functions, own ? name : 'family', { timeout });
+  return async (input: In) => (await run(own ? input : { name, input })).data;
 };
 const list = call<{ from: string; to: string }, { events: CalEvent[] }>('listEvents');
 const coming = call<null, { events: CalEvent[] }>('listComingUp');
@@ -28,7 +29,7 @@ const linked = call<{ id: string; isNew: boolean; timeZone: string }, LinkedAnsw
 const get = call<{ id: string }, { event: CalEvent }>('getEvent');
 const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
-const read = call<ReadRequest, unknown>('readRecipe', READING_MS);
+const read = call<ReadRequest, unknown>('readRecipe', READING_MS, true);
 const places = call<PlaceSearch, { places: Place[] }>('findPlaces', 12_000);
 const address = call<{ id: string }, { address: string }>('getPlace', 12_000);
 const categoriesDoc = doc(db, 'settings/categories');

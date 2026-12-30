@@ -13,5 +13,5 @@
     "source": "functions",
     "predeploy": ["node scripts/qa.mjs --check-deploy", "npm --prefix \"$RESOURCE_DIR\" run build"]
   },
-  "emulators": { "firestore": { "port": 8085 }, "hosting": { "port": 5185 }, "ui": { "enabled": false }, "singleProjectMode": true }
+  "emulators": { "firestore": { "port": 8085 }, "hosting": { "port": 5185 }, "functions": { "port": 5001 }, "ui": { "enabled": false }, "singleProjectMode": true }
 }

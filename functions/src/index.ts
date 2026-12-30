@@ -85,9 +85,8 @@ async function eventsBetween(timeMin: string, timeMax: string) {
   return items.map(fromGoogle);
 }
 
-export const listEvents = onCall(async (request) => {
-  await requireFamily(request);
-  const { from, to } = (request.data ?? {}) as { from?: string; to?: string };
+async function listEvents(data: any) {
+  const { from, to } = (data ?? {}) as { from?: string; to?: string };
   const span = Date.parse(to ?? '') - Date.parse(from ?? '');
   if (!(span > 0 && span <= 100 * 86_400_000)) throw new HttpsError('invalid-argument', 'The date range is not valid.');
   try {
@@ -95,13 +94,12 @@ export const listEvents = onCall(async (request) => {
   } catch (error) {
     throw calendarError(error);
   }
-});
+}
 
 const COMING_MS = 400 * 86_400_000;
 
 /** The events of the next 13 months that have a reminder. The choice is made here and not by Google: that its search works for one date of a series is not proven. */
-export const listComingUp = onCall(async (request) => {
-  await requireFamily(request);
+async function listComingUp() {
   try {
     const now = Date.now();
     const events = await eventsBetween(new Date(now).toISOString(), new Date(now + COMING_MS).toISOString());
@@ -109,11 +107,10 @@ export const listComingUp = onCall(async (request) => {
   } catch (error) {
     throw calendarError(error);
   }
-});
+}
 
 /** US holidays, some years back and ahead. It reads only Google's public file, and never the family calendar. */
-export const listHolidays = onCall(async (request) => {
-  await requireFamily(request);
+async function listHolidays() {
   try {
     const answer = await fetch(HOLIDAYS_URL, { signal: AbortSignal.timeout(15_000) });
     if (!answer.ok) throw new Error(`The holiday calendar answered ${answer.status}.`);
@@ -122,7 +119,7 @@ export const listHolidays = onCall(async (request) => {
     logger.error('Holidays failed', error);
     throw new HttpsError('unavailable', 'The holiday calendar did not answer.');
   }
-});
+}
 
 const MAX_FILE = 5_000_000;
 
@@ -151,9 +148,8 @@ async function readPublicFile(link: string): Promise<string> {
 }
 
 /** The dates of a school. The link comes from Firestore, never from the caller. `isNew` = the link that a parent is trying, not saved yet. */
-export const listSchoolDays = onCall(async (request) => {
-  await requireFamily(request);
-  const { id, isNew, today } = (request.data ?? {}) as { id?: string; isNew?: boolean; today?: string };
+async function listSchoolDays(data: any) {
+  const { id, isNew, today } = (data ?? {}) as { id?: string; isNew?: boolean; today?: string };
   if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id) || !/^\d{4}-\d\d-\d\d$/.test(today ?? '')) throw new HttpsError('invalid-argument', 'This school was not found.');
   const school = (await getFirestore().doc(`schools/${id}`).get()).data();
   const url = publicAddress(isNew ? school?.newLink : school?.link);
@@ -168,12 +164,11 @@ export const listSchoolDays = onCall(async (request) => {
   }
   if (!file.includes('BEGIN:VCALENDAR')) throw new HttpsError('invalid-argument', 'This page is not a calendar file. Look for "Subscribe" or "iCal" on the website of the school.');
   return { dates: toSchoolDates(file, today!) };
-});
+}
 
 /** The events of a linked calendar, such as the games of a team. As for a school, the caller gives an ID and never a link. */
-export const listLinkedEvents = onCall(async (request) => {
-  await requireFamily(request);
-  const { id, isNew, timeZone } = (request.data ?? {}) as { id?: string; isNew?: boolean; timeZone?: string };
+async function listLinkedEvents(data: any) {
+  const { id, isNew, timeZone } = (data ?? {}) as { id?: string; isNew?: boolean; timeZone?: string };
   if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id) || typeof timeZone !== 'string' || timeZone.length > 60 || !isTimeZone(timeZone)) throw new HttpsError('invalid-argument', 'This calendar was not found.');
   const place = getFirestore().doc(`calendars/${id}`);
   const calendar = (await place.get()).data();
@@ -202,7 +197,7 @@ export const listLinkedEvents = onCall(async (request) => {
     logger.error('Linked calendar failed', error instanceof Error ? error.message : 'Unknown');
     throw new HttpsError('unavailable', 'The calendar did not answer.');
   }
-});
+}
 
 /** Not the error itself: it holds what a person typed. */
 function placesError(error: unknown): HttpsError {
@@ -211,9 +206,8 @@ function placesError(error: unknown): HttpsError {
 }
 
 /** Up to five places for the letters typed so far. A daily limit at Google keeps this free. */
-export const findPlaces = onCall(async (request) => {
-  await requireFamily(request);
-  const search = toSearch(request.data as PlaceSearch);
+async function findPlaces(data: any) {
+  const search = toSearch(data as PlaceSearch);
   if (!search) throw new HttpsError('invalid-argument', 'The text is not valid.');
   try {
     const { data } = await maps.request<Parameters<typeof toPlaces>[0]>({ url: SEARCH_URL, method: 'POST', data: search, timeout: 8000 });
@@ -221,12 +215,11 @@ export const findPlaces = onCall(async (request) => {
   } catch (error) {
     throw placesError(error);
   }
-});
+}
 
 /** The full address of a place from the search. */
-export const getPlace = onCall(async (request) => {
-  await requireFamily(request);
-  const id: unknown = request.data?.id;
+async function getPlace(data: any) {
+  const id: unknown = data?.id;
   if (!isId(id)) throw new HttpsError('invalid-argument', 'The place id is not valid.');
   try {
     const { data } = await maps.request<Parameters<typeof toAddress>[0]>({ url: addressUrl(id), timeout: 8000 });
@@ -236,12 +229,11 @@ export const getPlace = onCall(async (request) => {
   } catch (error) {
     throw placesError(error);
   }
-});
+}
 
 /** One event as stored. For a repeating event this is the series, with its rule and first date. */
-export const getEvent = onCall(async (request) => {
-  await requireFamily(request);
-  const id: unknown = request.data?.id;
+async function getEvent(data: any) {
+  const id: unknown = data?.id;
   if (!isId(id)) throw new HttpsError('invalid-argument', 'The event id is not valid.');
   try {
     const event = await calendar<GoogleEvent>(`/events/${id}`);
@@ -250,11 +242,10 @@ export const getEvent = onCall(async (request) => {
   } catch (error) {
     throw error instanceof HttpsError ? error : calendarError(error);
   }
-});
+}
 
-export const saveEvent = onCall(async (request) => {
-  await requireFamily(request);
-  const { id, isNew, draft } = (request.data ?? {}) as SaveRequest;
+async function saveEvent(data: any) {
+  const { id, isNew, draft } = (data ?? {}) as SaveRequest;
   if (!isId(id)) throw new HttpsError('invalid-argument', 'The event id is not valid.');
   const problem = draftProblem(draft);
   if (problem) throw new HttpsError('invalid-argument', problem);
@@ -274,12 +265,11 @@ export const saveEvent = onCall(async (request) => {
   } catch (error) {
     throw calendarError(error);
   }
-});
+}
 
 /** An occurrence's id removes that occurrence; a series id removes the whole series. */
-export const deleteEvent = onCall(async (request) => {
-  await requireFamily(request);
-  const id: unknown = request.data?.id;
+async function deleteEvent(data: any) {
+  const id: unknown = data?.id;
   if (!isId(id)) throw new HttpsError('invalid-argument', 'The event id is not valid.');
   try {
     await calendar(`/events/${id}`, { method: 'DELETE' });
@@ -287,7 +277,28 @@ export const deleteEvent = onCall(async (request) => {
     if (![404, 410].includes(statusOf(error) ?? 0)) throw calendarError(error);
   }
   return { ok: true };
+}
+
+const calls: Record<string, (data: any) => Promise<unknown>> = { listEvents, listComingUp, listHolidays, listSchoolDays, listLinkedEvents, findPlaces, getPlace, getEvent, saveEvent, deleteEvent };
+
+/**
+ * All calls of the app but the recipe reader. A function that is not used for some minutes stops, and its next start takes 3 seconds or more.
+ * Each open screen asks for the events every minute, so this one stays ready for a save or a place search.
+ */
+export const family = onCall(async (request) => {
+  await requireFamily(request);
+  const { name, input } = (request.data ?? {}) as { name?: unknown; input?: unknown };
+  if (typeof name !== 'string' || !Object.hasOwn(calls, name)) throw new HttpsError('invalid-argument', 'This call is not known.');
+  return calls[name]!(input);
 });
+
+/** For a device that still has the app from before 2026-12-31. Remove them when both phones and the wall have the new one. */
+const alone = (name: string) => onCall(async (request) => {
+  await requireFamily(request);
+  return calls[name]!(request.data);
+});
+const [a, b, c, d, e, f, g, h, i, j] = Object.keys(calls).map(alone);
+export { a as listEvents, b as listComingUp, c as listHolidays, d as listSchoolDays, e as listLinkedEvents, f as findPlaces, g as getPlace, h as getEvent, i as saveEvent, j as deleteEvent };
 
 /**
  * Reads one recipe with AI, which costs money. The result, or the reason for a failure, goes to recipeDrafts, so a person can close
