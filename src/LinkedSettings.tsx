@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import type { LinkedAnswer } from '../functions/src/types';
 import type { Backend } from './backend';
-import type { Category } from './categories';
+import { SHOW_CATEGORIES, type Category } from './categories';
 import { ColorChoice } from './ColorChoice';
 import { eventDays, format, formatTime, toDay, toTime } from './dates';
 import { useUnsaved } from './left';
@@ -115,7 +115,7 @@ function LinkedForm({ backend, categories, calendar, onClose, onSave, onRemove }
         </div>
       )}
       <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
-      <ColorChoice label="Color" categories={categories} value={form.colorId} onChange={(colorId) => set({ colorId })} />
+      {SHOW_CATEGORIES && <ColorChoice label="Color" categories={categories} value={form.colorId} onChange={(colorId) => set({ colorId })} />}
       <button className="toggle" role="switch" aria-checked={form.shown} onClick={() => set({ shown: !form.shown })}>Show in the calendar<b>{form.shown ? 'Yes' : 'No'}</b></button>
       {calendar && <div className="row"><button className="lose" onClick={() => setAsking(true)}>Remove calendar</button></div>}
       {calendar && asking && (

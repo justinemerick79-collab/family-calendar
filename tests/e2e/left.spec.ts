@@ -86,9 +86,6 @@ test('a half-typed name in Settings, or in a window above it, keeps both open', 
   await app.sheet().getByRole('textbox', { name: 'Town or ZIP code' }).fill('Spring');
   await wait(app, 12);
   await expect(app.sheet()).toHaveCount(1);
-  const category = app.sheet().getByRole('textbox', { name: 'Gray category' });
-  await category.fill('Pets');
-  await category.fill('');
   // Choices that are saved at once are not a change to lose.
   await app.sheet().getByRole('textbox', { name: 'Town or ZIP code' }).fill('');
   await app.sheet().getByRole('group', { name: 'Seasonal look' }).getByRole('button', { name: 'Off' }).click();

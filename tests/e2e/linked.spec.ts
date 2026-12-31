@@ -37,7 +37,6 @@ test('a parent adds a calendar from a link, and its events show', async ({ app, 
   await expect(form.getByRole('status')).toContainText('Wed, Jan 13, 8:15 PM: Ice Hogs at Polar Kings');
   await expect(form.getByRole('status')).toContainText('If a game moves, it shows as going again.');
   await form.getByRole('group', { name: 'Who', exact: true }).getByRole('button', { name: 'Sam' }).click();
-  await form.getByRole('group', { name: 'Color' }).getByRole('button').nth(1).click();
   await axe(app);
   await press(app, 'Save');
   await expect(app.sheet().getByRole('button', { name: /^Hockey/ })).toContainText('Sam · Updated 8 AM');

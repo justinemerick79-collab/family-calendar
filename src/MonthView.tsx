@@ -1,11 +1,11 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
-import { colorOf } from './categories';
+import { eventColor } from './eventColor';
 import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, pastLast, type Day } from './dates';
 import { EventChip } from './EventChip';
 import { Holiday, useDayName } from './Holiday';
-import { isOut, linesOf } from './linked';
-import { OnlyContext } from './People';
+import { goingOf, isOut, linesOf } from './linked';
+import { OnlyContext, PeopleContext } from './People';
 
 interface Props {
   days: Day[];
@@ -21,6 +21,7 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
   const rows = days.length / 7;
   const nameOf = useDayName();
   const { only } = useContext(OnlyContext);
+  const people = useContext(PeopleContext);
   // An event that nobody goes to never hides another one.
   const inOrder = (day: Day) => {
     const list = barsFirst(pastLast(eventsOn(events, day), now));
@@ -63,7 +64,7 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
               </div>
               <div className="dots" aria-hidden="true">
                 {going.slice(0, 4).map((e) => (
-                  <i key={e.id} style={{ background: colorOf(e.colorId).dot }} />
+                  <i key={e.id} style={{ background: eventColor(goingOf(e), people).dot }} />
                 ))}
               </div>
             </div>

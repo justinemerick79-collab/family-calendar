@@ -14,12 +14,12 @@ test('adds, changes and deletes an event', async ({ app, page }) => {
   await app.open();
   await page.getByRole('button', { name: '+ Add' }).click();
   await app.sheet().getByLabel('Title').fill('Swim test');
-  await app.sheet().getByRole('button', { name: 'School' }).click();
+  await expect(app.sheet()).not.toContainText(/categor/i);
   await app.sheet().getByRole('button', { name: 'Save' }).click();
   await expect(app.sheet()).toBeHidden();
 
   await page.locator('.sidebar').getByRole('button', { name: /Swim test/ }).click();
-  await expect(app.sheet()).toContainText('School');
+  await expect(app.sheet()).not.toContainText('School');
   await app.sheet().getByRole('button', { name: 'Edit' }).click();
   await app.sheet().getByLabel('Title').fill('Swim meet');
   await app.sheet().getByRole('button', { name: 'Save' }).click();

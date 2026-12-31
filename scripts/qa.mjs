@@ -93,6 +93,13 @@ function findSkippedTests() {
   if (found.length) throw new Error(`Skipped or isolated tests:\n  ${found.join('\n  ')}`);
 }
 
+/** The test scripts name their files. A file that no script names never runs: this happened to the color tests. */
+function findForgottenTests() {
+  const scripts = readFileSync('package.json', 'utf8');
+  const forgotten = readdirSync('tests').filter((f) => f.endsWith('.test.ts') && !scripts.includes(`tests/${f}`));
+  if (forgotten.length) throw new Error(`No script in package.json runs:\n  ${forgotten.join('\n  ')}`);
+}
+
 function checkBuild() {
   const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2)$/.test(f)).map((f) => readFileSync(`dist/assets/${f}`));
   if (files.some((f) => f.includes('Soccer practice'))) throw new Error('The demo data is in the production build.');
@@ -110,6 +117,7 @@ const CHECKS = [
   ['quick', 'Private details', findPrivateDetails],
   ['quick', 'File format', command('git', 'diff', '--cached', '--check')],
   ['standard', 'No skipped tests', findSkippedTests],
+  ['standard', 'No forgotten tests', findForgottenTests],
   ['standard', 'Types and build', command('npm', 'run', '--silent', 'build')],
   ['standard', 'Demo and download size', checkBuild],
   ['standard', 'Unused code', command('npx', '--no-install', 'knip')],

@@ -1,3 +1,6 @@
+/** Off since 2026-12-30: the color of an event says whose it is (src/eventColor.ts). The owner asked to hide categories, not to remove them. */
+export const SHOW_CATEGORIES = false;
+
 export interface Category {
   colorId: string;
   name: string;

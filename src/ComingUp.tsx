@@ -1,11 +1,11 @@
 import { useContext, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { ageOn } from './birthdays';
-import { colorOf } from './categories';
+import { eventColor } from './eventColor';
 import { comingUp, daysText, type Coming } from './coming';
 import { eventDays, format, type Day } from './dates';
 import { CakeIcon } from './Icons';
-import { isFor, OnlyContext } from './People';
+import { isFor, OnlyContext, PeopleContext } from './People';
 import { Sheet } from './Sheet';
 import type { ComingEvents } from './useComing';
 
@@ -34,11 +34,12 @@ export function ComingUp({ coming, today, onEvent }: { coming: ComingEvents; tod
 }
 
 function Line({ coming: { event, days }, onOpen }: { coming: Coming; onOpen: () => void }) {
+  const people = useContext(PeopleContext);
   const { first } = eventDays(event);
   const age = ageOn(event.birthday, first);
   return (
     <button className="coming-line" onClick={onOpen}>
-      {event.birthday ? <CakeIcon /> : <i style={{ background: colorOf(event.colorId).dot }} />}
+      {event.birthday ? <CakeIcon /> : <i style={{ background: eventColor(event.people, people).dot }} />}
       <span className="clamp">{event.title}{age && `, turns ${age}`}</span>
       <small>{daysText(days)}<span>{format(first, { weekday: 'short', month: 'short', day: 'numeric' })}</span></small>
     </button>

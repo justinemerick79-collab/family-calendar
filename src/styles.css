@@ -56,7 +56,8 @@
   /* The clock. Its words are white in both looks. */
   --clock: #16244f;
 
-  /* Google's 11 event colors in our own shades: the fill, its words, and a stronger dot. tests/colors.test.ts measures them. */
+  /* Google's 11 event colors in our own shades: the fill, its words, and a stronger dot. tests/colors.test.ts measures them.
+     An event has the shade of its person (src/eventColor.ts), with the words in --text. */
   --cat-1: #dbd6ff; --cat-1-word: #33268f; --cat-1-dot: #6a5be8;
   --cat-2: #b5f0e6; --cat-2-word: #054a44; --cat-2-dot: #0b7f76;
   --cat-3: #ecd0ff; --cat-3-word: #5a1590; --cat-3-dot: #9a3fe0;
@@ -250,7 +251,7 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 .more { color: var(--quiet); font-size: 0.85rem; font-weight: 700; padding-left: var(--u); line-height: 1.3rem; }
 .dots { display: none; }
 
-.chip { display: block; background: var(--fill); color: var(--word); width: 100%; min-height: var(--touch); padding: calc(1.5 * var(--u)) calc(2 * var(--u)); text-align: left; border-radius: var(--round); overflow-wrap: anywhere; }
+.chip { display: block; background: var(--fill); color: var(--text); width: 100%; min-height: var(--touch); padding: calc(1.5 * var(--u)) calc(2 * var(--u)); text-align: left; border-radius: var(--round); overflow-wrap: anywhere; }
 /* Only a block between the hours needs this box. */
 .words { display: contents; }
 .chip .when { font-weight: 500; }
@@ -258,7 +259,8 @@ i { display: inline-block; flex: none; width: 0.85em; height: 0.85em; border-rad
 /* Nobody goes. A past event has no line through its title. */
 .chip.out .what { text-decoration: line-through; text-decoration-thickness: 0.1em; }
 /* What is over steps back, and stays readable. */
-.chip:is(.past, .out) { background: color-mix(in srgb, var(--fill) 42%, var(--cell)); color: var(--quiet); }
+/* `--fill` can be bands of several colors, so the page color lies over it. */
+.chip:is(.past, .out) { --over: color-mix(in srgb, var(--cell) 58%, transparent); background: linear-gradient(var(--over), var(--over)), var(--fill); color: var(--quiet); }
 .chip:not(.compact) .what { display: block; font-size: 1.12em; line-height: 1.25; font-weight: 650; }
 .chip .where { font-weight: 450; }
 .chip .where::before { content: ', '; }

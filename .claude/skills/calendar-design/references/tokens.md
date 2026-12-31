@@ -30,7 +30,10 @@ A chosen button has 13% of `--accent` and words in `--accent`. The owner decline
 
 A person's chores use three tints of their badge color, made in `.chore-group` with `color-mix`. No other place mixes its own tints, except a past event.
 
-## Category colors
+## Event colors
+
+Since 2026-12-30 the color of an event is the tint of its person: `TINTS` in `src/eventColor.ts` gives one of the shades below to each of the 8 person colors.
+Several people give one band each, at 115 degrees. The words are `--text` on each tint. Nobody chosen uses `--cat-none`. Categories are hidden (`SHOW_CATEGORIES`).
 
 An event saves one of Google's 11 color IDs. **Do not change what is saved.** Only the shade that this app shows is ours.
 So an event looks a little softer here than in Google Calendar, but it stays the same color name.
@@ -44,9 +47,9 @@ So an event looks a little softer here than in Google Calendar, but it stays the
   `--quiet` words, 4.5:1 or more. Never use `opacity` for quiet words: it puts them above other layers.
 - **Check the fills on the real wall:** if they wash out, make each fill one step stronger.
 - `tests/colors.test.ts` measures the words in both looks, and `look.spec.ts` the dots (3:1).
-- An event with no category uses the gray with a slight blue tint.
+- An event for the whole family uses the gray with a slight blue tint.
 - Pairs that are close: Red and Pink, Green and Light green, Blue and Lavender. Do not make both of a pair a default category.
-- Color is never the only sign. The category name shows when the event opens.
+- Color is never the only sign. The badge of each person is on the event, and the names show when it opens.
 
 ## Type
 

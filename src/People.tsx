@@ -142,7 +142,7 @@ function PersonSheet({ person, onClose, onSave, onRemove }: {
         <button aria-pressed={kind === 'child'} onClick={() => setKind('child')}>Child</button>
         <button aria-pressed={kind === 'adult'} onClick={() => setKind('adult')}>Adult</button>
       </div>
-      <div className="field" role="group" aria-label="Badge color">Badge color
+      <div className="field" role="group" aria-label="Color">Color
         <div className="options">
           {BADGE_COLORS.map((label, i) => (
             <button key={label} aria-pressed={color === i + 1} onClick={() => setColor(i + 1)}><i style={{ background: `var(--person-${i + 1})` }} />{label}</button>

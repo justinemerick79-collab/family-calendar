@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Backend } from './backend';
-import { COLORS, colorOf, type Category } from './categories';
+import { COLORS, colorOf, SHOW_CATEGORIES, type Category } from './categories';
 import { useUnsaved } from './left';
 import { NightSettings } from './NightSettings';
 import { FamilySettings } from './People';
@@ -52,12 +52,12 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
   }
 
   return (
-    <Sheet title="Settings" onClose={onClose} action={<button className="primary" onClick={save}>Save</button>}>
+    <Sheet title="Settings" onClose={onClose} action={SHOW_CATEGORIES ? <button className="primary" onClick={save}>Save</button> : undefined}>
       {error && <p className="banner" role="alert">{error}</p>}
       <FamilySettings backend={backend} />
       <SchoolSettings backend={backend} family={schools} />
       <LinkedSettings backend={backend} categories={categories} family={linked} />
-      <section className="setting" aria-label="Categories">
+      {SHOW_CATEGORIES && <section className="setting" aria-label="Categories">
         <h3>Categories</h3>
         <p className="quiet">Name the colors you use. A color with no name is not offered when you add an event.</p>
         <div className="category-names">
@@ -68,7 +68,7 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
             </label>
           ))}
         </div>
-      </section>
+      </section>}
       <WeatherSettings backend={backend} town={town} />
       <section className="setting" aria-label="Place search">
         <h3>Place search</h3>

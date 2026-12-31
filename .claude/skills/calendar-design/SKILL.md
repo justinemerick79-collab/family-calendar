@@ -39,7 +39,7 @@ For a large change, show the owner a screenshot of the layout before you finish 
 
 1. **Today and what comes next win.** Nothing on the screen is louder than them.
 2. **The words of the event are the content.** Color helps a person find a kind of event. It never replaces the words.
-3. **Color has one meaning in each place.** Category colors are for events only. The accent is for the main action, and coral is only for today.
+3. **Color has one meaning in each place.** The color of an event says whose it is (`src/eventColor.ts`), and those tints are for events only. The accent is for the main action, and coral is only for today.
 4. **Contrast of 4.5:1 or more** for all text, and 3:1 for dots, borders of controls and icons, in both themes. Measure it:
    `node .claude/skills/calendar-design/scripts/contrast.mjs '#1f1f1f' '#ffffff'`
 5. **Touch targets:** 76 px or more on the wall, 44 px or more on phones. In a month, the full day is the target.

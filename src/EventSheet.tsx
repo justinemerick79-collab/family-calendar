@@ -3,7 +3,7 @@ import type { CalEvent, PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
 import { ageOn, birthdayDraft, birthdayForm, birthdayProblem, nextBirthday, type BirthdayForm } from './birthdays';
 import { BirthdayFields, RemindChoice } from './BirthdayFields';
-import { colorOf, type Category } from './categories';
+import { colorOf, SHOW_CATEGORIES, type Category } from './categories';
 import { CakeIcon } from './Icons';
 import { ColorChoice } from './ColorChoice';
 import { canCount, daysText, planId, type Plan } from './coming';
@@ -43,7 +43,7 @@ export function LinkedSheet({ event, categories, onGoing, onClose }: { event: Ca
 
 /** What each event says: when, what kind, whose, where and the notes. */
 function Details({ event, categories }: { event: CalEvent; categories: Category[] }) {
-  const category = categories.find((c) => c.colorId === event.colorId)?.name;
+  const category = SHOW_CATEGORIES && categories.find((c) => c.colorId === event.colorId)?.name;
   return (
     <>
       <p className="detail"><b>{whenText(event)}</b></p>
@@ -405,7 +405,7 @@ function FormFields({ backend, near, onWait, form, setForm, categories, series, 
           }}
         />
       )}
-      <ColorChoice label="Category" categories={categories} value={form.colorId} onChange={(colorId) => set({ colorId })} />
+      {SHOW_CATEGORIES && <ColorChoice label="Category" categories={categories} value={form.colorId} onChange={(colorId) => set({ colorId })} />}
       {canRepeat && canCount(form.repeat) && <RemindChoice label="Count the days" always value={form.remind} onChange={(remind) => set({ remind })} />}
       <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
       <PlaceField backend={backend} near={near} value={form.location} onChange={(location) => set({ location })} onWait={onWait} />

@@ -1,6 +1,6 @@
 import type { Remind } from '../functions/src/types';
 import { ageOn, birthdayProblem, birthYear, nextBirthday, type BirthdayForm } from './birthdays';
-import type { Category } from './categories';
+import { SHOW_CATEGORIES, type Category } from './categories';
 import { ColorChoice } from './ColorChoice';
 import { format, type Day } from './dates';
 import { DateField } from './Pickers';
@@ -39,7 +39,7 @@ export function BirthdayFields({ form, gifts, today, before, categories, onChang
         <input value={form.year} maxLength={4} inputMode="numeric" enterKeyHint="done" autoComplete="off" placeholder="Can be empty" onChange={(e) => onChange({ year: e.target.value })} />
       </label>
       <RemindChoice label="Remind us" value={form.remind} onChange={(remind) => onChange({ remind })} />
-      <ColorChoice label="Category" categories={categories} value={form.colorId} onChange={(colorId) => onChange({ colorId })} />
+      {SHOW_CATEGORIES && <ColorChoice label="Category" categories={categories} value={form.colorId} onChange={(colorId) => onChange({ colorId })} />}
       {/* The children read the wall. */}
       {!isWall() && (
         <label className="field">Gift ideas (only on phones)

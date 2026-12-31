@@ -1,10 +1,10 @@
 import { useContext, type CSSProperties } from 'react';
 import type { CalEvent } from '../functions/src/types';
-import { colorOf } from './categories';
+import { eventColor } from './eventColor';
 import { formatTime, isPast, shortTime, timeRange, toTime } from './dates';
 import { goingOf, isOut } from './linked';
 import type { Person } from './lists';
-import { Badges, OnlyContext } from './People';
+import { Badges, OnlyContext, PeopleContext } from './People';
 
 interface Props {
   event: CalEvent;
@@ -23,16 +23,17 @@ interface Props {
 /** An event, always in the same words: what, when, where, and whose. */
 export function EventChip({ event, now, onClick, compact, block, noRoom, column }: Props) {
   const { only } = useContext(OnlyContext);
-  const people = column ? [] : goingOf(event);
+  const going = goingOf(event);
+  const people = column ? [] : going;
   const out = isOut(event, column ?? only);
   const past = isPast(event, now);
   const name = ['chip', compact && 'compact', block && 'block', compact?.runsIn && 'runs-in', compact?.runsOn && 'runs-on', past && 'past', out && 'out', noRoom && 'no-room'].filter(Boolean).join(' ');
-  const { fill, word } = colorOf(event.colorId);
+  const { fill } = eventColor(going, useContext(PeopleContext));
   const start = event.allDay ? null : toTime(new Date(event.start));
   return (
     <button
       className={name}
-      style={{ '--fill': fill, '--word': word, ...(compact && { '--lines': compact.lines }), ...block } as CSSProperties}
+      style={{ '--fill': fill, ...(compact && { '--lines': compact.lines }), ...block } as CSSProperties}
       onClick={(e) => {
         e.stopPropagation();
         onClick();

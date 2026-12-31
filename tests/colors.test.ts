@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { COLORS } from '../src/categories';
+import { FAMILY_TINT, TINTS } from '../src/eventColor';
 import { daysFrom } from '../src/dates';
 import { seasonOf } from '../src/seasons';
 
@@ -21,12 +22,14 @@ const shareOf = (pattern: RegExp) => Number(pattern.exec(css)![1]) / 100;
 
 test('words on an event have a contrast of 4.5:1 or more, also when it is over', () => {
   const weak: string[] = [];
-  const over = shareOf(/\.chip:is\(\.past, \.out\) \{ background: color-mix\(in srgb, var\(--fill\) (\d+)%, var\(--cell\)\)/);
+  // The page color lies over an event that is over.
+  const over = 1 - shareOf(/\.chip:is\(\.past, \.out\) \{ --over: color-mix\(in srgb, var\(--cell\) (\d+)%, transparent\)/);
   for (const [look, start] of LOOKS) {
     const token = tokens(start);
     for (const id of [...Object.keys(COLORS), 'none']) {
       const fill = token(`cat-${id}`);
-      const word = contrast(token(`cat-${id}-word`), fill);
+      // An event has the tint of a person and one color for its words. The other shades are for a category.
+      const word = contrast(token([...TINTS, FAMILY_TINT].includes(id) ? 'text' : `cat-${id}-word`), fill);
       const quiet = contrast(token('quiet'), mix(fill, over, token('cell')));
       if (word < 6) weak.push(`${look} ${id}: ${word.toFixed(2)}`);
       if (quiet < 4.5) weak.push(`${look} ${id}, over: ${quiet.toFixed(2)}`);
@@ -37,7 +40,7 @@ test('words on an event have a contrast of 4.5:1 or more, also when it is over',
 
 test('controls and the clock have a contrast of 4.5:1 or more', () => {
   const weak: string[] = [];
-  const chosen = shareOf(/button\[aria-pressed='true'\], \.toggle\[aria-checked='true'\] \{ background: color-mix\(in srgb, var\(--accent\) (\d+)%/);
+  const chosen = shareOf(/\nbutton\[aria-pressed='true'\] \{ background: color-mix\(in srgb, var\(--accent\) (\d+)%/);
   for (const [look, start] of LOOKS) {
     const token = tokens(start);
     const pairs: [string, Color, Color][] = [

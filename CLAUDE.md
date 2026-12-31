@@ -31,8 +31,9 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
   or delete an event in it to test something: use the demo.
 
 ## Features decided
-- Color per **category**, saved as the event's Google color (up to 11). Names are editable; start with School, Work,
-  Medical, Social, Home.
+- Color per **person** (owner, 2026-12-30): an event has the tint of its person, and one band for each person when there are several, with slanted
+  edges. Nobody chosen is the whole family: one neutral color. The badges stay. `src/eventColor.ts` (pure) has the rule. A linked calendar has the color of its people.
+- **Categories are hidden, not removed** (owner, 2026-12-30): `SHOW_CATEGORIES` in `src/categories.ts`. The Google color of an event is not shown and a save leaves it alone.
 - Repeats: daily, weekly, every 2 weeks, monthly, yearly or a pattern of its own, with an end (owner, 2026-12-27); edit or delete "just this one"
   or the "whole series". Patterns that the form cannot show are displayed but managed in Google Calendar.
 - The wall gets a touch keyboard built into the app. Phones use their own.
@@ -73,7 +74,7 @@ React, Vite, TypeScript (strict) in `src/`; Cloud Functions in TypeScript in `fu
 ```bash
 npm run dev                         # local app
 npm run build                       # type check and build to dist/
-npm test                            # calendar, date, dinner, recipe and weather logic
+npm test                            # calendar, date, color, dinner, recipe and weather logic. A new test file must be added to this script
 npm run test:rules                  # Firestore rules, hosting settings and the functions, in the emulators (needs Java and both builds)
 npm run test:e2e                    # browser tests with the demo data, wall and phone (needs Chrome)
 npm run qa                          # the checks that the staged files need; --full for all, --level to see the level
