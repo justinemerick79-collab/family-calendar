@@ -7,7 +7,7 @@ touch panel, and then no touch can wake it (seen 2026-12-25).
 The family chooses the hours in Settings. The calendar page on this computer sends them here, and a file keeps them for a start with no wifi.
 For a test, give other values: wall-screen 14:00 15:00 0.2 (from, until, minutes with no touch). Then it does not listen.
 """
-import ctypes, fcntl, glob, http.server, json, os, re, select, signal, subprocess, sys, threading, time
+import ctypes, fcntl, glob, http.server, json, os, re, select, signal, struct, subprocess, sys, threading, time
 
 # src/night.ts has the same first hours, and the same rules as read_hours.
 FIRST = {'on': True, 'from': '22:00', 'until': '06:00'}
@@ -18,6 +18,8 @@ KEPT = os.path.expanduser('~/.local/state/wall-screen.json')
 DAY_LIGHT = os.path.expanduser('~/.local/state/wall-brightness')
 USUAL_LIGHT = 80  # Percent, if the file is gone too.
 WAKE_SECONDS = 3  # The screen needs about this long to light up after a start. Taps in that time do nothing.
+EVENT = struct.Struct('llHHi')  # Linux: one event of an input device. The time, then type, code and value.
+FINGER = (1, 0x14A)  # Type and code of "a finger is on the screen" (EV_KEY, BTN_TOUCH).
 EVIOCGRAB = 0x40044590  # Linux: only this program gets the touches of the device.
 
 
@@ -220,6 +222,8 @@ class Touch:
 
     def __init__(self):
         self.files, self.held = {}, False
+        # Is a finger on the screen? A screen that does not say so leaves this False, and then the wait of 0.4 seconds decides.
+        self.down = False
 
     def look(self):
         """Open touch devices that are new, for example after the USB cable was out."""
@@ -252,7 +256,12 @@ class Touch:
         touched = False
         for file in select.select(list(self.files.values()), [], [], seconds)[0]:
             try:
-                touched = bool(os.read(file, 65536)) or touched
+                data = os.read(file, 65536)
+                touched = bool(data) or touched
+                for at in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                    _, _, kind, code, value = EVENT.unpack_from(data, at)
+                    if (kind, code) == FINGER:
+                        self.down = value != 0
             except OSError:
                 self.files = {p: f for p, f in self.files.items() if f != file}
                 os.close(file)
@@ -277,7 +286,8 @@ def main():
     dimmed, next_try = None, 0.0
     while True:
         touch.look()
-        if touch.wait(1):
+        # After a wake-up, look often: the next touch is for the calendar, and nobody waits a full second before it.
+        if touch.wait(0.1 if touch.held and black.window is None else 1):
             last_touch = time.monotonic()
         now = time.monotonic()
         rest = is_night(time.strftime('%H:%M'), hours.now) and now - last_touch > QUIET_MINUTES * 60
@@ -299,7 +309,8 @@ def main():
             done = light.dim(name) if rest else light.restore(name)
             dimmed, next_try = (rest if done else None), now + 60
         # Give the touches back when the screen is lit and no finger is on it.
-        if not rest and touch.held and now - woke > WAKE_SECONDS and now - last_touch > 0.4:
+        # The time is read again: the change of the brightness above can take a second.
+        if not rest and touch.held and not touch.down and time.monotonic() - woke > WAKE_SECONDS and time.monotonic() - last_touch > 0.4:
             touch.hold(False)
 
 

@@ -5,4 +5,7 @@
   <core>
     <autoEnableOutputs>no</autoEnableOutputs>
   </core>
+  <!-- A finger is a finger, not a mouse: a drag scrolls and a swipe changes the week, as on a phone (owner, 2026-12-30).
+       Raspberry Pi OS sets "yes" for a touchscreen, and then only the scroll bar scrolls. No name = all touchscreens. -->
+  <touch deviceName="" mapToOutput="HDMI-A-1" mouseEmulation="no"/>
 </openbox_config>

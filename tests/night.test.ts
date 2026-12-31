@@ -25,6 +25,22 @@ print(json.dumps([at(times, **{'from': '23:00', 'until': '06:00'}), at(early, **
   expect(nights).toEqual([[false, true, true, true, false, false], [false, true, true, false, false], false]);
 });
 
+test('the Pi knows when the finger is off the screen, so it gives the touches back at once', () => {
+  const seen = python(`
+import os, struct
+event = lambda kind, code, value: struct.pack('llHHi', 0, 0, kind, code, value)
+read, write = os.pipe()
+touch = screen.Touch()
+touch.files = {'screen': read}
+out = []
+for data in [event(1, 0x14A, 1) + event(3, 0x35, 500), event(3, 0x35, 520), event(1, 0x14A, 0)]:
+    os.write(write, data)
+    out.append([touch.wait(1), touch.down])
+out.append([touch.wait(0.01), touch.down])
+print(json.dumps(out))`);
+  expect(seen).toEqual([[true, true], [true, true], [true, false], [false, false]]);
+});
+
 test('the app and the Pi accept the same hours', () => {
   const good = { on: false, from: '21:15', until: '07:00' };
   const wrong = [{}, { on: true }, { ...good, on: 'yes' }, { ...good, from: '24:00' }, { ...good, from: '9:00' }, { ...good, until: '21:15' }, { ...good, until: 7 }, { ...good, from: '21:15\n' }];

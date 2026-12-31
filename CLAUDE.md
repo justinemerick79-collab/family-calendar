@@ -95,7 +95,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The Pi (`pi/`, put there by `pi/install.sh`): `wall-calendar` keeps Chromium open, `wall-screen` makes the screen dark at night
   after 5 minutes with no touch (owner, 2026-12-25). A touch wakes it, and the calendar does not get that touch. Dark is a black window at brightness 0. **Never
   stop the picture:** 24 seconds later the screen cuts the power of its touch panel, and no touch can wake it. Test a touch after more than a minute of dark.
-  `pi/rc.xml` stops the desktop from turning the screen on by itself: only `wall-screen` does. After a change here, restart the Pi:
+  `pi/rc.xml` stops the desktop from turning the screen on by itself: only `wall-screen` does. It also makes a touch a real touch (`mouseEmulation="no"`, owner, 2026-12-30):
+  Raspberry Pi OS turns a touch into a mouse click, and then a finger cannot scroll. After a wake-up, `wall-screen` gives the touches back 0.4 seconds after the finger lifts (`Touch.down`):
+  with a longer wait, the first scrolls did nothing. After a change here, restart the Pi:
   two faults showed only at the start.
 - Night hours: Firestore `settings/night`, 10 PM to 6 AM until someone changes it in Settings. The wall page gives them to `wall-screen` on the same
   computer (`src/useNight.ts`, 127.0.0.1:8477), which accepts only our site and keeps them in a file. `src/night.ts` and `pi/wall-screen` have the same rules:
