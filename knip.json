@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["firebase"],
   "workspaces": {
-    ".": { "entry": ["scripts/*.mjs", ".claude/hooks/*.mjs", ".claude/skills/*/scripts/*.mjs", "public/sw.js"] },
+    ".": { "entry": ["scripts/*.mjs", ".claude/hooks/*.mjs", ".claude/skills/*/scripts/*.mjs", "public/sw.js", "tests/tabs/main.ts"] },
     "functions": {}
   }
 }

@@ -1,7 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
+import { tabManager } from './tabs';
 
 const env = import.meta.env;
 
@@ -15,6 +16,6 @@ const app = initializeApp({
 export const auth = getAuth(app);
 // Kept on the device, so lists open without wifi and changes made offline are sent later.
 export const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  localCache: persistentLocalCache({ tabManager: tabManager() }),
 });
 export const functions = getFunctions(app, 'us-central1');

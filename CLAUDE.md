@@ -134,6 +134,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   and `birthday` (the year of birth, or `yes`). A save without them leaves them alone. An edit or a delete is always for all years. February 29 is "the last day of February" (`on: 'last-day'`, yearly).
 - `src/coming.ts` (pure) says which lines show. `listComingUp` reads 400 days and picks the events with `remind`; each device keeps a copy for an hour (`src/useComing.ts`). Firestore `plans/{event or series}` has
   the gift ideas, "All set" for one date, and `changedAt`: a save here changes it, so the other devices read again at once. **Never** show gift ideas on the wall: the children read it.
+- Each tab has its own connection to Firestore (`src/tabs.ts`): with a shared one, a tab with no connection kept the others on old data. So a second tab of one browser has no copy on the device.
+  The Pi takes the copy at once (`forceOwnership`), so it must have one tab only. `tests/tabs.test.ts` has two tabs in the emulator.
 - Lists live in Firestore: `grocery`, `chores`, `notes`. Changes made offline are kept on the device and sent later, so never
   wait for a list write to finish before updating the screen. Event changes are disabled offline.
 - People live in Firestore `people` and use the list code. An event holds only their IDs, in Google's hidden
