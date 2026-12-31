@@ -15,7 +15,7 @@ export interface GoogleEvent {
   location?: string;
   description?: string;
   colorId?: string;
-  /** Hidden fields that Google keeps with the event. Ours: the IDs of people, the days of the reminder, and the year of a birthday. Never a name. */
+  /** Hidden fields that Google keeps with the event. Ours: the IDs of people, the days of the reminder, the year of a birthday, and the mark of a chore time. Never a name. */
   extendedProperties?: { shared?: Record<string, string> };
   start: GoogleTime;
   end: GoogleTime;
@@ -45,6 +45,7 @@ export function fromGoogle(event: GoogleEvent): CalEvent {
     ...(people.length > 0 && { people }),
     ...(remind && { remind }),
     ...(birthday && { birthday }),
+    ...(event.extendedProperties?.shared?.list === 'chores' && { list: 'chores' as const }),
     repeat: readRepeat(event.recurrence, { allDay: Boolean(event.start.date), start, timeZone: event.start.timeZone ?? 'UTC' }),
   };
 }
@@ -60,6 +61,7 @@ export function toGoogle(draft: EventDraft, isNew: boolean) {
     ...(draft.people && !(isNew && draft.people.length === 0) && { people: draft.people.join(',') }),
     ...(draft.remind !== undefined && !(isNew && !draft.remind) && { remind: String(draft.remind ?? '') }),
     ...(draft.birthday && { birthday: String(draft.birthday) }),
+    ...(draft.list && { list: draft.list }),
   };
   return {
     summary: draft.title,
@@ -97,5 +99,6 @@ export function draftProblem(draft: EventDraft | undefined): string | null {
   }
   if (draft.remind != null && !REMINDS.includes(draft.remind)) return 'The reminder is not valid.';
   if (draft.birthday !== undefined && draft.birthday !== 'yes' && !isYear(draft.birthday)) return 'This year of birth is not right.';
+  if (draft.list !== undefined && (draft.list !== 'chores' || draft.allDay)) return 'This chore time is not valid.';
   return draft.repeat === undefined ? null : repeatProblem(draft.repeat, draft);
 }

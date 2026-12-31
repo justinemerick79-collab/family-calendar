@@ -576,6 +576,12 @@ p.dinner-line { min-height: 0; padding: 0; }
 .coming-line small { flex: none; text-align: right; color: var(--text); font-size: 1rem; line-height: 1.25; }
 .coming-line small span { display: block; color: var(--quiet); font-size: 0.86rem; }
 .tasks-line svg { flex: none; width: 1.4em; height: 1.4em; }
+/* The chore time that is on: the first thing in Today. */
+.side-card > .tasks-line.now { width: 100%; padding: calc(1.5 * var(--u)) calc(2 * var(--u)); border-radius: var(--round); background: var(--cat-none); }
+.tasks-line.now b { flex: 1; font-size: 1.12em; font-weight: 650; }
+.tasks-line.now span { flex: none; }
+/* A line with a list has an icon, so nobody takes it for an appointment. */
+.chip .what svg { width: 1.1em; height: 1.1em; margin-right: 0.3em; vertical-align: -0.15em; }
 /* Two columns of one week each. A phone has one. */
 .dinner-days { flex: 1; display: grid; grid-auto-flow: column; grid-template: repeat(7, minmax(max-content, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 0 calc(var(--gap) * 2); }
 .dinner-days button { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); align-items: center; padding: 0.3rem 0.8rem; border-radius: 0; border-bottom: 2px solid var(--line); background: none; text-align: left; overflow-wrap: anywhere; }

@@ -41,6 +41,8 @@ export interface CalEvent {
   remind?: Remind;
   /** Set = this is a birthday, made with its own form. */
   birthday?: Birthday;
+  /** Set = a chore time: the time when the family does the chores of that day. The chores are not in the event. */
+  list?: 'chores';
   repeat: Repeat;
   /** Set by the app for an event of a linked calendar, which nobody can change. */
   linked?: Linked;
@@ -62,6 +64,8 @@ export interface EventDraft {
   /** null = no reminder. Leave out to keep it, as for the people. */
   remind?: Remind | null;
   birthday?: Birthday;
+  /** Only a new event gets it. A save never removes it. */
+  list?: 'chores';
   /** Leave out to keep the event's repeat rule as it is. */
   repeat?: 'none' | RepeatRule | SimpleRepeat;
 }

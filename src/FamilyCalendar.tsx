@@ -33,7 +33,9 @@ import { useOnline } from './useOnline';
 import { useRecipes } from './useRecipes';
 import { useTemporary } from './useTemporary';
 import { useSeason } from './useSeason';
+import { ChoreTimeContext, useChoreTime } from './useChoreTime';
 import { useNow } from './useNow';
+import { MINUTE } from './timers';
 import { useWeather } from './useWeather';
 import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
@@ -90,14 +92,6 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   // A week with today in it always starts with today, also when it was opened some days ago.
   const anchor = picked && !(view === 'week' && daysFrom(picked, 7).includes(today)) ? picked : today;
 
-  const cooking = open?.kind === 'dinner';
-  useWhenLeft(isWall() && (cooking || section !== 'calendar' || onlyId !== null || (view === 'day' && picked !== null)), cooking, useCallback(() => {
-    setOpen((last) => (last?.kind === 'dinner' ? null : last));
-    setSection('calendar');
-    setOnlyId(null);
-    // The day view goes back to the current hour, so also to today.
-    if (view === 'day') setPicked(null);
-  }, [view]));
   const holidays = useHolidays(backend);
   const schools = useSchools(backend, people, only);
   const linked = useLinked(backend, people);
@@ -110,6 +104,25 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const loaded = useEvents(backend, useMemo(() => (view === 'week' ? daysFrom(anchor, 14) : monthDays(anchor)), [view, anchor]));
   const week = useMemo(() => daysFrom(today, 7), [today]);
   const todays = useEvents(backend, week);
+  const choreTime = useChoreTime(backend, people, schools.days.hasSchool, todays.events, now, today);
+  // While a chore time is on and a chore is open, the wall shows Tasks, and goes back there (owner, 2026-12-30).
+  const toTasks = isWall() && choreTime.on !== null && choreTime.count !== null && choreTime.count.done < choreTime.count.all;
+  const atHome = toTasks ? section === 'lists' && list === 'chores' : section === 'calendar';
+  // The chore time that the wall went to. The first move comes soon, and each later one after the normal wait.
+  const [sentFor, setSentFor] = useState<string | null>(null);
+  const onId = choreTime.on?.id ?? null;
+  const cooking = open?.kind === 'dinner';
+  useWhenLeft(isWall() && (cooking || !atHome || onlyId !== null || (view === 'day' && picked !== null)), cooking, toTasks && sentFor !== onId ? MINUTE : BACK_MS, useCallback(() => {
+    setOpen((last) => (last?.kind === 'dinner' ? null : last));
+    if (toTasks) {
+      setSection('lists');
+      setList('chores');
+      setSentFor(onId);
+    } else setSection('calendar');
+    setOnlyId(null);
+    // The day view goes back to the current hour, so also to today.
+    if (view === 'day') setPicked(null);
+  }, [view, toTasks, onId]));
   useFollowRuns(groceries, loaded.events, loaded.loadedAt);
   useFollowRuns(groceries, todays.events, todays.loadedAt);
   const shown = view === 'day' && !loaded.events && week.includes(anchor) ? todays : loaded;
@@ -200,6 +213,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     <OnlyContext value={{ only, show: setOnlyId }}>
     <HolidayContext value={holidays.names}>
     <SchoolContext value={schools.days}>
+    <ChoreTimeContext value={choreTime}>
       <div className={`layout${sidebar.closed ? ' no-sidebar' : ''}`} data-section={section}>
         <nav className="rail" aria-label="Sections">
           {PLACES.map(([name, label, PlaceIcon]) => (
@@ -287,6 +301,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           at={open.kind === 'new' ? open.at : undefined}
           today={today}
           near={weather.town ?? undefined}
+          onTasks={() => { close(); go('chores'); }}
           asDinner={open.kind === 'new' && Boolean(open.dinner)}
           plan={dinners}
           recipes={recipes}
@@ -319,6 +334,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
       {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} schools={schools} linked={linked} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}
+    </ChoreTimeContext>
     </SchoolContext>
     </HolidayContext>
     </OnlyContext>
@@ -327,7 +343,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
 }
 
 /** Calls `back` when nobody has touched the screen for a while. An open recipe has no typed words to lose, so it closes too, but much later. */
-function useWhenLeft(active: boolean, cooking: boolean, back: () => void) {
+function useWhenLeft(active: boolean, cooking: boolean, wait: number, back: () => void) {
   useEffect(() => {
     if (!active) return;
     let id = 0;
@@ -337,7 +353,7 @@ function useWhenLeft(active: boolean, cooking: boolean, back: () => void) {
         // Never while someone writes: an open form or a half-typed line would be lost.
         if (!cooking && document.querySelector('[role=dialog], .keyboard')) again();
         else back();
-      }, cooking ? COOK_BACK_MS : BACK_MS);
+      }, cooking ? COOK_BACK_MS : wait);
     };
     again();
     addEventListener('pointerdown', again);
@@ -345,7 +361,7 @@ function useWhenLeft(active: boolean, cooking: boolean, back: () => void) {
       clearTimeout(id);
       removeEventListener('pointerdown', again);
     };
-  }, [active, cooking, back]);
+  }, [active, cooking, wait, back]);
 }
 
 function lastUpdated(at: number, today: Day) {

@@ -45,9 +45,9 @@ function occurrences(event: CalEvent, from: number, to: number): CalEvent[] {
 }
 
 const toEvent = (id: string, draft: EventDraft, old?: CalEvent): CalEvent => {
-  const { colorId, repeat, people = old?.people ?? [], remind = old?.remind, birthday = old?.birthday, ...rest } = draft;
+  const { colorId, repeat, people = old?.people ?? [], remind = old?.remind, birthday = old?.birthday, list = old?.list, ...rest } = draft;
   if (typeof repeat === 'string' && repeat !== 'none') throw new Error('Only an old page sends a word.');
-  return { id, ...rest, people, ...(remind && { remind }), ...(birthday && { birthday }), ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
+  return { id, ...rest, people, ...(remind && { remind }), ...(birthday && { birthday }), ...(list && { list }), ...(old?.seriesId && { seriesId: old.seriesId }), ...(colorId && { colorId }), repeat: repeat ?? old?.repeat ?? 'none' };
 };
 const asked = (option: string) => new URLSearchParams(location.search).has(option);
 const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
@@ -57,6 +57,8 @@ const failIfAsked = () => {
 let categories = DEFAULT_CATEGORIES;
 let notify: ((c: typeof categories) => void) | undefined;
 
+// On from 8:00 to 8:45, which is the first hour of the tests.
+if (asked('choretime')) put('choretime', 'Chore time', addDays(today, -7), '08:00', '08:45', { list: 'chores', repeat: { unit: 'daily', every: 1 } });
 if (asked('coming')) {
   const yearly = { repeat: { unit: 'yearly', every: 1 }, colorId: '3', birthday: 'yes', remind: 14 } as const;
   put('riley', "Riley's birthday", addDays(today, 8), null, addDays(today, 9), { ...yearly, birthday: 2019 });

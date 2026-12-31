@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, and `&nocoming`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, and `&choretime`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -150,6 +150,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   `finishedBy`, because only two weeks of the log are loaded. `readChore` reads chores from before 2026-12-22; editing one rewrites it.
 - "Skip today" in "All tasks" is one `choreLog` record for a person and a day (`state: 'off'`). It hides all their tasks until midnight. A chore on days for that date is
   not late afterwards; all others come back.
+- Chore time (owner, 2026-12-30): a set time when the family does the chores together. It is a normal event in Google Calendar with the hidden field `list: 'chores'`, for everyone, made with its own
+  kind in the form. Only a new event gets the field, and a save never removes it. The chores are **never** in the event: the rules are in `src/choreTime.ts` (pure), the state in `src/useChoreTime.ts`.
+  While one is on and a chore is open, the wall shows Tasks after a minute with no touch, and goes back there in place of the calendar (`toTasks` in `src/FamilyCalendar.tsx`). Phones never move.
+  In that time all chores of the day are open to mark, with no "Later today". It is the first "line with a list": one line with an icon that opens the list (`has-list`).
 - On the screen, "tasks" are routines and chores together (owner, 2026-12-27). In the code the list is still `chores`.
 - Routines: all rules are in `src/routines.ts` (pure), the data in Firestore `routines`. A routine is steps in order, for one part of the day, and is **never overdue**.
   Each person and day has one record in `choreLog` with `state: 'routine'`: the checked steps, the steps it needs, and its stars, which count only when all are done.

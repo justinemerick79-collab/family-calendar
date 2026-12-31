@@ -1,4 +1,5 @@
 import { useContext, type CSSProperties, type ReactNode } from 'react';
+import { ChoreTimeContext } from './useChoreTime';
 import { ANYONE, isLater, PARTS, SCHOOL_DAYS, type Turn } from './chores';
 import { toDate, toDay } from './dates';
 import type { Person } from './lists';
@@ -44,8 +45,10 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   // What is due now. A routine for later, or one from this morning, is not counted.
   const due = [...turns, ...routines.filter((r) => isNow(r, now)).flatMap((r) => r.steps)];
   const done = due.filter((t) => t.done).length;
-  const current = turns.filter((t) => !isLater(t, now));
-  const later = turns.filter((t) => isLater(t, now));
+  // In a chore time, all chores of the day are done together, also those for a later part of it.
+  const together = useContext(ChoreTimeContext).on !== null;
+  const current = turns.filter((t) => together || !isLater(t, now));
+  const later = turns.filter((t) => !together && isLater(t, now));
   const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} stars={hasStars ? t.chore.stars : 1} onTap={() => onTap(t)} onEdit={() => onEdit(t)} />)}</ul>;
   return (
     <div className="chore-group" role="group" aria-label={name} style={style}>

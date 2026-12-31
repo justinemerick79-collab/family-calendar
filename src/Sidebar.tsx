@@ -5,7 +5,9 @@ import { DinnerLine } from './DinnerPlan';
 import { eventCount, eventsOn, longDay, toDay, type Day } from './dates';
 import { EventChip } from './EventChip';
 import { Holiday } from './Holiday';
+import { countText } from './choreTime';
 import { ChoresIcon } from './Icons';
+import { ChoreTimeContext } from './useChoreTime';
 import { readChore } from './chores';
 import { OnlyContext, PeopleContext } from './People';
 import { countTasks, tasksText } from './tasks';
@@ -44,7 +46,11 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
   // Finished events make way for what is still to come.
-  const todays = all.filter((e) => e.allDay || new Date(e.end) > now);
+  const choreTime = useContext(ChoreTimeContext);
+  // The chore time that is on stands first, as its own line.
+  const todays = all.filter((e) => (e.allDay || new Date(e.end) > now) && e.id !== choreTime.on?.id);
+  // It is still an event of the day.
+  const shown = todays.length + (choreTime.on && all.includes(choreTime.on) ? 1 : 0);
   return (
     <aside className="sidebar">
       <div className="today-part">
@@ -58,14 +64,15 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
         <section className="side-card">
         <div className="today-head">
           <h2>Today{only && ` for ${only.name}`}</h2>
-          {todays.length > 0 && <span className="quiet">{eventCount(todays.length)}</span>}
+          {shown > 0 && <span className="quiet">{eventCount(shown)}</span>}
         </div>
+        {choreTime.on && <button className="tasks-line now" onClick={onTasks}><ChoresIcon /><b>{choreTime.on.title} now</b>{countText(choreTime.count) && <span>{countText(choreTime.count)}</span>}</button>}
         <DinnerLine day={today} plan={dinners} onOpen={onDinner} />
         <div className="cards">
           {todays.map((e) => (
             <EventChip key={e.id} event={e} now={now} onClick={() => onEvent(e)} />
           ))}
-          {events && todays.length === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
+          {events && shown === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
         <TasksLine backend={backend} today={today} onOpen={onTasks} />
         </section>

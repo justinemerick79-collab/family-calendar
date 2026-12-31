@@ -100,6 +100,18 @@ test('Google events are read, and bad drafts refused', () => {
   expect(draftProblem(undefined)).toMatch(/missing/);
 });
 
+test('a chore time is a mark on a new event, and a later save leaves it alone', () => {
+  const draft = toDraft({ ...newForm('2026-12-21', new Date(2026, 11, 21, 9)), title: 'Chore time', allDay: false }, 'UTC');
+  const read = (shared?: Record<string, string>) =>
+    fromGoogle({ id: 'abcde', start: { dateTime: '2026-12-25T10:00:00Z' }, end: { dateTime: '2026-12-25T11:00:00Z' }, ...(shared && { extendedProperties: { shared } }) }).list;
+  expect(toGoogle({ ...draft, list: 'chores' }, true).extendedProperties).toEqual({ shared: { list: 'chores' } });
+  expect(toGoogle({ ...draft, people: undefined }, false)).not.toHaveProperty('extendedProperties');
+  expect([read({ list: 'chores' }), read({ list: 'other' }), read()]).toEqual(['chores', undefined, undefined]);
+  expect(draftProblem({ ...draft, list: 'chores' })).toBeNull();
+  expect(draftProblem({ ...draft, list: 'other' as 'chores' })).toMatch(/chore time/);
+  expect(draftProblem({ ...toDraft({ ...newForm('2026-12-21', new Date(2026, 11, 21, 9)), title: 'x', allDay: true }, 'UTC'), list: 'chores' })).toMatch(/chore time/);
+});
+
 test('a badge has the fewest letters that nobody else has', () => {
   const people = ['Alex', 'Anna', 'sam', 'Alan'].map((name, i): Person => ({ id: name, name, kind: 'child', color: 1, removed: i === 3, createdAt: i }));
   expect(people.slice(0, 3).map((p) => badgeText(p, people))).toEqual(['Al', 'An', 'S']);

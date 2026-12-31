@@ -5,6 +5,7 @@ import { ageOn, birthdayDraft, birthdayForm, birthdayProblem, nextBirthday, type
 import { BirthdayFields, RemindChoice } from './BirthdayFields';
 import { colorOf, SHOW_CATEGORIES, type Category } from './categories';
 import { CakeIcon } from './Icons';
+import { countText, isChoreTime } from './choreTime';
 import { ColorChoice } from './ColorChoice';
 import { canCount, daysText, planId, type Plan } from './coming';
 import { daysBetween, eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
@@ -17,6 +18,7 @@ import { DateField, TimeField } from './Pickers';
 import { PlaceField } from './PlaceField';
 import { mapLink } from './places';
 import { fitTo, isPattern, isRule, isSameRepeat, repeatText } from './repeat';
+import { ChoreTimeContext } from './useChoreTime';
 import { RepeatFields } from './RepeatFields';
 import { Sheet } from './Sheet';
 import type { Dinners } from './useDinners';
@@ -75,6 +77,7 @@ interface Props {
   today: Day;
   /** The family's town: places near it come first. */
   near: PlaceSearch['near'];
+  onTasks: () => void;
   /** A new item starts as a dinner. A person can change it to an event, and back. */
   asDinner: boolean;
   plan: Dinners;
@@ -96,13 +99,16 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, asDinner, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
+export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, onTasks, asDinner, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
   const [event, setEvent] = useState(tapped);
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
   // The form before a person changed it.
   const [start, setStart] = useState(form);
-  const [what, setWhat] = useState<'event' | 'dinner' | 'birthday'>(asDinner ? 'dinner' : 'event');
+  const [what, setWhat] = useState<'event' | 'dinner' | 'birthday' | 'chores'>(asDinner ? 'dinner' : 'event');
+  // A chore time is for everyone and on one day, so its form is shorter.
+  const forChores = what === 'chores' || Boolean(event && isChoreTime(event));
+  const { count } = useContext(ChoreTimeContext);
   // The parts of a birthday that an event does not have. Its name, day and color are in `form`.
   const [birth, setBirth] = useState<Pick<BirthdayForm, 'year' | 'remind'>>({ year: '', remind: 14 });
   const [birthStart, setBirthStart] = useState(birth);
@@ -185,10 +191,13 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
 
   const save = () =>
     run(async () => {
-      const saved = series ? toSeriesForm(form, event!, series) : form;
+      const whole = forChores ? { ...form, title: form.title.trim() || 'Chore time', allDay: false, endDay: form.startDay, people: [], location: '', remind: null } : form;
+      const saved = series ? toSeriesForm(whole, event!, series) : whole;
       const problem = formProblem(saved);
       if (problem) throw new Error(problem);
       const draft = toDraft(saved, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      // Only a new one gets the mark. Later saves leave it alone.
+      if (what === 'chores') draft.list = 'chores';
       // Send the repeat rule only when it must change: a new rule replaces the old one.
       // Google writes the end of the repeats in another way for an all-day event.
       const moved = series && (form.startDay !== formFromEvent(event!).startDay || form.allDay !== series.allDay);
@@ -213,7 +222,7 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
 
   const choice = !event && (
     <div className="group segmented" role="group" aria-label="What to add">
-      {([['Event', 'event'], ['Dinner', 'dinner'], ['Birthday', 'birthday']] as const).map(([label, value]) => (
+      {([['Event', 'event'], ['Dinner', 'dinner'], ['Birthday', 'birthday'], ['Chore time', 'chores']] as const).map(([label, value]) => (
         <button key={label} aria-pressed={what === value} disabled={busy} onClick={() => { setWhat(value); setError(''); }}>{label}</button>
       ))}
     </div>
@@ -265,13 +274,13 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
     return (
       <Sheet
         key="panel"
-        title={!event ? 'New event' : series ? 'Edit whole series' : 'Edit event'}
+        title={forChores ? (!event ? 'New chore time' : series ? 'Edit all chore times' : 'Edit chore time') : !event ? 'New event' : series ? 'Edit whole series' : 'Edit event'}
         onClose={onClose}
         action={saveButton(save)}
       >
         {choice}
         {alert}
-        <FormFields backend={backend} near={near} onWait={setWaits} form={form} setForm={setForm} categories={categories} series={series} tapped={event} canRepeat={!(event?.seriesId && !series) && !grocery} />
+        <FormFields forChores={forChores} backend={backend} near={near} onWait={setWaits} form={form} setForm={setForm} categories={categories} series={series} tapped={event} canRepeat={!(event?.seriesId && !series) && !grocery} />
       </Sheet>
     );
   }
@@ -313,6 +322,12 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
     >
       {alert}
       <Details event={event!} categories={categories} />
+      {isChoreTime(event!) && (
+        <>
+          {eventDays(event!).first === today && countText(count) && <p className="detail">{countText(count)}</p>}
+          <div className="row"><button className="primary" onClick={onTasks}>Open tasks</button></div>
+        </>
+      )}
       {grocery && <div className="row"><button className="primary" onClick={grocery.onOpen}>Open list ({grocery.left} left)</button></div>}
       {event!.birthday && !isWall() && counted?.gifts && <div className="detail"><b>Gift ideas</b><p className="notes">{counted.gifts}</p></div>}
       <DaysLeft event={event!} today={today} doneFor={counted?.doneFor} onDone={(d) => onDone(planId(event!), d)} />
@@ -369,8 +384,8 @@ function RepeatLine({ backend, id }: { backend: Backend; id: string }) {
   return <p className="quiet">{text ? `Repeats ${text[0]!.toLowerCase()}${text.slice(1)}` : 'Repeats'}</p>;
 }
 
-function FormFields({ backend, near, onWait, form, setForm, categories, series, tapped, canRepeat }: {
-  backend: Backend; near: PlaceSearch['near']; onWait: (waits: boolean) => void; form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; series: CalEvent | null; tapped: CalEvent | null; canRepeat: boolean;
+function FormFields({ forChores, backend, near, onWait, form, setForm, categories, series, tapped, canRepeat }: {
+  forChores: boolean; backend: Backend; near: PlaceSearch['near']; onWait: (waits: boolean) => void; form: EventForm; setForm: (f: EventForm) => void; categories: Category[]; series: CalEvent | null; tapped: CalEvent | null; canRepeat: boolean;
 }) {
   const set = (change: Partial<EventForm>) => setForm({ ...form, ...change });
   // Moving a pattern such as "every Tuesday and Thursday" to another day would break it.
@@ -378,19 +393,19 @@ function FormFields({ backend, near, onWait, form, setForm, categories, series, 
   return (
     <>
       <label className="field">Title
-        <input value={form.title} maxLength={300} enterKeyHint="done" onChange={(e) => set({ title: e.target.value })} />
+        <input value={form.title} placeholder={forChores ? 'Chore time' : undefined} maxLength={300} enterKeyHint="done" onChange={(e) => set({ title: e.target.value })} />
       </label>
-      <div className="field"><button className="toggle" role="switch" aria-checked={form.allDay} onClick={() => set({ allDay: !form.allDay })}>All day<b>{form.allDay ? 'Yes' : 'No'}</b></button></div>
+      {!forChores && <div className="field"><button className="toggle" role="switch" aria-checked={form.allDay} onClick={() => set({ allDay: !form.allDay })}>All day<b>{form.allDay ? 'Yes' : 'No'}</b></button></div>}
       <div className="field" role="group" aria-label="Starts">Starts
         <div className="when-row">
           <DateField label="Start date" value={form.startDay} disabled={fixedDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} />
-          {!form.allDay && <TimeField label="Start time" value={form.startTime} onChange={(t) => setForm(moveStart(form, form.startDay, t))} />}
+          {(forChores || !form.allDay) && <TimeField label="Start time" value={form.startTime} onChange={(t) => setForm(moveStart(form, form.startDay, t))} />}
         </div>
       </div>
       <div className="field" role="group" aria-label="Ends">Ends
         <div className="when-row">
-          <DateField label="End date" value={form.endDay} disabled={fixedDay} onChange={(endDay) => set({ endDay })} />
-          {!form.allDay && <TimeField label="End time" value={form.endTime} onChange={(endTime) => set({ endTime })} />}
+          {!forChores && <DateField label="End date" value={form.endDay} disabled={fixedDay} onChange={(endDay) => set({ endDay })} />}
+          {(forChores || !form.allDay) && <TimeField label="End time" value={form.endTime} onChange={(endTime) => set({ endTime })} />}
         </div>
       </div>
       {canRepeat && (
@@ -406,9 +421,9 @@ function FormFields({ backend, near, onWait, form, setForm, categories, series, 
         />
       )}
       {SHOW_CATEGORIES && <ColorChoice label="Category" categories={categories} value={form.colorId} onChange={(colorId) => set({ colorId })} />}
-      {canRepeat && canCount(form.repeat) && <RemindChoice label="Count the days" always value={form.remind} onChange={(remind) => set({ remind })} />}
-      <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />
-      <PlaceField backend={backend} near={near} value={form.location} onChange={(location) => set({ location })} onWait={onWait} />
+      {!forChores && canRepeat && canCount(form.repeat) && <RemindChoice label="Count the days" always value={form.remind} onChange={(remind) => set({ remind })} />}
+      {!forChores && <Who nobody="Whole family" value={form.people} onChange={(people) => set({ people })} />}
+      {!forChores && <PlaceField backend={backend} near={near} value={form.location} onChange={(location) => set({ location })} onWait={onWait} />}
       <label className="field">Notes
         <textarea rows={3} value={form.notes} maxLength={8000} onChange={(e) => set({ notes: e.target.value })} />
       </label>
