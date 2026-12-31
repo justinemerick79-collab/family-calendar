@@ -100,6 +100,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   computer (`src/useNight.ts`, 127.0.0.1:8477), which accepts only our site and keeps them in a file. `src/night.ts` and `pi/wall-screen` have the same rules:
   change both together. Only a page opened with `?wall=pi` sends them: in any other browser this brings up a permission question.
   `wall-calendar` turns that question off (`LocalNetworkAccessChecks`), so its browser must never open another site.
+- The time on the screen (`src/useNow.ts`) is new only each minute, because each new time draws the full screen again: each 5 seconds made the wall slow (measured 2026-12-30).
+  A part that needs seconds has its own timer: Tasks (`useNow(5000)`), the way back in the day view, the timers, a recipe that is read. A `now` from above can be a minute old: never compare it with seconds.
 - The look is a setting on the device (`src/theme.ts`). `index.html` repeats its rules to prevent a white flash: change both together.
   All colors are tokens in `src/styles.css`, and `tests/colors.test.ts` measures their contrast. A component never asks which look is on.
 - Google stores all-day end dates as the day after; forms use the last day. Only `src/dates.ts` converts.

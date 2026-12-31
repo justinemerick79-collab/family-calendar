@@ -14,6 +14,7 @@ import { goalFor, rewardOwed, type Goal } from './stars';
 import { rewardRecord, StarRow, StarSheet } from './StarSheet';
 import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
+import { useNow } from './useNow';
 import { useTemporary } from './useTemporary';
 import { SchoolContext } from './useSchools';
 import { isWall } from './wall';
@@ -26,7 +27,9 @@ const ROUTINE_MS = 2 * 60_000;
 const NO_GOALS: Goal[] = [];
 
 /** Routines and chores. On the screen both are "tasks". */
-export function ChoreList({ backend, now }: { backend: Backend; now: Date }) {
+export function ChoreList({ backend }: { backend: Backend }) {
+  // A finished routine folds some seconds after its last step, so this list needs the time more often than the screen around it.
+  const now = useNow(5000);
   const people = useContext(PeopleContext);
   const { only, show } = useContext(OnlyContext);
   const { hasSchool } = useContext(SchoolContext);

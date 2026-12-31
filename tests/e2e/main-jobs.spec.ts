@@ -102,3 +102,14 @@ test('moves by one week and one month, and comes back to today', async ({ app, p
   await page.getByRole('button', { name: 'Previous week' }).click();
   await expect(title).toHaveText('Jan 6 – 12, 2027');
 });
+
+test('the clock changes with the minute, and not before', async ({ app, page }) => {
+  if (!app.isWall) return;
+  await app.open();
+  const clock = page.locator('.clock');
+  await expect(clock).toHaveText('8:00 AM');
+  await page.clock.runFor(55_000);
+  await expect(clock).toHaveText('8:00 AM');
+  await page.clock.runFor(6000);
+  await expect(clock).toHaveText('8:01 AM');
+});

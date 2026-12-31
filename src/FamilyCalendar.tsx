@@ -33,6 +33,7 @@ import { useOnline } from './useOnline';
 import { useRecipes } from './useRecipes';
 import { useTemporary } from './useTemporary';
 import { useSeason } from './useSeason';
+import { useNow } from './useNow';
 import { useWeather } from './useWeather';
 import { useSidebar } from './useSidebar';
 import { useEvents } from './useEvents';
@@ -58,7 +59,7 @@ const COOK_BACK_MS = 60 * 60_000;
 const UNDO_MS = 5000;
 
 export function FamilyCalendar({ backend }: { backend: Backend }) {
-  const [now, setNow] = useState(() => new Date());
+  const now = useNow();
   const today = toDay(now);
   const [view, setView] = useState<View>('month');
   // null = follow today, so the calendar moves on by itself at midnight.
@@ -89,10 +90,6 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   // A week with today in it always starts with today, also when it was opened some days ago.
   const anchor = picked && !(view === 'week' && daysFrom(picked, 7).includes(today)) ? picked : today;
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 5000);
-    return () => clearInterval(timer);
-  }, []);
   const cooking = open?.kind === 'dinner';
   useWhenLeft(isWall() && (cooking || section !== 'calendar' || onlyId !== null || (view === 'day' && picked !== null)), cooking, useCallback(() => {
     setOpen((last) => (last?.kind === 'dinner' ? null : last));
@@ -164,7 +161,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   const onDinner = (day: Day) => setOpen(dinners.dinners?.has(day) ? { kind: 'dinner', day } : { kind: 'new', day, dinner: true });
-  const openList = list === 'chores' ? <ChoreList backend={backend} now={now} /> : list === 'notes' ? <NoteList backend={backend} /> : (
+  const openList = list === 'chores' ? <ChoreList backend={backend} /> : list === 'notes' ? <NoteList backend={backend} /> : (
     <GroceryLists
       backend={backend}
       groceries={groceries}

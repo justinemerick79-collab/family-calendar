@@ -60,9 +60,14 @@ export function DayView({ day, today, now, events = [], onEvent, onAdd, asked }:
     addEventListener('pointerdown', touched);
     return () => removeEventListener('pointerdown', touched);
   }, []);
+  // `now` changes only each minute, and the way back must not wait for that.
   useEffect(() => {
-    if (isWall() && isToday && Date.now() - touchedAt.current > BACK_MS) goTo();
-  }, [now]);
+    if (!isWall() || !isToday) return;
+    const back = () => Date.now() - touchedAt.current > BACK_MS && goTo();
+    back();
+    const timer = setInterval(back, 5000);
+    return () => clearInterval(timer);
+  }, [now, isToday]);
 
   const long = columns.map((c) => c.events.filter(isLong));
   return (
