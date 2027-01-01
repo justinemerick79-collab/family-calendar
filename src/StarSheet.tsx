@@ -4,7 +4,8 @@ import { addDays, format, type Day } from './dates';
 import { StarIcon } from './Icons';
 import type { Person } from './lists';
 import { Sheet } from './Sheet';
-import { balanceOf, goalFor, goalId, HOUSEHOLD, householdBalance, MAX_BONUS, partsOf, starLines, starsByDay, weekTotal, type Bonuses, type BookEntry, type Goal, type Reward, type SpendFrom } from './stars';
+import { newItemId } from './lists';
+import { balanceOf, goalFor, goalId, HOUSEHOLD, householdBalance, MAX_BONUS, MAX_PRICE, partsOf, prizesOf, starLines, starsByDay, weekTotal, type Bonuses, type BookEntry, type Goal, type Prize, type Reward, type SpendFrom } from './stars';
 import { isWall } from './wall';
 
 export const starCount = (n: number) => `${n} star${n === 1 ? '' : 's'}`;
@@ -39,20 +40,33 @@ interface Props {
   stars: { book: BookEntry[]; spendFrom: SpendFrom; children: string[] } | undefined;
   onSpend: (reward: Reward) => void;
   onUnspend: (reward: Reward) => void;
+  /** The rewards to save for and the picks, or undefined until both are known. */
+  prizes: { list: Prize[]; saving: Record<string, string> } | undefined;
+  onPrize: (prize: Prize) => void;
+  /** Who saves (the child, or the household) and for which prize. '' = for none. */
+  onSaveFor: (who: string, prize: string) => void;
 }
 
 /** A child's stars. Only phones and laptops can change them, because children use the wall. That hides it; it is not a lock. */
-export function StarSheet({ child, records, goals, today, onClose, onRecord, onRemove, onPause, bonuses, onBonuses, stars, onSpend, onUnspend }: Props) {
+export function StarSheet({ child, records, goals, today, onClose, onRecord, onRemove, onPause, bonuses, onBonuses, stars, onSpend, onUnspend, prizes, onPrize, onSaveFor }: Props) {
   const week = choreWeek(today);
   const lastWeek = addDays(week, -7);
   const goal = goalFor(goals, child.id, week);
   const next = goals.find((g) => g.id === goalId(child.id, addDays(week, 7)));
   const [open, setOpen] = useState<'spend' | 'bonus' | 'numbers' | null>(null);
+  // The reward in the form: one from the list, or a new one.
+  const [editing, setEditing] = useState<Prize | 'new' | null>(null);
   const parent = !isWall();
   const pause = (paused: boolean) =>
     onPause([{ stars: 0, reward: '', ...goal, id: goalId(child.id, week), personId: child.id, from: week, paused }, ...(next ? [{ ...next, paused }] : [])]);
   const together = stars?.spendFrom === 'household';
   const balance = stars && (together ? householdBalance(stars.book, stars.children) : balanceOf(stars.book, child.id));
+  const who = together ? HOUSEHOLD : child.id;
+  const spend = (n: number, text: string, prize?: string) => {
+    if (!stars) return;
+    const parts = together ? partsOf(n, Object.fromEntries(stars.children.map((id) => [id, balanceOf(stars.book, id)]))) : { [child.id]: n };
+    if (parts) onSpend({ id: crypto.randomUUID(), kind: 'spent', stars: n, text, day: today, from: who, parts, at: Date.now(), ...(prize && { prize }) });
+  };
   // The rewards that took stars of this child, newest first.
   const rewards = (stars?.book ?? []).filter((e): e is Reward => e.kind === 'spent' && (e.parts[child.id] ?? 0) > 0).sort((a, b) => b.at - a.at);
   const lines = (of: Day) => {
@@ -89,9 +103,37 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
           {lines(week)}
           <p className="quiet">Last week: {starCount(weekTotal(records, child.id, lastWeek))}. They can be spent from Monday on.</p>
           {lines(lastWeek)}
-          {rewards.length > 0 && (
+          {prizes && stars && (prizes.list.length > 0 || parent) && (
             <>
               <h3>Rewards</h3>
+              {prizes.list.length === 0 && <p className="quiet">Add a reward to save for.</p>}
+              <ul className="star-lines">
+                {prizesOf(prizes.list).map((prize) => {
+                  const picked = prizes.saving[who] === prize.id;
+                  return (
+                    <li key={prize.id} className={picked ? 'picked' : ''}>
+                      <span>{prize.text}<small>{starCount(prize.stars)}{picked && ' · Saving for this'}</small></span>
+                      {parent && <button aria-label={`Change ${prize.text}`} onClick={() => setEditing(prize)}>Change</button>}
+                      {/* A pick spends nothing, so a child may do it on the wall (owner, 2026-12-31). The family reward is a parent's choice. */}
+                      {!picked && (parent || !together) && <button aria-label={`Save for this: ${prize.text}`} onClick={() => onSaveFor(who, prize.id)}>Save for this</button>}
+                      {picked && parent && (balance ?? 0) >= prize.stars && <button className="primary" aria-label={`Give reward: ${prize.text}`} onClick={() => { spend(prize.stars, prize.text, prize.id); onSaveFor(who, ''); }}>Give reward</button>}
+                    </li>
+                  );
+                })}
+              </ul>
+              {parent && <div className="row"><button aria-expanded={editing === 'new'} onClick={() => setEditing(editing === 'new' ? null : 'new')}>+ Add reward</button></div>}
+              {editing && (
+                <PrizeForm
+                  key={editing === 'new' ? 'new' : editing.id}
+                  prize={editing === 'new' ? null : editing}
+                  onSave={(prize) => { onPrize(prize); setEditing(null); }}
+                />
+              )}
+            </>
+          )}
+          {rewards.length > 0 && (
+            <>
+              <h3>Rewards given</h3>
               <ul className="star-lines">
                 {rewards.map((r) => (
                   <li key={r.id}>
@@ -115,11 +157,7 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
       {open === 'spend' && stars && (
         <SpendForm
           balance={balance ?? 0}
-          onSpend={(n, text) => {
-            const parts = together ? partsOf(n, Object.fromEntries(stars.children.map((id) => [id, balanceOf(stars.book, id)]))) : { [child.id]: n };
-            if (parts) onSpend({ id: crypto.randomUUID(), kind: 'spent', stars: n, text, day: today, from: together ? HOUSEHOLD : child.id, parts, at: Date.now() });
-            setOpen(null);
-          }}
+          onSpend={(n, text) => { spend(n, text); setOpen(null); }}
         />
       )}
       {open === 'bonus' && (
@@ -164,6 +202,24 @@ function SpendForm({ balance, onSpend }: { balance: number; onSpend: (stars: num
       {(tooMany || balance === 0) && <p className="banner" role="alert">{balance === 0 ? 'No stars to spend yet.' : `Only ${starCount(balance)} to spend`}</p>}
       <label className="field">What for?<input value={text} maxLength={60} onChange={(e) => setText(e.target.value)} /></label>
       <div className="row"><button className="primary" disabled={stars < 1 || tooMany || !text.trim()} onClick={() => onSpend(stars, text.trim())}>Spend {stars > 0 ? starCount(stars) : 'stars'}</button></div>
+    </div>
+  );
+}
+
+/** A new reward, or a change of one. A removed reward is only marked. */
+function PrizeForm({ prize, onSave }: { prize: Prize | null; onSave: (prize: Prize) => void }) {
+  const [text, setText] = useState(prize?.text ?? '');
+  const [typed, setTyped] = useState(prize ? String(prize.stars) : '');
+  const stars = /^\d{1,3}$/.test(typed) ? Number(typed) : 0;
+  const save = (removed: boolean) => onSave({ id: prize?.id ?? newItemId(), createdAt: prize?.createdAt ?? Date.now(), text: text.trim(), stars, removed });
+  return (
+    <div className="star-form" ref={bringIntoView}>
+      <label className="field">Reward<input value={text} maxLength={40} onChange={(e) => setText(e.target.value)} /></label>
+      <label className="field">Stars<input inputMode="numeric" value={typed} maxLength={3} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))} /></label>
+      <div className="row">
+        <button className="primary" disabled={!text.trim() || stars < 1 || stars > MAX_PRICE} onClick={() => save(false)}>Save reward</button>
+        {prize && <button className="danger" onClick={() => onSave({ ...prize, removed: true })}>Remove reward</button>}
+      </div>
     </div>
   );
 }

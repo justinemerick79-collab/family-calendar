@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids`, `&household`, and `&routines`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids`, `&household`, `&rewards`, and `&routines`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -164,6 +164,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   `src/report.ts` (pure) has the rules, `src/WeekReport.tsx` the window. Nothing is saved for it: it is made new from the chores, the marks and the chore times, which it reads from the calendar for that week (`useEvents`).
   So a deleted chore, or a chore time that was removed from the calendar, is gone from the report. A chore counts only if it was marked on its chore day. A skipped chore or day is not missed.
   A parent corrects a day that is over with "Mark as done" (not on the wall; that is not a lock): the normal record of that chore and day with `corrected: true`. It gives the stars of the chore, and **no** bonus. The demo has `&report`.
+- Rewards to save for (owner, 2026-12-31): Firestore `rewards` is one list for the family, each with a price in stars. In the code it is a `Prize`; a `Reward` is one that was paid. `settings/stars.saving` has the prize that each child
+  saves for, and one for the household. A star card then shows a bar: the solid part is the balance, the lighter part the stars of this week. **Only the balance makes it "Ready"**, and only a parent gives it ("Give reward" on a phone):
+  that is a normal paid reward in `starBook` with the ID of the prize, and the pick ends. A pick spends nothing, so a child may pick on the wall; the family's pick is a parent's. A removed prize is only marked.
+  `savingOf` and `barOf` in `src/stars.ts` (pure) have the rules. A save of `saving` names only its own picks (`merge`), so a device with an older app does not remove them. The demo has `&rewards`.
 - On the screen, "tasks" are routines and chores together (owner, 2026-12-27). In the code the list is still `chores`.
 - **Routines are hidden, not removed** (owner, 2026-12-31): `SHOW_ROUTINES` in `src/routines.ts`. The screens get their routines through `shownRoutines`, which gives none. The data stays, and the stars that a routine gave stay.
   The demo shows them with `&routines`, so their tests still run. The notes on routines below say how they work when they are on.

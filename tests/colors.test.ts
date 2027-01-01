@@ -50,6 +50,8 @@ test('controls and the clock have a contrast of 4.5:1 or more', () => {
     ];
     for (const [name, a, b] of pairs) if (contrast(a, b) < 4.5) weak.push(`${look} ${name}: ${contrast(a, b).toFixed(2)}`);
     // The gold of a star is too light by itself in the light look: its edge has the darker gold.
+    // The saved part of the bar against the part that is still empty.
+    if (contrast(token('star'), token('star-empty')) < 3) weak.push(`${look} bar: ${contrast(token('star'), token('star-empty')).toFixed(2)}`);
     if (contrast(token('star'), token('star-card')) < 3) weak.push(`${look} edge of a star: ${contrast(token('star'), token('star-card')).toFixed(2)}`);
   }
   expect(weak).toEqual([]);

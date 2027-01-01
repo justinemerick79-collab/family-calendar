@@ -43,6 +43,7 @@ export function ChoreList({ backend, starsOf, onStars: setStarsOf }: { backend: 
   const { items, error, run } = useList(backend, 'chores');
   const routineList = useList(backend, 'routines');
   const goalList = useList(backend, 'goals');
+  const prizeList = useList(backend, 'rewards');
   const goals = goalList.items ?? NO_GOALS;
   const today = toDay(now);
   const starBook = useStarBook(backend, today);
@@ -199,7 +200,7 @@ export function ChoreList({ backend, starsOf, onStars: setStarsOf }: { backend: 
     );
   };
 
-  const problem = error || logError || goalList.error || routineList.error;
+  const problem = error || logError || goalList.error || routineList.error || prizeList.error;
   const isRoutine = editing !== null && 'routine' in editing;
   const routine = isRoutine ? editing.routine : null;
   const { chore = null, turn } = editing && 'chore' in editing ? editing : {};
@@ -247,6 +248,9 @@ export function ChoreList({ backend, starsOf, onStars: setStarsOf }: { backend: 
           stars={starBook.book && starBook.settings && { book: starBook.book, spendFrom: starBook.settings.spendFrom, children: starBook.children }}
           onSpend={(reward) => run(backend.addItem('starBook', reward))}
           onUnspend={(reward) => run(backend.removeItems('starBook', [reward.id]))}
+          prizes={prizeList.items && starSettings && { list: prizeList.items, saving: starSettings.saving }}
+          onPrize={(prize) => prizeList.run(backend.addItem('rewards', prize))}
+          onSaveFor={(who, prize) => run(backend.saveStars({ saving: { [who]: prize } }))}
         />
       )}
       {asking && <WhoDidIt text={asking.chore.text} onClose={() => setAsking(null)} onChoose={(person) => { close(asking, 'done', [person]); setAsking(null); }} />}

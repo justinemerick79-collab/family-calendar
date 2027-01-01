@@ -4,7 +4,7 @@ import { choreDays, choreTimeAt, choreTimes, countChores, countText, isChoreTime
 import { EVERY_DAY, offRecord, readChore, recordId, turnFor, type ChoreRecord, type StoredChore } from '../src/chores';
 import type { Person } from '../src/lists';
 import { routineRecord, type Routine } from '../src/routines';
-import { balanceOf, bonusChanges, householdBalance, isMissing, partsOf, readStars, totalsFor, weeksToClose, type BonusFacts, type BookEntry } from '../src/stars';
+import { balanceOf, barOf, bonusChanges, householdBalance, isMissing, partsOf, prizesOf, readStars, savingOf, savingText, totalsFor, weeksToClose, type BonusFacts, type BookEntry, type Prize } from '../src/stars';
 import { countTasks, tasksText } from '../src/tasks';
 
 const today = '2026-12-28';
@@ -142,7 +142,7 @@ test('a child gets the bonus of the week when all daily tasks from Monday to Sun
 test('the bonus numbers are whole numbers from 0 to 10', () => {
   expect(readStars({ children: { a: { allDone: 3.5, weekBonus: 40 }, b: null, c: { allDone: -1 } } }).children)
     .toEqual({ a: { allDone: 0, weekBonus: 10 }, b: { allDone: 0, weekBonus: 0 }, c: { allDone: 0, weekBonus: 0 } });
-  expect(readStars('x')).toEqual({ children: {}, spendFrom: 'child', start: null });
+  expect(readStars('x')).toEqual({ children: {}, spendFrom: 'child', start: null, saving: {} });
   expect(readStars({ spendFrom: 'household', start: '2026-12-28' })).toMatchObject({ spendFrom: 'household', start: '2026-12-28' });
   expect(readStars({ spendFrom: 'all' }).spendFrom).toBe('child');
 });
@@ -188,4 +188,22 @@ test('a finished week gets one total for each child, and a correction changes it
   expect(totalsFor(records, totals, ['kid', 'alex', 'sam'], '2026-12-21')).toEqual([]);
   expect(totalsFor(records.slice(1), totals, ['kid', 'alex', 'sam'], '2026-12-21')).toEqual([weekOf('kid', '2026-12-21', 3)]);
   expect([isMissing(totals, ['kid', 'alex'], '2026-12-21'), isMissing(totals, ['kid', 'new'], '2026-12-21'), isMissing(totals, ['kid'], '2026-12-14')]).toEqual([false, true, true]);
+});
+
+test('a card says how far the reward is, and only saved stars make it ready', () => {
+  const prizes: Prize[] = [{ id: 'ice', text: 'Ice cream', stars: 10, createdAt: 1, removed: false }, { id: 'movie', text: 'Movie night', stars: 25, createdAt: 2, removed: false }, { id: 'old', text: 'Old', stars: 5, createdAt: 3, removed: true }];
+  const settings = readStars({ saving: { a: 'movie', b: 'ice', c: 'old', d: 'gone', e: '', f: 7 } });
+  expect(settings.saving).toEqual({ a: 'movie', b: 'ice', c: 'old', d: 'gone' });
+  const a = savingOf(settings, prizes, 'a', 18, 6)!;
+  expect([savingText(a), a.ready, barOf(a)]).toEqual(['18 of 25 saved · Movie night', false, { solid: 72, light: 24 }]);
+  // The stars of this week are not saved yet: 9 and 6 are more than 10, and it is not ready.
+  expect(savingOf(settings, prizes, 'b', 9, 6)).toMatchObject({ ready: false });
+  expect(barOf(savingOf(settings, prizes, 'b', 9, 6)!)).toEqual({ solid: 90, light: 10 });
+  const b = savingOf(settings, prizes, 'b', 12, 0)!;
+  expect([savingText(b), b.ready, barOf(b)]).toEqual(['Ready: Ice cream', true, { solid: 100, light: 0 }]);
+  // A removed reward, one that is gone, no pick, and lists that are not loaded yet: no bar.
+  for (const who of ['c', 'd', 'e', 'nobody']) expect(savingOf(settings, prizes, who, 50, 0)).toBeNull();
+  expect(savingOf(undefined, prizes, 'a', 50, 0)).toBeNull();
+  expect(savingOf(settings, undefined, 'a', 50, 0)).toBeNull();
+  expect(prizesOf(prizes).map((p) => p.id)).toEqual(['ice', 'movie']);
 });

@@ -69,7 +69,8 @@ export interface Backend {
   watchStars(onChange: (settings: StarSettings) => void): () => void;
   /** Only this child is written, so two phones can each change one. */
   saveBonuses(child: string, bonuses: Bonuses): Promise<void>;
-  saveStars(fields: { spendFrom?: SpendFrom; start?: Day }): Promise<void>;
+  /** `saving` changes only the picks that it names: '' takes a pick away. */
+  saveStars(fields: { spendFrom?: SpendFrom; start?: Day; saving?: Record<string, string> }): Promise<void>;
   /** One read of an old week, for a total that no device made. `to` is not in it. */
   listChoreLog(from: Day, to: Day): Promise<ChoreRecord[]>;
   signOut(): void;

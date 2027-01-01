@@ -44,7 +44,8 @@ test('the week shows each day and what each star was for, and there is no weekly
   await expect(app.sheet()).toContainText('This week: 3');
   await expect(app.sheet()).toContainText('Saved: 140');
   await expect(app.sheet()).toContainText('Last week: 0 stars');
-  await expect(app.sheet().getByRole('button', { name: /reward/i })).toHaveCount(0);
+  // The weekly reward is gone. A reward is now a thing to save for, which a parent adds.
+  await expect(app.sheet().getByRole('button', { name: /reward/i })).toHaveText(app.isWall ? [] : ['+ Add reward']);
 });
 
 test('a parent adds and removes stars on a phone, and the wall offers none of it', async ({ app }) => {
@@ -255,4 +256,86 @@ test('a star flies to the number of the child when a chore gives stars, and noth
   await box(app, 'Alex', 'library').click();
   await expect(row(app)).toContainText('5 stars');
   await expect(page.locator('.flying-star')).toHaveCount(0);
+});
+
+// With &rewards the demo has three rewards. Alex saves for "Ice cream" (10) and has 140 saved, Kim for "Movie night" (200), the family for the water park (500).
+const item = (app: App, name: string) => card(app).getByRole('listitem').filter({ hasText: name });
+
+test('a card says how far the reward is, and "Ready" when the saved stars reach the price', async ({ app, page }) => {
+  await app.open('&rewards&kids');
+  if (!app.isWall) return;
+  await expect(item(app, 'Alex')).toHaveAccessibleName('Alex: 3 this week, 140 saved. Ready: Ice cream');
+  await expect(item(app, 'Kim')).toHaveAccessibleName('Kim: 6 this week, 140 saved. 140 of 200 saved · Movie night');
+  await expect(item(app, 'Lee')).toHaveAccessibleName('Lee: 2 this week, 140 saved');
+  await expect(item(app, 'Kim').locator('.bar')).toHaveCSS('--solid', '70%');
+  await expect(item(app, 'Kim').locator('.bar')).toHaveCSS('--light', '3%');
+  await expect(item(app, 'Lee').locator('.bar')).toHaveCount(0);
+  // The cards stay in one row, and the long name of a reward is cut.
+  const tops = await card(app).getByRole('listitem').evaluateAll((all) => all.map((li) => Math.round(li.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  expect(await page.locator('.today-part').evaluate((part) => part.scrollHeight - part.clientHeight)).toBe(0);
+});
+
+test('a parent adds a reward, saves for it and gives it, and a removed one gives the stars back', async ({ app }) => {
+  await start(app);
+  await row(app).click();
+  if (app.isWall) {
+    // The wall shows no reward list while there is none, and never a form.
+    await expect(app.sheet()).not.toContainText('Rewards');
+    await expect(app.sheet().getByRole('button')).toHaveText(['Close']);
+    return;
+  }
+  await expect(app.sheet()).toContainText('Add a reward to save for.');
+  await press(app, '+ Add reward');
+  await expect(app.sheet().getByRole('button', { name: 'Save reward' })).toBeDisabled();
+  await app.sheet().getByLabel('Reward', { exact: true }).fill('Ice cream');
+  await app.sheet().getByLabel('Stars', { exact: true }).fill('10');
+  await press(app, 'Save reward');
+  await expect(app.sheet().getByRole('button', { name: 'Give reward: Ice cream' })).toHaveCount(0);
+  await press(app, 'Save for this: Ice cream');
+  await expect(app.sheet()).toContainText('10 stars · Saving for this');
+  await press(app, 'Give reward: Ice cream');
+  await expect(app.sheet()).toContainText('Saved: 130');
+  await expect(app.sheet()).toContainText('Rewards given');
+  await expect(app.sheet()).not.toContainText('Saving for this');
+  await press(app, 'Remove Ice cream');
+  await expect(app.sheet()).toContainText('Saved: 140');
+  // A changed price, and a reward that is too far is not given.
+  await press(app, 'Change Ice cream');
+  await app.sheet().getByLabel('Stars', { exact: true }).fill('150');
+  await press(app, 'Save reward');
+  await press(app, 'Save for this: Ice cream');
+  await expect(app.sheet()).toContainText('150 stars · Saving for this');
+  await expect(app.sheet().getByRole('button', { name: /Give reward/ })).toHaveCount(0);
+});
+
+test('a child picks a reward on the wall and can spend nothing, and a removed reward leaves the card', async ({ app, page }) => {
+  await app.open('&rewards');
+  await app.openList('Tasks');
+  await row(app).click();
+  if (app.isWall) {
+    await expect(app.sheet().getByRole('button')).toHaveText(['Close', 'Save for this', 'Save for this']);
+    await press(app, 'Save for this: Movie night');
+    await expect(app.sheet()).toContainText('200 stars · Saving for this');
+    await press(app, 'Close');
+    await expect(item(app, 'Alex')).toHaveAccessibleName('Alex: 3 this week, 140 saved. 140 of 200 saved · Movie night');
+    return;
+  }
+  await press(app, 'Change Ice cream');
+  await press(app, 'Remove reward');
+  await expect(app.sheet()).not.toContainText('Ice cream');
+  await expect(app.sheet()).not.toContainText('Saving for this');
+  await expect(page.locator('.star-cards .bar')).toHaveCount(0);
+});
+
+test('the family saves for one reward, and only a parent picks it', async ({ app }) => {
+  await app.open('&rewards&kids&household');
+  if (app.isWall) await expect(item(app, 'Family')).toHaveAccessibleName('Family stars: 420. 420 of 500 saved · A day at the water park with the whole family');
+  await app.openList('Tasks');
+  await row(app).click();
+  await expect(app.sheet()).toContainText('500 stars · Saving for this');
+  if (app.isWall) return expect(app.sheet().getByRole('button')).toHaveText(['Close']);
+  await press(app, 'Save for this: Ice cream');
+  await press(app, 'Give reward: Ice cream');
+  await expect(app.sheet()).toContainText('Family stars: 410');
 });

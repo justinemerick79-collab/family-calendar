@@ -91,6 +91,8 @@ const READ: ReadRecipe = {
 const steps = (...texts: string[]) => texts.map((text, i) => ({ id: `s${i + 1}`, text, picture: '' }));
 const hasSchools = new URLSearchParams(location.search).has('school');
 const lists: { [N in ListName]: Lists[N][] } = {
+  // Rewards to save for: see &rewards.
+  rewards: asked('rewards') ? [['ice', 'Ice cream', 10], ['movie', 'Movie night', 200], ['park', 'A day at the water park with the whole family', 500]].map(([id, text, price], i) => ({ id: id as string, text: text as string, stars: price as number, createdAt: i, removed: false })) : [],
   starBook: [0, 7].flatMap((days) => ['alex', ...(asked('kids') ? ['kim', 'lee'] : [])].map((person) => {
     const week = addDays(choreWeek(today), days - 21);
     return { id: `week_${person}_${week}`, kind: 'week' as const, person, week, stars: 70 };
@@ -210,7 +212,9 @@ let town = asked('notown') ? null : SPRINGFIELDS[0]!;
 let night = readNight(undefined);
 // Three weeks of stars, and 140 to spend. The family spends together with &household.
 const starStart = addDays(choreWeek(today), -21);
-let stars: StarSettings = { children: { alex: { allDone: 3, weekBonus: 5 } }, spendFrom: asked('household') ? 'household' : 'child', start: starStart };
+let stars: StarSettings = { children: { alex: { allDone: 3, weekBonus: 5 } }, spendFrom: asked('household') ? 'household' : 'child', start: starStart,
+  // Alex has 140 saved: one reward is ready, and Kim is on the way to another.
+  saving: asked('rewards') ? { alex: 'ice', kim: 'movie', household: 'park' } : {} };
 // Several parts of the screen watch the stars, as with Firestore.
 const starWatchers = new Set<(settings: StarSettings) => void>();
 const notifyStars = (settings: StarSettings) => starWatchers.forEach((onChange) => onChange(settings));
@@ -489,7 +493,8 @@ export const demo: Backend = {
   },
   async saveStars(fields) {
     failIfAsked();
-    stars = { ...stars, ...fields };
+    // As Firestore does with `merge`: a pick changes only its own field.
+    stars = { ...stars, ...fields, saving: Object.fromEntries(Object.entries({ ...stars.saving, ...fields.saving }).filter(([, prize]) => prize)) };
     notifyStars(stars);
   },
   async listChoreLog(from, to) {

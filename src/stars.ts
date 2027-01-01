@@ -40,13 +40,15 @@ export interface Bonuses { allDone?: number; weekBonus?: number }
 /** Firestore `settings/stars`. */
 export type SpendFrom = 'child' | 'household';
 /** `start` = the first Monday that counts for the balance, or null until a device sets it. */
-export interface StarSettings { children: Record<string, Bonuses>; spendFrom: SpendFrom; start: Day | null }
+/** `saving` = the ID of the reward that each child saves for, and the household under `household`. Empty or nothing = none. */
+export interface StarSettings { children: Record<string, Bonuses>; spendFrom: SpendFrom; start: Day | null; saving: Record<string, string> }
 export const MAX_BONUS = 10;
 const bonusNumber = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? Math.min(value, MAX_BONUS) : 0);
 export function readStars(data: unknown): StarSettings {
   const children = (data as { children?: unknown } | undefined)?.children;
-  const { spendFrom, start } = (data ?? {}) as { spendFrom?: unknown; start?: unknown };
-  const more = { spendFrom: spendFrom === 'household' ? 'household' as const : 'child' as const, start: typeof start === 'string' ? start as Day : null };
+  const { spendFrom, start, saving } = (data ?? {}) as { spendFrom?: unknown; start?: unknown; saving?: unknown };
+  const picks = saving && typeof saving === 'object' ? Object.entries(saving).filter((pick): pick is [string, string] => typeof pick[1] === 'string' && pick[1] !== '') : [];
+  const more = { spendFrom: spendFrom === 'household' ? 'household' as const : 'child' as const, start: typeof start === 'string' ? start as Day : null, saving: Object.fromEntries(picks) };
   if (!children || typeof children !== 'object') return { children: {}, ...more };
   return {
     ...more,
@@ -111,7 +113,7 @@ export function bonusChanges(facts: BonusFacts): { save: ChoreRecord[]; remove: 
 export type BookEntry =
   | { id: string; kind: 'week'; person: string; week: Day; stars: number }
   /** `parts` = what each child paid. They are saved, so the balance of each child is the same with both settings. */
-  | { id: string; kind: 'spent'; stars: number; text: string; day: Day; from: string; parts: Record<string, number>; at: number };
+  | { id: string; kind: 'spent'; stars: number; text: string; day: Day; from: string; parts: Record<string, number>; at: number; /** The prize from the list, if it was one. */ prize?: string };
 export type Reward = Extract<BookEntry, { kind: 'spent' }>;
 export const HOUSEHOLD = 'household';
 const weekEntryId = (person: string, week: Day) => `week_${person}_${week}`;
@@ -156,3 +158,23 @@ export function totalsFor(records: ChoreRecord[], book: BookEntry[], children: s
   });
 }
 export const isMissing = (book: BookEntry[], children: string[], week: Day) => children.some((person) => !book.some((e) => e.id === weekEntryId(person, week)));
+
+/** Firestore `rewards`: something to save for, with its price in stars. The screens say "reward"; in the code a `Reward` is one that was paid.
+ * A removed prize is only marked: nobody can save for it, and a device with an old copy cannot bring it back by a pick. */
+export interface Prize { id: string; text: string; stars: number; createdAt: number; removed: boolean }
+export const MAX_PRICE = 999;
+export const prizesOf = (prizes: Prize[]) => prizes.filter((p) => !p.removed).sort((a, b) => a.stars - b.stars || a.createdAt - b.createdAt);
+
+/** How far a child, or the household, is with the prize they save for. `saved` is the balance: only it can pay (owner, 2026-12-31).
+ * `week` are the stars of this week, which count from Monday. */
+export interface Saving { prize: Prize; saved: number; week: number; ready: boolean }
+export function savingOf(settings: StarSettings | undefined, prizes: Prize[] | undefined, who: string, saved: number, week: number): Saving | null {
+  const prize = prizes?.find((p) => p.id === settings?.saving[who] && !p.removed);
+  return prize ? { prize, saved, week, ready: saved >= prize.stars } : null;
+}
+export const savingText = ({ prize, saved, ready }: Saving) => (ready ? `Ready: ${prize.text}` : `${saved} of ${prize.stars} saved · ${prize.text}`);
+/** The two parts of the bar in percent: what is saved, and the stars of this week, which stop at the end of the bar. */
+export function barOf({ prize, saved, week }: Saving): { solid: number; light: number } {
+  const solid = Math.min(100, (saved / prize.stars) * 100);
+  return { solid, light: Math.min(100 - solid, (week / prize.stars) * 100) };
+}

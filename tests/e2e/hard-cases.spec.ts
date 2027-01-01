@@ -72,7 +72,7 @@ test('types with the wall keyboard', full, async ({ app, page }) => {
 
 for (const look of ['light', 'dark'] as const) test(`has no accessibility failures in the ${look} look`, full, async ({ app, page }) => {
   await page.addInitScript((choice) => localStorage.setItem('family-calendar-look', JSON.stringify({ choice })), look);
-  await app.open('&routines&report');
+  await app.open('&routines&report&rewards&kids');
   await expect(page.locator('html')).toHaveAttribute('data-theme', look);
   const check = async (screen: string) => {
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -161,7 +161,7 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
     await app.sheet().getByRole('group', { name: 'Skip today' }).getByRole('button', { name: 'Sam' }).click();
     await app.sheet().getByRole('button', { name: 'Close' }).click();
     await check('a skipped day');
-    await page.getByRole('button', { name: /^Stars/ }).click();
+    await page.getByRole('button', { name: /^Stars/ }).first().click();
     if (!app.isWall) await app.sheet().getByRole('button', { name: 'Spend stars' }).click();
     await check('stars');
     await app.sheet().getByRole('button', { name: 'Close' }).click();
