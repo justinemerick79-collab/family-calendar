@@ -201,7 +201,12 @@ test('the wall shows the stars of the week in all sections, with the sidebar ope
   if (!app.isWall) return;
   await expect(card(app).getByRole('listitem')).toHaveCount(3);
   await expect(card(app).getByRole('listitem').nth(1)).toHaveAccessibleName('Kim: 6 this week, 140 saved');
-  await expect(card(app).getByRole('button')).toHaveCount(0);
+  // A tap on a card opens the stars of that child. The wall can look, and change nothing.
+  await card(app).getByRole('button', { name: /Kim/ }).click();
+  await expect(app.sheet()).toHaveAccessibleName('Kim: stars');
+  await expect(app.sheet()).toContainText('This week: 6');
+  await expect(app.sheet().getByRole('button')).toHaveText(['Close']);
+  await app.sheet().getByRole('button', { name: 'Close' }).click();
   for (const list of ['Tasks', 'Groceries', 'Notes'] as const) {
     await app.openList(list);
     await expect(card(app)).toBeVisible();
@@ -209,6 +214,8 @@ test('the wall shows the stars of the week in all sections, with the sidebar ope
   await page.getByRole('button', { name: 'Hide sidebar' }).click();
   await expect(page.locator('.sidebar')).toHaveCount(0);
   await expect(card(app)).toContainText('Lee2');
+  // Next to the title they are medals, with nothing to tap.
+  await expect(card(app).getByRole('button')).toHaveCount(0);
 });
 
 test('a parent gives several extra stars and sets the bonus numbers on a phone', async ({ app }) => {
@@ -232,4 +239,20 @@ test('a parent gives several extra stars and sets the bonus numbers on a phone',
   for (let n = 0; n < 5; n++) await week.getByRole('button', { name: 'One star more' }).click();
   await expect(week.getByRole('status')).toHaveText('10');
   await expect(week.getByRole('button', { name: 'One star more' })).toBeDisabled();
+});
+
+test('a star flies to the number of the child when a chore gives stars, and nothing moves with less motion', async ({ app, page }) => {
+  await start(app);
+  await box(app, 'Alex', 'library').click();
+  await expect(page.locator('.flying-star')).toHaveCount(1);
+  await page.clock.runFor(1000);
+  await expect(page.locator('.flying-star')).toHaveCount(0);
+  // A chore of an adult gives no stars.
+  await box(app, 'Sam', 'gate').click();
+  await expect(page.locator('.flying-star')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await box(app, 'Alex', 'library').click();
+  await box(app, 'Alex', 'library').click();
+  await expect(row(app)).toContainText('5 stars');
+  await expect(page.locator('.flying-star')).toHaveCount(0);
 });

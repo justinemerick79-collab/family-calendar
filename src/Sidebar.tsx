@@ -26,6 +26,8 @@ interface Props {
   events: CalEvent[] | undefined;
   onEvent: (e: CalEvent) => void;
   onTasks: () => void;
+  /** Opens the stars of a child, in Tasks. */
+  onStars: (child: string) => void;
   /** Only on phones, where a list stands below. Other screens show it in the large area. */
   list: ReactNode;
   timer: ReactNode;
@@ -43,7 +45,7 @@ export const NowBar = ({ backend, now, weather, timer }: Pick<Props, 'backend' |
 );
 
 /** Clock, weather, the timer while it runs, and today: the dinner, the events and how many tasks are left. */
-export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, weather, dinners, onDinner, coming }: Props) {
+export function Sidebar({ backend, now, events, onEvent, onTasks, onStars, list, timer, weather, dinners, onDinner, coming }: Props) {
   const { only } = useContext(OnlyContext);
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
@@ -76,8 +78,9 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
           ))}
           {events && shown === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
-        <div className="tasks-row"><TasksLine backend={backend} today={today} onOpen={onTasks} /><Stars backend={backend} today={today} /></div>
+        <TasksLine backend={backend} today={today} onOpen={onTasks} />
         </section>
+        <Stars backend={backend} today={today} onOpen={onStars} />
         {coming}
       </div>
       {list && <div className="lists-part">{list}</div>}

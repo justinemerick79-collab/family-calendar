@@ -75,6 +75,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const [groceryList, setGroceryList] = useState<string | null>(null);
   // Phones show one part at a time. Bigger screens show today in the sidebar, next to the calendar, the dinners or one large list.
   const [section, setSection] = useState<'calendar' | 'dinner' | 'lists'>('calendar');
+  const [starsOf, setStarsOf] = useState<string | null>(null);
   const { items: people = NOBODY } = useList(backend, 'people');
   const [onlyId, setOnlyId] = useState<string | null>(null);
   const only = people.find((p) => p.id === onlyId && !p.removed) ?? null;
@@ -174,7 +175,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
   const onDinner = (day: Day) => setOpen(dinners.dinners?.has(day) ? { kind: 'dinner', day } : { kind: 'new', day, dinner: true });
-  const openList = list === 'chores' ? <ChoreList backend={backend} /> : list === 'notes' ? <NoteList backend={backend} /> : (
+  const openList = list === 'chores' ? <ChoreList backend={backend} starsOf={starsOf} onStars={setStarsOf} /> : list === 'notes' ? <NoteList backend={backend} /> : (
     <GroceryLists
       backend={backend}
       groceries={groceries}
@@ -284,7 +285,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={!sidebar.wide && <>{list === 'chores' && <PersonPicker />}{openList}</>} onTasks={() => go('chores')} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} coming={<ComingUp coming={coming} today={today} onEvent={(event) => setOpen({ kind: 'event', event, isCopy: true })} />} />}
+        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={!sidebar.wide && <>{list === 'chores' && <PersonPicker />}{openList}</>} onTasks={() => go('chores')} onStars={(child) => { go('chores'); setStarsOf(child); }} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} coming={<ComingUp coming={coming} today={today} onEvent={(event) => setOpen({ kind: 'event', event, isCopy: true })} />} />}
       </div>
       {open?.kind === 'day' && (
         <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />

@@ -15,7 +15,7 @@ export function StarRow({ child, records, goals, today, onOpen }: { child: Perso
   if (goalFor(goals, child.id, week)?.paused) return isWall() ? null : <button className="star-row" onClick={onOpen}>Stars are paused</button>;
   const total = weekTotal(records, child.id, week);
   return (
-    <button className="star-row" onClick={onOpen}>
+    <button className="star-row" data-stars={child.id} onClick={onOpen}>
       <span className="sr-only">Stars: </span>
       {/* A new key starts the short growth again. */}
       <StarIcon /><b key={total}>{starCount(total)}</b><span>this week</span>
@@ -73,12 +73,15 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
     <Sheet kind={parent ? 'panel' : 'card'} title={`${child.name}: stars`} onClose={onClose}>
       {goal?.paused ? <p>Stars are paused. Tasks still work.</p> : (
         <>
-          <p className="star-total"><StarIcon /><span>This week: </span><b>{weekTotal(records, child.id, week)}</b></p>
-          {balance !== undefined && <p className="star-total"><StarIcon /><span>{together ? 'Family stars: ' : 'Saved: '}</span><b>{balance}</b></p>}
+          <div className="star-totals">
+            <p className="star-total"><StarIcon /><span>This week: </span><b>{weekTotal(records, child.id, week)}</b></p>
+            {balance !== undefined && <p className="star-total"><StarIcon /><span>{together ? 'Family stars: ' : 'Saved: '}</span><b>{balance}</b></p>}
+          </div>
           <ol className="star-week">
             {starsByDay(records, child.id, week).map(({ day, stars: n }) => (
-              <li key={day} className={day === today ? 'today' : ''} aria-label={`${format(day, { weekday: 'long' })}: ${day > today ? 'not yet' : starCount(n)}`}>
+              <li key={day} className={`${day === today ? 'today' : ''}${n > 0 ? ' got' : ''}`} aria-label={`${format(day, { weekday: 'long' })}: ${day > today ? 'not yet' : starCount(n)}`}>
                 <span>{format(day, { weekday: 'narrow' })}</span>
+                <StarIcon />
                 <b>{day > today ? '' : n}</b>
               </li>
             ))}

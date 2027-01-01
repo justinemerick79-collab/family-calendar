@@ -2,8 +2,17 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type App } from './app';
 
 const full = { tag: '@full' };
-const lines = (app: App) => app.page.getByRole('region', { name: 'Coming up' }).getByRole('button');
+const buttons = (app: App) => app.page.getByRole('region', { name: 'Coming up' }).getByRole('button');
+const more = (app: App) => buttons(app).filter({ hasText: /^\d+ more$/ });
+const lines = (app: App) => buttons(app).filter({ hasNotText: /^\d+ more$/ });
 const line = (app: App, name: string) => lines(app).filter({ hasText: name });
+/** A line that has no room on the wall is behind "1 more". */
+const openLine = async (app: App, name: string) => {
+  await expect(lines(app).first()).toBeVisible();
+  if (await line(app, name).count()) return line(app, name).click();
+  await more(app).click();
+  await app.sheet().getByRole('button', { name: new RegExp(name) }).click();
+};
 const press = (app: App, name: string) => app.sheet().getByRole('button', { name, exact: true }).click();
 async function newBirthday(app: App) {
   await app.page.getByRole('button', { name: '+ Add' }).click();
@@ -51,11 +60,15 @@ test('adds a birthday, changes it, and deletes all its years', async ({ app, pag
 
 test('shows what comes next with the nearest first, and a wrong year is refused', async ({ app }) => {
   await app.open('&coming');
-  await expect(lines(app)).toHaveCount(3);
+  // The demo day is full, and the star cards stand above: the wall has room for two lines, and the third is behind "1 more".
+  await expect(lines(app)).toHaveCount(app.isWall ? 2 : 3);
   await expect(lines(app).nth(0)).toContainText("Grandpa's birthdayTomorrow");
   await expect(lines(app).nth(1)).toContainText("Riley's birthday, turns 8in 8 days");
-  await expect(lines(app).nth(2)).toContainText('Beach tripin 200 days');
-  if (app.isWall) await expect(lines(app).last()).toBeInViewport({ ratio: 1 });
+  if (app.isWall) {
+    await expect(more(app)).toHaveText('1 more');
+    await expect(lines(app).last()).toBeInViewport({ ratio: 1 });
+    expect(await app.page.locator('.today-part').evaluate((part) => part.scrollHeight - part.clientHeight)).toBe(0);
+  } else await expect(lines(app).nth(2)).toContainText('Beach tripin 200 days');
   await line(app, 'Riley').click();
   await press(app, 'Edit');
   await app.sheet().getByLabel('Year of birth').fill('2031');
@@ -119,7 +132,7 @@ test('gift ideas from another device stay, and an old date gives no year of birt
 
 test('an edit from "Coming up" starts with the event as it is now', full, async ({ app, page }) => {
   await app.open('&coming');
-  await line(app, 'Beach').click();
+  await openLine(app, 'Beach');
   // Another person changes it in Google Calendar.
   await page.evaluate(() => import('/src/demo.ts' as string).then(async ({ demo }) => {
     const { title: _, ...old } = await demo.getEvent('beach');
@@ -156,8 +169,9 @@ test('counts the days to an event, but not to a weekly one', async ({ app }) => 
 test('one person sees birthdays, and more than three lines open in a window', full, async ({ app, page }) => {
   await app.open('&coming&many');
   await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Alex' }).click();
-  await expect(lines(app)).toHaveCount(4);
-  await lines(app).filter({ hasText: '3 more' }).click();
+  await expect(lines(app)).toHaveCount(app.isWall ? 2 : 3);
+  await expect(more(app)).toHaveText(app.isWall ? '4 more' : '3 more');
+  await more(app).click();
   await expect(app.sheet().getByRole('button', { name: /days|Tomorrow/ })).toHaveCount(6);
   await app.sheet().getByRole('button', { name: /Beach trip/ }).click();
   await expect(app.sheet()).toHaveAccessibleName('Beach trip');
@@ -167,7 +181,7 @@ test('with no connection the next day has the right number, and today is not "co
   const readings: string[] = [];
   page.on('console', (message) => message.text() === 'listComingUp' && readings.push(message.text()));
   await app.open('&coming');
-  await expect(lines(app)).toHaveCount(3);
+  await expect(lines(app)).toHaveCount(app.isWall ? 2 : 3);
   // Once, or two times in the test build of React.
   const first = readings.length;
   expect(first).toBeLessThanOrEqual(2);
@@ -202,7 +216,7 @@ for (const look of ['light', 'dark'] as const) test(`birthdays have no accessibi
     expect(violations.map((v) => `${place}: ${v.id} ${v.nodes[0]!.target}`)).toEqual([]);
   };
   await check('coming up');
-  const small = await lines(app).evaluateAll((all, min) => all.filter((el) => el.getBoundingClientRect().height < min).length, app.isWall ? 76 : 44);
+  const small = await buttons(app).evaluateAll((all, min) => all.filter((el) => el.getBoundingClientRect().height < min).length, app.isWall ? 76 : 44);
   expect(small).toBe(0);
   await line(app, 'Riley').click();
   await check('birthday');

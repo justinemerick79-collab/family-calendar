@@ -182,8 +182,11 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   The weekly reward is gone from the screens: of `goals`, only `paused` is used, and the old numbers stay in the data. On the screen the balance is "Saved". The demo has `&household`.
 - Star bonuses (owner, 2026-12-31): `settings/stars` has two numbers for each child. `bonusChanges` in `src/stars.ts` (pure) says which bonus records to save and to remove: one for all chores of a chore
   time (`allDone_{child}_{day}`), one for all daily tasks of a week (`weekBonus_{child}_{Monday}`). Tasks (`src/ChoreList.tsx`) does it on the device that marks, and only when the events of today are known:
-  with no events, no day is a chore day. A bonus follows the checks on its day or in its week, and then stays. Extra stars have a number (1 to 10). `src/StarsCard.tsx` shows the stars of the week
-  on the line of the tasks in "Today", and next to the title while the sidebar is closed. A card of its own pushed "Coming up" off the screen. The demo has more children with `&kids`.
+  with no events, no day is a chore day. A bonus follows the checks on its day or in its week, and then stays. Extra stars have a number (1 to 10). The demo has more children with `&kids`.
+- Star cards (owner, 2026-12-31): the stars are made for the children to look at, so gold is loud and only for stars. `src/StarsCard.tsx` shows a card for each child under "Today", and a medal next to the title
+  while the sidebar is closed. A tap on a card opens the stars of that child in Tasks. The cards must stay in one row: with three the words are shorter, with four or more only the badge and the number show.
+  "Coming up" gives up lines for them (`useRoom` in `src/ComingUp.tsx`), and "2 more" stands next to its title. `src/starFlight.ts` lets a star fly from the tapped check to the number, and gives a burst for a bonus:
+  only on the device that marks, under one second, and not with "reduce motion". Nothing moves by itself on the wall. A gold star on gold has its edge in `--star`: the fill alone has too little contrast.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
   so a day has one dinner. A new dinner is made in the form for a new event, with "Event / Dinner / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.

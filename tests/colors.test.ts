@@ -46,9 +46,11 @@ test('controls and the clock have a contrast of 4.5:1 or more', () => {
     const pairs: [string, Color, Color][] = [
       ['main action', token('on-accent'), token('accent')], ['today', token('on-mark'), token('mark')], ['clock', [1, 1, 1], token('clock')],
       ['chosen', token('accent'), mix(token('accent'), chosen, token('panel'))],
-      ...['bg', 'panel', 'raised'].flatMap((back) => ['text', 'quiet'].map((words): [string, Color, Color] => [`${words} on ${back}`, token(words), token(back)])),
+      ...['bg', 'panel', 'raised', 'star-card'].flatMap((back) => ['text', 'quiet'].map((words): [string, Color, Color] => [`${words} on ${back}`, token(words), token(back)])),
     ];
     for (const [name, a, b] of pairs) if (contrast(a, b) < 4.5) weak.push(`${look} ${name}: ${contrast(a, b).toFixed(2)}`);
+    // The gold of a star is too light by itself in the light look: its edge has the darker gold.
+    if (contrast(token('star'), token('star-card')) < 3) weak.push(`${look} edge of a star: ${contrast(token('star'), token('star-card')).toFixed(2)}`);
   }
   expect(weak).toEqual([]);
 });

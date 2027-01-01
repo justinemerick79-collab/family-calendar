@@ -13,6 +13,7 @@ import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './Peopl
 import { isNow, partName, renewed, routineRecord, routinesFor, shownRoutines, SHOW_ROUTINES, type Routine, type RoutineTurn } from './routines';
 import { RoutineSheet } from './RoutineSheet';
 import { Sheet } from './Sheet';
+import { burst, flyStar } from './starFlight';
 import { allDoneStars, bonusChanges, goalFor, type Goal } from './stars';
 import { StarRow, StarSheet } from './StarSheet';
 import { useChoreLog } from './useChoreLog';
@@ -32,7 +33,7 @@ const NO_GOALS: Goal[] = [];
 const NO_ROUTINES: RoutineTurn[] = [];
 
 /** Routines and chores. On the screen both are "tasks". */
-export function ChoreList({ backend }: { backend: Backend }) {
+export function ChoreList({ backend, starsOf, onStars: setStarsOf }: { backend: Backend; /** The child whose stars are open. The cards in the sidebar open them too. */ starsOf: string | null; onStars: (child: string | null) => void }) {
   // A finished routine folds some seconds after its last step, so this list needs the time more often than the screen around it.
   const now = useNow(5000);
   const people = useContext(PeopleContext);
@@ -50,7 +51,6 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const { records, logError } = useChoreLog(backend, today);
   const [editing, setEditing] = useState<{ chore: Chore | null; turn?: Turn } | { routine: Routine | null } | null>(null);
   const [asking, setAsking] = useState<Turn | null>(null);
-  const [starsOf, setStarsOf] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [showReport, setShowReport] = useState(false);
   // A one-time task that was marked a day late has a mark already. A correction in the report replaces it, and Undo there gives it back.
@@ -85,6 +85,8 @@ export function ChoreList({ backend }: { backend: Backend }) {
     const id = recordId(chore, person, due);
     const once = chore.when === 'once';
     run(backend.saveRecord({ id, choreId: chore.id, person, by, due, doneOn: today, state, stars: state === 'done' ? chore.stars : 0, text: chore.text, at: Date.now() }, once));
+    // The tapped check has the focus: the star starts there.
+    if (state === 'done' && chore.stars > 0) by.filter((id) => hasStars(present.find((p) => p.id === id) ?? null)).forEach((id) => flyStar(document.activeElement, id));
     // A wrong check needs no Undo: a second tap opens it. A skipped chore is gone from the list.
     if (state === 'done') setSettling({ key: person });
     else setUndo({ label: 'Skipped.', of: person, back: () => backend.removeRecord({ id, choreId: chore.id, person }, once) });
@@ -151,7 +153,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
     : null;
   const bonusKey = bonus ? [...bonus.save.map((r) => `+${r.id}`), ...bonus.remove.map((r) => `-${r.id}`)].join() : '';
   useEffect(() => {
-    bonus?.save.forEach((record) => void backend.saveRecord(record, false).catch(() => {}));
+    bonus?.save.forEach((record) => { burst(record.person); void backend.saveRecord(record, false).catch(() => {}); });
     bonus?.remove.forEach((record) => void backend.removeRecord(record, false).catch(() => {}));
     // The key says what to do: the records are new objects at each render.
   }, [backend, bonusKey]);
@@ -192,7 +194,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
         onOpen={() => holdOpen(key)}
         onBack={!extra && off.includes(key) ? () => setOff(off.filter((id) => id !== key)) : undefined}
       >
-        {!extra && person?.kind === 'child' && records && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
+        {person?.kind === 'child' && records && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
       </ChoreGroup>
     );
   };

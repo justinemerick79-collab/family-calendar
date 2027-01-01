@@ -49,6 +49,8 @@
   --timer: #dc3d34;
   --star-bar: #ffb81c;
   --star: #a86f00;
+  --star-card: #fff3cf;
+  --star-empty: #ecd9a3;
   --overlay: rgb(31 31 31 / 30%);
   --google: #5e5e5e;
   --sheet-shadow: 0 8px 40px rgb(20 26 38 / 24%);
@@ -108,6 +110,8 @@
   --timer: #ff6f61;
   --star-bar: #c79a2e;
   --star: #ffcf4d;
+  --star-card: #3a3220;
+  --star-empty: #5c5134;
   --overlay: rgb(0 0 0 / 55%);
   --google: #ffffff;
   /* A card has no dim layer behind it, so in the dark it needs an edge. */
@@ -357,7 +361,7 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 /* The last card goes down to the edge of the calendar. */
 .side-card:last-child { flex: 1 0 auto; }
 .side-card h2 { font-size: 1.35rem; }
-.side-card > :is(.dinner-line, .tasks-line), .tasks-row > .tasks-line { padding: 0 calc(2 * var(--u)); }
+.side-card > :is(.dinner-line, .tasks-line) { padding: 0 calc(2 * var(--u)); }
 
 .now-part { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: calc(4 * var(--u)); border-radius: var(--round-card); background: var(--clock); color: #fff; }
 .today-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; margin-bottom: var(--u); }
@@ -535,13 +539,18 @@ button.routine-title[aria-expanded='false'] small { margin-left: auto; }
 .chore-line small { display: block; color: var(--quiet); }
 .star { flex: none; width: 1.15em; height: 1.15em; color: var(--star); }
 /* The stars are a thin line at the lower edge, so that it never goes behind the words. */
-.star-row { width: 100%; display: flex; align-items: center; gap: var(--u); padding: 0 calc(2 * var(--u)); text-align: left; background: var(--panel); }
+/* Gold is for stars only, and loud: the children look for their number. */
+.star-row { width: 100%; display: flex; align-items: center; gap: var(--u); padding: 0 calc(2 * var(--u)); text-align: left; background: var(--star-card); }
+.star-row .star { width: 1.5em; height: 1.5em; color: var(--star-bar); }
 .star-row b, .star-total b { flex: none; font-variant-numeric: tabular-nums; }
-.star-row b { font-size: 1.1em; transform-origin: left; animation: grow 0.4s ease-out; }
+.star-row b { font-size: 1.35em; transform-origin: left; animation: grow 0.4s ease-out; }
 .star-row span:not(.sr-only) { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
 @keyframes grow { 40% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .star-row b { animation: none; } }
-.star-total { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.4em; font-size: 1.5rem; }
+.star-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--space); }
+.star-total { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.4em; padding: calc(2 * var(--u)) calc(3 * var(--u)); border-radius: var(--round-group); background: var(--star-card); font-size: 1.25rem; }
+.star-total .star { width: 1.6em; height: 1.6em; color: var(--star-bar); }
+.star-total b { font-size: 2.1rem; line-height: 1; }
 .star-total span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
 .star-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35rem; }
 .star-week li { display: grid; justify-items: center; padding: 0.4rem 0; border-radius: var(--round); background: var(--raised); }
@@ -549,6 +558,13 @@ button.routine-title[aria-expanded='false'] small { margin-left: auto; }
 .star-week li.today span { color: var(--mark); }
 .star-week span { color: var(--quiet); font-weight: 650; }
 .star-week b { min-height: 1.35em; font-size: 1.5rem; }
+.star-week .star { color: var(--star-empty); }
+.star-week .got { background: var(--star-card); }
+.star-week .got .star { color: var(--star-bar); }
+/* A star that flies to a number: see src/starFlight.ts. */
+/* A gold star on gold has its edge in the darker gold: the fill alone has too little contrast in the light look. */
+:is(.star-card .count, .star-row, .star-total, .star-card .days .got, .star-week .got) .star { stroke: var(--star); stroke-width: 1.5; }
+.flying-star { position: fixed; z-index: 100; width: 2.2rem; height: 2.2rem; pointer-events: none; background: var(--star-bar); clip-path: polygon(50% 5%, 61% 37%, 95% 38%, 68% 58%, 79% 92%, 50% 72%, 21% 92%, 32% 58%, 5% 38%, 39% 37%); }
 .star-lines li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: var(--touch); padding: 0.3rem 0; border-bottom: 2px solid var(--line); }
 .star-lines span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
 .star-lines small { display: block; color: var(--quiet); }
@@ -584,28 +600,46 @@ p.dinner-line { min-height: 0; padding: 0; }
 /* Quieter than today: no fill of a category. */
 .coming { display: grid; }
 .side-card.coming { gap: 0; }
-/* The stars of the week, on the line of the tasks. The wall shows them at all times. */
-.tasks-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(1.5 * var(--u)); }
-.tasks-row > .tasks-line { flex: 1 0 auto; white-space: nowrap; }
-.tasks-row .badge { font-size: 0.8rem; }
-.tasks-row:empty { display: none; }
-.stars-now { flex: none; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(1.5 * var(--u)); min-width: 0; min-height: var(--row); margin-left: auto; }
-.stars-now li { display: flex; align-items: center; gap: var(--u); min-width: 0; }
-.stars-now li span { max-width: 8rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stars-now li b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-.stars-now li p { display: grid; justify-items: start; line-height: 1.1; }
-.stars-now li small { color: var(--quiet); font-size: 0.78rem; white-space: nowrap; }
-.stars-now.many { gap: 0 var(--u); }
-.stars-now.many li:not(.family) > span { display: none; }
-/* Next to the title there is less room: the week only. */
-.now-bar .stars-now.many li small { display: none; }
-.stars-now.many li small { font-size: 0.7rem; }
-.stars-now.many .star { font-size: 1.1rem; }
-.stars-now.many li { gap: calc(0.75 * var(--u)); }
-.stars-now li.family { padding-left: calc(1.5 * var(--u)); border-left: 2px solid var(--line); }
-.stars-now .star { font-size: 1.5rem; color: var(--star-bar); }
-.now-bar .stars-now { margin-left: 0; }
-.coming h2 { margin-bottom: var(--u); }
+/* The stars of the week: a card for each child under "Today". They are for the children, so gold is loud here and the number is large. */
+.star-cards { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(2 * var(--u)); }
+.star-card { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'who days count' 'more days count'; align-items: center; gap: 0 calc(3 * var(--u)); padding: calc(1.5 * var(--u)) calc(4 * var(--u)); border-radius: var(--round-card); background: var(--star-card); box-shadow: var(--card-shadow); color: var(--text); text-align: left; }
+.star-card .who { grid-area: who; display: flex; align-items: center; gap: var(--u); min-width: 0; font-size: 1.12rem; font-weight: 700; }
+.star-card .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.star-card small { grid-area: more; color: var(--quiet); font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.star-card .count { grid-area: count; display: flex; align-items: center; gap: calc(0.75 * var(--u)); }
+.star-card .count b { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; transform-origin: right; animation: grow 0.4s ease-out; }
+.star-card .count .star { width: 2.1rem; height: 2.1rem; color: var(--star-bar); }
+.star-card .days { grid-area: days; display: flex; gap: calc(0.5 * var(--u)); }
+.star-card .days i { display: grid; color: var(--star-empty); }
+.star-card .days .got { color: var(--star-bar); }
+.star-card .days .star { width: 1.25rem; height: 1.25rem; color: inherit; }
+.star-card small span + span::before { content: ' · '; }
+.star-cards.three .star-card { gap: 0 calc(1.5 * var(--u)); padding-inline: calc(2 * var(--u)); }
+.star-cards.three .count b { font-size: 2.1rem; }
+.star-cards.three .count .star { width: 1.7rem; height: 1.7rem; }
+.star-cards.three small span:has(+ span) { display: none; }
+.star-cards.three small span + span::before { content: none; }
+/* The full touch height, without more height for the title: it reaches over the edges of its line. */
+.coming .more { min-height: var(--touch); margin-block: calc((1.9rem - var(--touch)) / 2); margin-right: calc(-1.5 * var(--u)); padding: 0 calc(1.5 * var(--u)); color: var(--quiet); font-weight: 600; background: none; }
+.star-cards li:nth-child(3) .days, .star-cards li:has(~ li:nth-child(3)) .days, .star-medals .days { display: none; }
+.star-cards.many .star-card { grid-template-columns: auto auto; grid-template-areas: 'who count'; justify-content: center; gap: 0 calc(1.5 * var(--u)); padding-inline: var(--u); }
+.star-cards.many .who span, .star-cards.many small { display: none; }
+.star-cards.many .count b { font-size: 2.1rem; }
+.star-cards.many .count .star { width: 1.6rem; height: 1.6rem; }
+.star-cards.many .family .star-card { grid-template-columns: auto; grid-template-areas: 'who' 'count'; justify-items: center; }
+.star-cards.many .family .who { font-size: 0.86rem; line-height: 1.1; color: var(--quiet); }
+.star-cards.many .family .who span { display: block; }
+.star-cards.many .family .count b { font-size: 1.7rem; }
+/* While the sidebar is closed: a medal for each child next to the title. */
+.star-medals { flex: none; display: flex; align-items: center; gap: var(--gap); }
+.star-medals .star-card { display: flex; gap: var(--u); padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.star-medals .who span, .star-medals small { display: none; }
+.star-medals .badge { box-shadow: 0 0 0 3px var(--panel), 0 0 0 7px var(--star-bar); margin: 7px; }
+.star-medals .count b { font-size: 1.9rem; }
+.star-medals .count .star { width: 1.4rem; height: 1.4rem; }
+.star-medals .family .who span { display: block; font-size: 0.86rem; color: var(--quiet); }
+@media (prefers-reduced-motion: reduce) { .star-card .count b { animation: none; } }
+.coming .today-head { align-items: center; margin-bottom: var(--u); }
 .coming-line { display: flex; align-items: center; gap: calc(1.5 * var(--u)); width: 100%; min-height: var(--touch); padding: var(--u) 0; border-radius: 0; background: none; text-align: left; font-weight: 500; }
 .coming-line + .coming-line { border-top: 2px solid var(--line); }
 .coming-line svg { color: var(--accent); flex: none; width: 1.4em; height: 1.4em; }
@@ -890,6 +924,9 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .chore-group.grocery-list.shopping { box-shadow: inset 0 0 0 0.15rem var(--accent); }
   .grocery-list .rows { background: none; }
   .sidebar { display: block; margin-top: var(--gap); }
+  .star-cards { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--gap); }
+  .star-cards .days { display: none; }
+  .star-cards .star-card { grid-template-areas: 'who count' 'more count'; grid-template-columns: minmax(0, 1fr) auto; }
   .side-card { padding: calc(4 * var(--u)); }
   .layout[data-section='lists'] .sidebar { min-height: 80dvh; }
   .clock { display: none; }
