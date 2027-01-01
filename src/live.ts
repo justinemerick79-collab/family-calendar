@@ -15,6 +15,7 @@ import { auth, db, functions } from './firebase';
 import type { ListName, Lists } from './lists';
 import { clearSavedWeather, readTown, readTowns } from './forecast';
 import { readNight } from './night';
+import { readStars } from './stars';
 
 /** One function has all calls, so it is always in use and never has to start first. `own` = a function of its own. */
 const call = <In, Out>(name: string, timeout = 20_000, own = false) => {
@@ -35,6 +36,7 @@ const address = call<{ id: string }, { address: string }>('getPlace', 12_000);
 const categoriesDoc = doc(db, 'settings/categories');
 const townDoc = doc(db, 'settings/weather');
 const nightDoc = doc(db, 'settings/night');
+const starsDoc = doc(db, 'settings/stars');
 
 /** Open-Meteo needs no key and no account. It gets the place and the internet address of this device, and nothing else. */
 async function askWeather(url: string, parts: Record<string, string>): Promise<unknown> {
@@ -186,6 +188,8 @@ export const live: Backend = {
       () => {},
     ),
   saveNight: (night) => setDoc(nightDoc, night),
+  watchStars: (onChange) => onSnapshot(starsDoc, (snap) => onChange(readStars(snap.data())), () => {}),
+  saveBonuses: (child, bonuses) => setDoc(starsDoc, { children: { [child]: bonuses } }, { merge: true }),
   signOut: () => {
     clearSavedEvents();
     clearSavedWeather();

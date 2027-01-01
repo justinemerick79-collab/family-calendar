@@ -6,6 +6,7 @@ import type { Dinner } from './dinners';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
 import { readNight, type Night } from './night';
+import type { StarSettings } from './stars';
 import { routineRecord } from './routines';
 import { addDays, formFromEvent, moveStart, startOfWeek, toDate, toDay, toDraft, type Day } from './dates';
 import { datesOf, weekday } from './repeat';
@@ -118,6 +119,8 @@ const lists: { [N in ListName]: Lists[N][] } = {
   people: [
     { id: 'sam', name: 'Sam', kind: 'adult', color: 5, removed: false, createdAt: 1 },
     { id: 'alex', name: 'Alex', kind: 'child', color: 3, removed: false, createdAt: 2 },
+    // More children, for the stars: see &kids.
+    ...(asked('kids') ? [{ id: 'kim', name: 'Kim', kind: 'child' as const, color: 1, removed: false, createdAt: 3 }, { id: 'lee', name: 'Lee', kind: 'child' as const, color: 7, removed: false, createdAt: 4 }] : []),
   ],
   schools: hasSchools ? [
     { id: 'sch1', name: 'Hill School', people: ['alex'], link: 'https://example.com/dates.ics', answers: {}, weekly: { weekday: 3, time: '14:25', from: addDays(today, -90), to: addDays(today, 150) }, days: {}, createdAt: 1 },
@@ -164,6 +167,7 @@ const earlier = (id: string, choreId: string, day: Day, text: string, state: Cho
   ({ id, choreId, person: 'alex', by: ['alex'], due: day, doneOn: day, state, stars: 1, text, at: toDate(day).getTime() });
 let log = [-2, -1].map((n) => addDays(today, n)).map((day) => earlier(`c1_alex_${day}`, 'c1', day, 'Feed the cat'));
 log.push(earlier('bonus1', '', addDays(today, -1), 'Helped a friend', 'bonus'));
+if (asked('kids')) log.push({ ...earlier('bonus2', '', today, 'Good manners', 'bonus'), person: 'kim', by: ['kim'], stars: 6 }, { ...earlier('bonus3', '', today, 'Set the table', 'bonus'), person: 'lee', by: ['lee'], stars: 2 });
 log.push({ ...routineRecord(lists.routines[0]!, 'alex', today), at: 0, checked: { s1: true, s2: true } });
 const dinnerOn = (n: number, mealId: string, name: string): Dinner => ({ id: addDays(today, n), day: addDays(today, n), mealId, name });
 let dinners = [dinnerOn(-1, 'm3', 'Chicken and rice'), dinnerOn(0, 'm1', 'Tacos'), dinnerOn(2, 'm2', 'Pizza'), dinnerOn(3, '', 'Leftovers')];
@@ -193,6 +197,8 @@ const PLACES: (Place & { address: string })[] = [
 ];
 let town = asked('notown') ? null : SPRINGFIELDS[0]!;
 let night = readNight(undefined);
+let stars: StarSettings = { children: { alex: { allDone: 3, weekBonus: 5 } } };
+let notifyStars: ((settings: StarSettings) => void) | undefined;
 let notifyNight: ((night: Night) => void) | undefined;
 let notifyTown: ((town: Town | null) => void) | undefined;
 /** In the format of Open-Meteo: a cold clear morning, rain from 4 PM, and snow in two days. */
@@ -455,6 +461,16 @@ export const demo: Backend = {
     failIfAsked();
     night = next;
     notifyNight?.(night);
+  },
+  watchStars(onChange) {
+    notifyStars = onChange;
+    onChange(stars);
+    return () => (notifyStars = undefined);
+  },
+  async saveBonuses(child, bonuses) {
+    failIfAsked();
+    stars = { children: { ...stars.children, [child]: bonuses } };
+    notifyStars?.(stars);
   },
   async findTowns(text) {
     await wait();

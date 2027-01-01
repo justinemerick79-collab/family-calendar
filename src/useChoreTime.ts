@@ -9,9 +9,9 @@ import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
 
 /** `on` = the chore time of this moment. `count` = what the board has today, or null until it is known. `times` = the chore times of the next 7 days. */
-export interface ChoreTime { on: CalEvent | null; count: ChoreCount | null; times: CalEvent[]; isChoreDay: IsChoreDay }
+export interface ChoreTime { on: CalEvent | null; count: ChoreCount | null; times: CalEvent[]; isChoreDay: IsChoreDay; /** False until the events of today are loaded. */ known: boolean }
 const NEVER: IsChoreDay = () => false;
-export const ChoreTimeContext = createContext<ChoreTime>({ on: null, count: null, times: [], isChoreDay: NEVER });
+export const ChoreTimeContext = createContext<ChoreTime>({ on: null, count: null, times: [], isChoreDay: NEVER, known: false });
 
 /** For the calendar, Today and Tasks: is it chore time, and how far are the chores. */
 export function useChoreTime(backend: Backend, people: Person[], hasSchool: HasSchool, todays: CalEvent[] | undefined, now: Date, today: Day): ChoreTime {
@@ -27,5 +27,6 @@ export function useChoreTime(backend: Backend, people: Person[], hasSchool: HasS
     [items, records, people, hasSchool, today, isChoreDay],
   );
   const on = choreTimeAt(times, now);
-  return useMemo(() => ({ on, count, times, isChoreDay }), [on, count, times, isChoreDay]);
+  const known = todays !== undefined;
+  return useMemo(() => ({ on, count, times, isChoreDay, known }), [on, count, times, isChoreDay, known]);
 }

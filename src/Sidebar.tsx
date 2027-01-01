@@ -1,4 +1,5 @@
 import { useContext, type ReactNode } from 'react';
+import { Stars } from './StarsCard';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DinnerLine } from './DinnerPlan';
@@ -37,8 +38,8 @@ interface Props {
 const Clock = ({ now }: { now: Date }) => <p className="clock">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>;
 
 /** What stays of the sidebar while it is closed. It stands next to the title. */
-export const NowBar = ({ now, weather, timer }: Pick<Props, 'now' | 'weather' | 'timer'>) => (
-  <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} />{timer}</div>
+export const NowBar = ({ backend, now, weather, timer }: Pick<Props, 'backend' | 'now' | 'weather' | 'timer'>) => (
+  <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} /><Stars backend={backend} today={toDay(now)} />{timer}</div>
 );
 
 /** Clock, weather, the timer while it runs, and today: the dinner, the events and how many tasks are left. */
@@ -75,7 +76,7 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, list, timer, w
           ))}
           {events && shown === 0 && <p className="quiet">{all.length ? 'Nothing else today.' : 'Nothing planned.'}</p>}
         </div>
-        <TasksLine backend={backend} today={today} onOpen={onTasks} />
+        <div className="tasks-row"><TasksLine backend={backend} today={today} onOpen={onTasks} /><Stars backend={backend} today={today} /></div>
         </section>
         {coming}
       </div>

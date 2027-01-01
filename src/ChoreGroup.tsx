@@ -21,7 +21,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   hasStars: boolean;
   fold: 'never' | 'open' | 'closed'; onFold: (closed: boolean) => void;
   /** Set on the chore board: the column has only chores, and a line to add one for today. */
-  board?: { onAdd: (text: string) => void };
+  board?: { onAdd: (text: string) => void; /** The stars of the bonus for all chores, when it was given today. */ bonus: number };
   /** The title over the chores for chore time, before and after it. */
   timeTitle: string;
   onTap: (turn: Turn) => void; onEdit: (turn: Turn) => void;
@@ -64,7 +64,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
           {fold === 'never' ? (
             <>
               <span>{name}</span>{' '}
-              {due.length ? <small className="meter" style={{ '--done': `${(100 * done) / due.length}%` } as CSSProperties}>{board && done === due.length ? 'All done' : `${done} of ${due.length}`}</small> : <small>{routines.length ? 'Nothing due now' : isDayOff ? 'No school today' : 'No tasks today'}</small>}
+              {due.length ? <small className="meter" style={{ '--done': `${(100 * done) / due.length}%` } as CSSProperties}>{board && done === due.length ? `All done${board.bonus ? ` · +${starCount(board.bonus)}` : ''}` : `${done} of ${due.length}`}</small> : <small>{routines.length ? 'Nothing due now' : isDayOff ? 'No school today' : 'No tasks today'}</small>}
             </>
           ) : (
             <button aria-expanded={fold === 'open'} onClick={() => onFold(fold === 'open')}>{name}: {routines.every((r) => r.full) ? 'all done' : 'done for now'}<small aria-hidden="true">{fold === 'open' ? '▲' : '▼'}</small></button>

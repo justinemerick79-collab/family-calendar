@@ -1,6 +1,7 @@
-import { Activity, useContext, useState } from 'react';
+import { Activity, useContext, useEffect, useState } from 'react';
 import { countText, nextText, untilText } from './choreTime';
 import { ChoreTimeContext } from './useChoreTime';
+import { useStars } from './useStars';
 import type { Backend } from './backend';
 import { AllTasks } from './AllTasks';
 import { ANYONE, checksOf, choreWeek, inOrder, isForChoreTime, isOff, offRecord, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
@@ -12,7 +13,7 @@ import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './Peopl
 import { isNow, partName, renewed, routineRecord, routinesFor, shownRoutines, SHOW_ROUTINES, type Routine, type RoutineTurn } from './routines';
 import { RoutineSheet } from './RoutineSheet';
 import { Sheet } from './Sheet';
-import { goalFor, rewardOwed, type Goal } from './stars';
+import { allDoneStars, bonusChanges, goalFor, rewardOwed, type Goal } from './stars';
 import { rewardRecord, StarRow, StarSheet } from './StarSheet';
 import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
@@ -36,11 +37,12 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const people = useContext(PeopleContext);
   const { only, show } = useContext(OnlyContext);
   const { hasSchool } = useContext(SchoolContext);
-  const { on, count, times, isChoreDay } = useContext(ChoreTimeContext);
+  const { on, count, times, isChoreDay, known } = useContext(ChoreTimeContext);
   const { items, error, run } = useList(backend, 'chores');
   const routineList = useList(backend, 'routines');
   const goalList = useList(backend, 'goals');
   const goals = goalList.items ?? NO_GOALS;
+  const starSettings = useStars(backend);
   const today = toDay(now);
   const week = choreWeek(today);
   const { records, logError } = useChoreLog(backend, today);
@@ -137,6 +139,17 @@ export function ChoreList({ backend }: { backend: Backend }) {
   };
 
   const loaded = items && records && goalList.items && routineList.items;
+  // The device that marks a task gives the bonus that the mark earns, and takes back the one that an opened task loses.
+  // Not before all is loaded: with no events, no day is a chore day, and a bonus would go away.
+  const bonus = loaded && starSettings && known
+    ? bonusChanges({ chores, people: present, log, settings: starSettings, hasSchool, isChoreDay, today, paused: present.filter((p) => goalFor(goals, p.id, week)?.paused).map((p) => p.id) })
+    : null;
+  const bonusKey = bonus ? [...bonus.save.map((r) => `+${r.id}`), ...bonus.remove.map((r) => `-${r.id}`)].join() : '';
+  useEffect(() => {
+    bonus?.save.forEach((record) => void backend.saveRecord(record, false).catch(() => {}));
+    bonus?.remove.forEach((record) => void backend.removeRecord(record, false).catch(() => {}));
+    // The key says what to do: the records are new objects at each render.
+  }, [backend, bonusKey]);
   const isBoard = (turn: Turn) => isForChoreTime(turn, today);
   const hasTimeChores = chores.some((c) => c.when === 'time');
   const timeToday = times.find((e) => toDay(new Date(e.start)) === today);
@@ -163,7 +176,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
         now={now}
         hasTitle={present.length > 0}
         hasStars={hasStars(person)}
-        board={extra}
+        board={extra && { ...extra, bonus: person ? allDoneStars(log, person.id, today) : 0 }}
         timeTitle={timeToday ? `Chore time, ${timeRange(timeToday)}` : 'Chore time'}
         fold={!canFold ? 'never' : opened?.key === key ? 'open' : 'closed'}
         onFold={(closed) => setOpened(closed ? null : { key, ms: theirs.some((t) => !t.full) ? ROUTINE_MS : OPEN_MS })}
@@ -232,6 +245,8 @@ export function ChoreList({ backend }: { backend: Backend }) {
           onRecord={(record) => run(backend.saveRecord(record, false))}
           // A chore that was removed has nothing left to mark.
           onRemove={(record) => run(backend.removeRecord(record, chores.some((c) => c.id === record.choreId && c.when === 'once')))}
+          bonuses={starSettings && (starSettings.children[child.id] ?? {})}
+          onBonuses={(bonuses) => run(backend.saveBonuses(child.id, bonuses))}
           onGoals={(save, drop = []) => {
             save.forEach((goal) => goalList.run(backend.addItem('goals', goal)));
             if (drop.length) goalList.run(backend.removeItems('goals', drop));

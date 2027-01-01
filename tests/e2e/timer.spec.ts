@@ -149,7 +149,7 @@ test('the small timer sits between the date and "Today", with nothing else to pr
     return box.y + box.height / 2;
   };
   expect(await middle('.date')).toBeLessThan(await middle('.timer-small'));
-  expect(await middle('.timer-small')).toBeLessThan(await middle('.sidebar h2'));
+  expect(await middle('.timer-small')).toBeLessThan(await middle('.sidebar .today-head h2'));
   await expect(app.page.locator('.sidebar').getByRole('button', { name: /Pause|Stop|Make/ })).toHaveCount(0);
 });
 

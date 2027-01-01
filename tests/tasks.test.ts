@@ -4,6 +4,7 @@ import { choreDays, choreTimeAt, choreTimes, countChores, countText, isChoreTime
 import { EVERY_DAY, offRecord, readChore, recordId, turnFor, type ChoreRecord, type StoredChore } from '../src/chores';
 import type { Person } from '../src/lists';
 import { routineRecord, type Routine } from '../src/routines';
+import { bonusChanges, readStars, type BonusFacts } from '../src/stars';
 import { countTasks, tasksText } from '../src/tasks';
 
 const today = '2026-12-28';
@@ -70,4 +71,76 @@ test('the chore days come from the chore times on the calendar', () => {
   ]);
   expect(times.map((e) => e.id)).toEqual(['a', 'b']);
   expect([...choreDays(times)]).toEqual(['2026-12-28', '2026-12-30']);
+});
+
+// 2026-12-28 is a Monday.
+const kid: Person = { ...person('kid'), kind: 'child' };
+const family: Person[] = [...people.map((p) => ({ ...p, kind: 'adult' as const })), kid];
+const sunday = '2027-01-03';
+const facts = (more: Partial<BonusFacts>, records: ChoreRecord[] = []): BonusFacts => ({
+  chores: [], people: family, log: new Map(records.map((r) => [r.id, r])), settings: readStars({ children: { kid: { allDone: 3, weekBonus: 5 }, sam: { allDone: 2 } } }),
+  hasSchool: () => true, isChoreDay: () => true, today, paused: [], ...more,
+});
+const mark = (c: ReturnType<typeof chore>, who: string, day: string, doneOn = day, state: ChoreRecord['state'] = 'done'): ChoreRecord =>
+  ({ ...offRecord(who, day), id: recordId(c, who, day), choreId: c.id, by: [who], doneOn, state });
+const ids = (list: ChoreRecord[]) => list.map((r) => `${r.id}:${r.stars}`);
+
+test('a child gets one bonus when all chores of the chore time are done, and loses it when one is open again', () => {
+  const dishes = chore('dishes', { when: 'time', days: [], people: ['kid', 'sam'] });
+  const room = chore('room', { when: 'time', days: [], people: ['kid'] });
+  const chores = [dishes, room];
+  expect(bonusChanges(facts({ chores }, [mark(dishes, 'kid', today)]))).toEqual({ save: [], remove: [] });
+  const all = [mark(dishes, 'kid', today), mark(room, 'kid', today), mark(dishes, 'sam', today)];
+  // The adult has all chores done too, and a number by mistake: no stars.
+  const { save } = bonusChanges(facts({ chores }, all));
+  expect(ids(save)).toEqual([`allDone_kid_${today}:3`]);
+  expect(save[0]).toMatchObject({ person: 'kid', by: ['kid'], state: 'bonus', doneOn: today });
+  // A second device that sees the bonus gives none, and a new number changes nothing that was earned.
+  const given = [...all, save[0]!];
+  expect(bonusChanges(facts({ chores, settings: readStars({ children: { kid: { allDone: 9 } } }) }, given))).toEqual({ save: [], remove: [] });
+  // One chore is opened again, or a new one is added.
+  expect(ids(bonusChanges(facts({ chores }, given.slice(1))).remove)).toEqual([`allDone_kid_${today}:3`]);
+  expect(bonusChanges(facts({ chores: [...chores, chore('car', { when: 'once', date: today, people: ['kid'] })] }, given)).remove).toHaveLength(1);
+  // A skipped chore is not open.
+  expect(bonusChanges(facts({ chores }, [mark(dishes, 'kid', today), mark(room, 'kid', today, today, 'skipped')])).save).toHaveLength(1);
+  // No bonus: not a chore day, stars paused, the child skips the day, or the number is 0.
+  expect(bonusChanges(facts({ chores, isChoreDay: () => false }, all)).save).toEqual([]);
+  expect(bonusChanges(facts({ chores, paused: ['kid'] }, all)).save).toEqual([]);
+  expect(bonusChanges(facts({ chores }, [...all, offRecord('kid', today)])).save).toEqual([]);
+  expect(bonusChanges(facts({ chores, settings: readStars(undefined) }, all)).save).toEqual([]);
+  // The bonus of an earlier day stays.
+  expect(bonusChanges(facts({ chores, today: '2026-12-29', isChoreDay: () => false }, given)).remove).toEqual([]);
+});
+
+test('a child gets the bonus of the week when all daily tasks from Monday to Sunday are done in that week', () => {
+  const read = chore('read', { people: ['kid'], from: today });
+  const piano = chore('piano', { when: 'week', days: [], people: ['kid'], from: today });
+  const days = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', sunday];
+  const chores = [read, piano, chore('dishes', { when: 'time', days: [], people: ['kid'] })];
+  const week = [...days.map((day) => mark(read, 'kid', day)), mark(piano, 'kid', today, '2026-12-30')];
+  const at = (records: ChoreRecord[], more: Partial<BonusFacts> = {}) => bonusChanges(facts({ chores, today: sunday, isChoreDay: () => false, ...more }, records));
+  expect(ids(at(week).save)).toEqual([`weekBonus_kid_${today}:5`]);
+  // Not yet on Saturday, and not with one day open.
+  expect(at(week.slice(0, 6).concat(week[7]!), { today: '2027-01-02' }).save).toEqual([]);
+  expect(at(week.filter((r) => r.due !== '2026-12-30' || r.choreId !== 'read')).save).toEqual([]);
+  expect(at(week.slice(0, 7)).save).toEqual([]);
+  // A mark one day late counts. A mark after the week does not.
+  const late = (doneOn: string) => week.map((r) => (r.id === recordId(read, 'kid', '2026-12-30') ? { ...r, doneOn } : r));
+  expect(at(late('2026-12-31')).save).toHaveLength(1);
+  expect(at(late('2027-01-04')).save).toEqual([]);
+  // A skipped task and a skipped day are not open.
+  const skipped = week.map((r) => (r.id === recordId(read, 'kid', '2026-12-30') ? { ...r, state: 'skipped' as const } : r));
+  expect(at(skipped).save).toHaveLength(1);
+  expect(at([...week.filter((r) => r.due !== '2026-12-31' || r.choreId !== 'read'), offRecord('kid', '2026-12-31')]).save).toHaveLength(1);
+  // No daily task, no bonus. A check that is opened again takes the bonus away.
+  expect(at([], { chores: chores.slice(2) }).save).toEqual([]);
+  const given = [...week, at(week).save[0]!];
+  expect(at(given)).toEqual({ save: [], remove: [] });
+  expect(ids(at(given.slice(1)).remove)).toEqual([`weekBonus_kid_${today}:5`]);
+});
+
+test('the bonus numbers are whole numbers from 0 to 10', () => {
+  expect(readStars({ children: { a: { allDone: 3.5, weekBonus: 40 }, b: null, c: { allDone: -1 } } }).children)
+    .toEqual({ a: { allDone: 0, weekBonus: 10 }, b: { allDone: 0, weekBonus: 0 }, c: { allDone: 0, weekBonus: 0 } });
+  expect(readStars('x')).toEqual({ children: {} });
 });

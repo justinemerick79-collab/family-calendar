@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, and `&routines`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&kids`, and `&routines`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -172,6 +172,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Stars: all sums are in `src/stars.ts` (pure), counted from `choreLog` and never saved as a total. A check saves its stars, so changing a
   chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly
   reward and its price in stars, from that week on, until a newer one. On screen it is always "reward", never "goal"; it can be empty. The wall hides the parent's buttons; that is not a lock.
+- Star bonuses (owner, 2026-12-31): `settings/stars` has two numbers for each child. `bonusChanges` in `src/stars.ts` (pure) says which bonus records to save and to remove: one for all chores of a chore
+  time (`allDone_{child}_{day}`), one for all daily tasks of a week (`weekBonus_{child}_{Monday}`). Tasks (`src/ChoreList.tsx`) does it on the device that marks, and only when the events of today are known:
+  with no events, no day is a chore day. A bonus follows the checks on its day or in its week, and then stays. Extra stars have a number (1 to 10). `src/StarsCard.tsx` shows the stars of the week
+  on the line of the tasks in "Today", and next to the title while the sidebar is closed. A card of its own pushed "Coming up" off the screen. The demo has more children with `&kids`.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
   so a day has one dinner. A new dinner is made in the form for a new event, with "Event / Dinner / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.

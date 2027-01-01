@@ -4,7 +4,7 @@ import { addDays, format, type Day } from './dates';
 import { StarIcon } from './Icons';
 import type { Person } from './lists';
 import { Sheet } from './Sheet';
-import { goalFor, goalId, rewardId, rewardOwed, starLines, starsByDay, weekTotal, type Goal } from './stars';
+import { goalFor, goalId, MAX_BONUS, rewardId, rewardOwed, starLines, starsByDay, weekTotal, type Bonuses, type Goal } from './stars';
 import { isWall } from './wall';
 
 export const starCount = (n: number) => `${n} star${n === 1 ? '' : 's'}`;
@@ -42,10 +42,13 @@ interface Props {
   onRemove: (record: ChoreRecord) => void;
   /** `drop` = goals that this one replaces. */
   onGoals: (save: Goal[], drop?: string[]) => void;
+  /** Undefined until the numbers are known. */
+  bonuses: Bonuses | undefined;
+  onBonuses: (bonuses: Bonuses) => void;
 }
 
 /** A child's week. Only phones and laptops can change it, because children use the wall. That hides it; it is not a lock. */
-export function StarSheet({ child, records, goals, today, onClose, onRecord, onRemove, onGoals }: Props) {
+export function StarSheet({ child, records, goals, today, onClose, onRecord, onRemove, onGoals, bonuses, onBonuses }: Props) {
   const week = choreWeek(today);
   const nextWeek = addDays(week, 7);
   const lastWeek = addDays(week, -7);
@@ -55,7 +58,7 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
   const total = weekTotal(records, child.id, week);
   const given = records.find((r) => r.id === rewardId(child.id, week));
   const canGive = Boolean(given ?? rewardOwed(records, goals, child.id, week));
-  const [open, setOpen] = useState<'goal' | 'bonus' | null>(null);
+  const [open, setOpen] = useState<'goal' | 'bonus' | 'numbers' | null>(null);
   const parent = !isWall();
   const pause = (paused: boolean) =>
     onGoals([{ stars: 0, reward: '', ...goal, id: goalId(child.id, week), personId: child.id, from: week, paused }, ...(next ? [{ ...next, paused }] : [])]);
@@ -95,7 +98,8 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
       {parent && (
         <div className="row">
           {!goal?.paused && <button aria-expanded={open === 'goal'} onClick={() => setOpen(open === 'goal' ? null : 'goal')}>{goal?.stars ? 'Change reward' : 'Set reward'}</button>}
-          {!goal?.paused && <button aria-expanded={open === 'bonus'} onClick={() => setOpen(open === 'bonus' ? null : 'bonus')}>Add bonus star</button>}
+          {!goal?.paused && <button aria-expanded={open === 'bonus'} onClick={() => setOpen(open === 'bonus' ? null : 'bonus')}>Give extra stars</button>}
+          {!goal?.paused && bonuses && <button aria-expanded={open === 'numbers'} onClick={() => setOpen(open === 'numbers' ? null : 'numbers')}>Bonuses</button>}
           <button onClick={() => { pause(!goal?.paused); setOpen(null); }}>{goal?.paused ? 'Start stars again' : 'Pause stars'}</button>
         </div>
       )}
@@ -110,12 +114,30 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
         />
       )}
       {open === 'bonus' && (
-        <BonusForm onAdd={(text) => {
-          onRecord({ id: crypto.randomUUID(), choreId: '', person: child.id, by: [child.id], due: today, doneOn: today, state: 'bonus', stars: 1, text, at: Date.now() });
+        <BonusForm onAdd={(text, stars) => {
+          onRecord({ id: crypto.randomUUID(), choreId: '', person: child.id, by: [child.id], due: today, doneOn: today, state: 'bonus', stars, text, at: Date.now() });
           setOpen(null);
         }} />
       )}
+      {open === 'numbers' && bonuses && (
+        <div className="star-form" ref={bringIntoView}>
+          <Stepper label="Bonus for all chores at chore time" value={bonuses.allDone ?? 0} min={0} max={MAX_BONUS} onChange={(allDone) => onBonuses({ ...bonuses, allDone })} />
+          <Stepper label="Bonus for all daily tasks in a week" value={bonuses.weekBonus ?? 0} min={0} max={MAX_BONUS} onChange={(weekBonus) => onBonuses({ ...bonuses, weekBonus })} />
+        </div>
+      )}
     </Sheet>
+  );
+}
+
+function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  return (
+    <div className="field" role="group" aria-label={label}>{label}
+      <div className="stepper">
+        <button className="icon" aria-label="One star less" disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
+        <output>{value}</output>
+        <button className="icon" aria-label="One star more" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+      </div>
+    </div>
   );
 }
 
@@ -133,13 +155,7 @@ function GoalForm({ goal, onSave }: { goal: Goal | undefined; onSave: (stars: nu
   return (
     <div className="star-form" ref={bringIntoView}>
       <label className="field">Reward (can be empty)<input value={reward} maxLength={60} onChange={(e) => setReward(e.target.value)} /></label>
-      <div className="field" role="group" aria-label="Stars needed">Stars needed
-        <div className="stepper">
-          <button className="icon" aria-label="One star less" disabled={stars === 1} onClick={() => setStars(stars - 1)}>−</button>
-          <output>{stars}</output>
-          <button className="icon" aria-label="One star more" disabled={stars === 99} onClick={() => setStars(stars + 1)}>+</button>
-        </div>
-      </div>
+      <Stepper label="Stars needed" value={stars} min={1} max={99} onChange={setStars} />
       {goal && (
         <div className="options" role="group" aria-label="Start">
           <button aria-pressed={from === 'monday'} onClick={() => setFrom('monday')}>From Monday</button>
@@ -151,12 +167,14 @@ function GoalForm({ goal, onSave }: { goal: Goal | undefined; onSave: (stars: nu
   );
 }
 
-function BonusForm({ onAdd }: { onAdd: (text: string) => void }) {
+function BonusForm({ onAdd }: { onAdd: (text: string, stars: number) => void }) {
   const [text, setText] = useState('');
+  const [stars, setStars] = useState(1);
   return (
     <div className="star-form" ref={bringIntoView}>
       <label className="field">What for?<input value={text} maxLength={60} onChange={(e) => setText(e.target.value)} /></label>
-      <div className="row"><button className="primary" disabled={!text.trim()} onClick={() => onAdd(text.trim())}>Add star</button></div>
+      <Stepper label="Stars" value={stars} min={1} max={MAX_BONUS} onChange={setStars} />
+      <div className="row"><button className="primary" disabled={!text.trim()} onClick={() => onAdd(text.trim(), stars)}>Give {starCount(stars)}</button></div>
     </div>
   );
 }

@@ -52,9 +52,9 @@ test('a parent changes the reward, adds and removes stars on a phone, and the wa
     await expect(buttons).toHaveText(['Close']);
     return;
   }
-  await press(app, 'Add bonus star');
+  await press(app, 'Give extra stars');
   await app.sheet().getByLabel('What for?').fill('Shared a toy');
-  await press(app, 'Add star');
+  await press(app, 'Give 1 star');
   await expect(app.sheet()).toContainText('4 of 5');
   await press(app, 'Remove Shared a toy');
   await expect(app.sheet()).toContainText('3 of 5');
@@ -150,4 +150,64 @@ for (const look of ['light', 'dark']) test(`the star is clear on its background 
     return Math.min(...['--raised', '--panel'].map((back) => Math.max(light('--star') / light(back), light(back) / light('--star'))));
   });
   expect(lowest).toBeGreaterThanOrEqual(3);
+});
+
+const card = (app: App) => app.page.getByRole('list', { name: 'Stars this week' });
+const column = (app: App, name: string) => app.page.locator('.chore-board').getByRole('group', { name });
+
+test('all chores of a chore time give the child a bonus once, and an opened chore takes it back', async ({ app, page }) => {
+  await app.open('&choretime');
+  await app.openList('Tasks');
+  await column(app, 'Alex').getByRole('checkbox', { name: /dishwasher/ }).click();
+  await expect(column(app, 'Alex')).toContainText('1 of 2');
+  await column(app, 'Alex').getByRole('checkbox', { name: /Tidy your room/ }).click();
+  await expect(column(app, 'Alex')).toContainText('All done · +3 stars');
+  // 3 from before, 1 and 2 for the chores, 3 for the bonus.
+  if (app.isWall) await expect(card(app)).toContainText('9');
+  await column(app, 'Alex').getByRole('checkbox', { name: /dishwasher/ }).click();
+  await expect(column(app, 'Alex')).toContainText('1 of 2');
+  if (app.isWall) await expect(card(app).getByRole('listitem')).toHaveAccessibleName('Alex: 5 this week');
+  // An adult gets no stars.
+  await column(app, 'Sam').getByRole('checkbox', { name: /Vacuum/ }).click();
+  await expect(column(app, 'Sam')).toContainText('All done');
+  await expect(column(app, 'Sam')).not.toContainText('star');
+  await expect(page.getByText('Sam:', { exact: false }).and(page.getByRole('listitem'))).toHaveCount(0);
+});
+
+test('the wall shows the stars of the week in all sections, with the sidebar open or closed', async ({ app, page }) => {
+  await app.open('&kids');
+  if (!app.isWall) return;
+  await expect(card(app).getByRole('listitem')).toHaveCount(3);
+  await expect(card(app).getByRole('listitem').nth(1)).toHaveAccessibleName('Kim: 6 this week');
+  await expect(card(app).getByRole('button')).toHaveCount(0);
+  for (const list of ['Tasks', 'Groceries', 'Notes'] as const) {
+    await app.openList(list);
+    await expect(card(app)).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Hide sidebar' }).click();
+  await expect(page.locator('.sidebar')).toHaveCount(0);
+  await expect(card(app)).toContainText('Lee2');
+});
+
+test('a parent gives several extra stars and sets the bonus numbers on a phone', async ({ app }) => {
+  await start(app);
+  await row(app).click();
+  if (app.isWall) return;
+  await press(app, 'Give extra stars');
+  await app.sheet().getByLabel('What for?').fill('Good manners');
+  const stars = app.sheet().getByRole('group', { name: 'Stars', exact: true });
+  for (let n = 0; n < 3; n++) await stars.getByRole('button', { name: 'One star more' }).click();
+  await press(app, 'Give 4 stars');
+  await expect(app.sheet()).toContainText('7 of 5');
+  await expect(app.sheet()).toContainText('4 stars · Bonus');
+
+  await press(app, 'Bonuses');
+  const chores = app.sheet().getByRole('group', { name: 'Bonus for all chores at chore time' });
+  await expect(chores.getByRole('status')).toHaveText('3');
+  await chores.getByRole('button', { name: 'One star less' }).click();
+  await expect(chores.getByRole('status')).toHaveText('2');
+  const week = app.sheet().getByRole('group', { name: 'Bonus for all daily tasks in a week' });
+  for (let n = 0; n < 5; n++) await week.getByRole('button', { name: 'One star more' }).click();
+  await expect(week.getByRole('status')).toHaveText('10');
+  await expect(week.getByRole('button', { name: 'One star more' })).toBeDisabled();
 });

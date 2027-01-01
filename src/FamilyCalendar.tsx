@@ -203,7 +203,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
     />
   );
   const timer = <Timer open={timerOpen} onOpen={setTimerOpen} />;
-  const nowBar = sidebar.closed && <NowBar now={now} weather={weather} timer={timer} />;
+  const nowBar = sidebar.closed && <NowBar backend={backend} now={now} weather={weather} timer={timer} />;
   const sidebarButton = sidebar.wide && <button className="icon" onClick={sidebar.toggle} aria-label={sidebar.closed ? 'Show sidebar' : 'Hide sidebar'}><SidebarIcon /></button>;
   const dinnerProblem = dinners.error || recipes.error;
   const dinnerError = dinnerProblem && <p className="banner" role="alert">Dinner: {dinnerProblem}</p>;

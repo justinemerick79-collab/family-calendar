@@ -357,7 +357,7 @@ button.hint { margin-top: 0.5rem; background: none; color: var(--accent); }
 /* The last card goes down to the edge of the calendar. */
 .side-card:last-child { flex: 1 0 auto; }
 .side-card h2 { font-size: 1.35rem; }
-.side-card > :is(.dinner-line, .tasks-line) { padding: 0 calc(2 * var(--u)); }
+.side-card > :is(.dinner-line, .tasks-line), .tasks-row > .tasks-line { padding: 0 calc(2 * var(--u)); }
 
 .now-part { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: calc(4 * var(--u)); border-radius: var(--round-card); background: var(--clock); color: #fff; }
 .today-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; margin-bottom: var(--u); }
@@ -575,6 +575,17 @@ p.dinner-line { min-height: 0; padding: 0; }
 /* Quieter than today: no fill of a category. */
 .coming { display: grid; }
 .side-card.coming { gap: 0; }
+/* The stars of the week, on the line of the tasks. The wall shows them at all times. */
+.tasks-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(1.5 * var(--u)); }
+.tasks-row > .tasks-line { flex: 1 0 auto; white-space: nowrap; }
+.tasks-row .badge { font-size: 0.8rem; }
+.tasks-row:empty { display: none; }
+.stars-now { flex: none; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 calc(1.5 * var(--u)); min-width: 0; min-height: var(--row); margin-left: auto; }
+.stars-now li { display: flex; align-items: center; gap: var(--u); min-width: 0; }
+.stars-now li span { max-width: 8rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stars-now li b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.stars-now .star { font-size: 1.5rem; color: var(--star-bar); }
+.now-bar .stars-now { margin-left: 0; }
 .coming h2 { margin-bottom: var(--u); }
 .coming-line { display: flex; align-items: center; gap: calc(1.5 * var(--u)); width: 100%; min-height: var(--touch); padding: var(--u) 0; border-radius: 0; background: none; text-align: left; font-weight: 500; }
 .coming-line + .coming-line { border-top: 2px solid var(--line); }
