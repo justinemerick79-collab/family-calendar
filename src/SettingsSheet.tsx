@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { Backend } from './backend';
 import { COLORS, colorOf, SHOW_CATEGORIES, type Category } from './categories';
 import { useUnsaved } from './left';
 import { NightSettings } from './NightSettings';
-import { FamilySettings } from './People';
+import { FamilySettings, PeopleContext } from './People';
+import type { SpendFrom } from './stars';
+import { useStars } from './useStars';
 import { Sheet } from './Sheet';
 import type { LookChoice } from './theme';
 import { WeatherSettings } from './Weather';
@@ -93,6 +95,7 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
             {HOLIDAY_CHOICES.map(([value, label]) => <button key={value} aria-pressed={holidays.choice === value} onClick={() => holidays.choose(value)}>{label}</button>)}
           </div>
         </div>
+        {!isWall() && <StarSetting backend={backend} />}
         <div className="row">
           <button aria-pressed={isWall()} onClick={() => setWall(!isWall())}>{isWall() ? 'Stop using as the wall screen' : 'Use as the wall screen'}</button>
           <button onClick={() => backend.signOut()}>Sign out</button>
@@ -100,5 +103,20 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
         <p className="quiet">The wall screen gets its own touch keyboard and larger date and time buttons.</p>
       </section>
     </Sheet>
+  );
+}
+
+/** Who spends the stars. The wall does not offer it, because the children use the wall. */
+function StarSetting({ backend }: { backend: Backend }) {
+  const settings = useStars(backend);
+  const hasChildren = useContext(PeopleContext).some((p) => p.kind === 'child' && !p.removed);
+  if (!settings || !hasChildren) return null;
+  const choices: [SpendFrom, string][] = [['child', 'By each child'], ['household', 'By the household']];
+  return (
+    <div className="field" role="group" aria-label="Stars are spent">Stars are spent
+      <div className="options">
+        {choices.map(([value, label]) => <button key={value} aria-pressed={settings.spendFrom === value} onClick={() => void backend.saveStars({ spendFrom: value }).catch(() => {})}>{label}</button>)}
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { signOut } from 'firebase/auth';
-import { collection, deleteDoc, deleteField, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { READING_MS, type CalEvent, type Holiday, type LinkedAnswer, type Place, type PlaceSearch, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
@@ -189,6 +189,9 @@ export const live: Backend = {
     ),
   saveNight: (night) => setDoc(nightDoc, night),
   watchStars: (onChange) => onSnapshot(starsDoc, (snap) => onChange(readStars(snap.data())), () => {}),
+  saveStars: (fields) => setDoc(starsDoc, fields, { merge: true }),
+  listChoreLog: async (from, to) =>
+    (await getDocs(query(collection(db, 'choreLog'), where('doneOn', '>=', from), where('doneOn', '<', to)))).docs.map((d) => ({ ...d.data(), id: d.id }) as ChoreRecord),
   saveBonuses: (child, bonuses) => setDoc(starsDoc, { children: { [child]: bonuses } }, { merge: true }),
   signOut: () => {
     clearSavedEvents();

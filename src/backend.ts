@@ -8,7 +8,7 @@ import type { ArchivedList, Grocery, GroceryList } from './grocery';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
 import type { Night } from './night';
-import type { Bonuses, StarSettings } from './stars';
+import type { Bonuses, SpendFrom, StarSettings } from './stars';
 
 /** Everything the screens need from outside. The live one is live.ts; demo.ts is for local checks. */
 export interface Backend {
@@ -69,5 +69,8 @@ export interface Backend {
   watchStars(onChange: (settings: StarSettings) => void): () => void;
   /** Only this child is written, so two phones can each change one. */
   saveBonuses(child: string, bonuses: Bonuses): Promise<void>;
+  saveStars(fields: { spendFrom?: SpendFrom; start?: Day }): Promise<void>;
+  /** One read of an old week, for a total that no device made. `to` is not in it. */
+  listChoreLog(from: Day, to: Day): Promise<ChoreRecord[]>;
   signOut(): void;
 }

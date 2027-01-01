@@ -6,7 +6,7 @@ import { badgeText } from '../src/badges';
 import { checksOf, type Chore, type ChoreRecord, choreWeek, EVERY_DAY, inOrder, isFinished, isLater, isOff, offRecord, readChore, recordId, turnFor } from '../src/chores';
 import type { Person } from '../src/lists';
 import { fromOtherRanges } from '../src/savedEvents';
-import { goalFor, rewardId, rewardOwed, starsByDay, weekTotal, type Goal } from '../src/stars';
+import { goalFor, starsByDay, weekTotal, type Goal } from '../src/stars';
 
 // Run with TZ=America/Los_Angeles (see package.json) so clock changes are covered.
 const timed = (start: string, end: string, more: Partial<CalEvent> = {}): CalEvent => ({
@@ -242,18 +242,10 @@ test('only the child who did it gets stars, and only for done chores and bonuses
   expect([weekTotal(records, 'alex', day), weekTotal(records, 'sam', day)]).toEqual([1, 2]);
 });
 
-test('a new goal does not change the weeks before it', () => {
-  const goal = (from: string, stars: number, paused = false): Goal => ({ id: from, personId: 'alex', from, stars, reward: 'Movie', paused });
-  const goals = [goal('2026-12-28', 20), goal('2026-12-14', 1)];
-  expect(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'].map((week) => goalFor(goals, 'alex', week)?.stars)).toEqual([undefined, 1, 1, 20, 20]);
-  const records = [star('2026-12-22')];
-  expect(rewardOwed(records, goals, 'alex', '2026-12-21')).toMatchObject({ stars: 1 });
-  expect(rewardOwed(records, goals, 'alex', '2026-12-28')).toBeNull();
-  const given = { ...star('2026-12-28', { state: 'rewarded' }), id: rewardId('alex', '2026-12-21') };
-  expect(rewardOwed([...records, given], goals, 'alex', '2026-12-21')).toBeNull();
-  // With no reward there is nothing to give.
-  expect(rewardOwed(records, [{ ...goal('2026-12-14', 1), reward: '' }], 'alex', '2026-12-21')).toBeNull();
-  expect(rewardOwed(records, [goal('2026-12-14', 1, true)], 'alex', '2026-12-21')).toBeNull();
+test('a pause of the stars starts on its Monday and does not change the weeks before it', () => {
+  const goal = (from: string, paused: boolean): Goal => ({ id: from, personId: 'alex', from, stars: 0, reward: '', paused });
+  const goals = [goal('2026-12-28', false), goal('2026-12-14', true)];
+  expect(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'].map((week) => goalFor(goals, 'alex', week)?.paused)).toEqual([undefined, true, true, false, false]);
 });
 
 test('a time range says AM or PM once only when that is clear', () => {

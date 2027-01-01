@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&kids`, and `&routines`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&kids`, `&household`, and `&routines`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -169,9 +169,13 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   The parents mark the steps, not the children (owner, 2026-12-27), so the circle next to the name of a routine checks all that is open. Its Undo opens only that. No timer, and no window with one step.
   A routine is changed in "All tasks". In the large area all people stand in one row, which scrolls sideways only when it is full (owner, 2026-12-27).
 - A step gets a drawing from its words (`src/pictures.ts`), or its first letter. The drawings are our own (`src/StepPicture.tsx`), with the colors of `.art`.
-- Stars: all sums are in `src/stars.ts` (pure), counted from `choreLog` and never saved as a total. A check saves its stars, so changing a
-  chore later changes nothing earned. A bonus and a given reward are `choreLog` records too. Firestore `goals/{child}_{Monday}` is the weekly
-  reward and its price in stars, from that week on, until a newer one. On screen it is always "reward", never "goal"; it can be empty. The wall hides the parent's buttons; that is not a lock.
+- Stars: all sums are in `src/stars.ts` (pure), counted from `choreLog` and never saved as a total of its own making. A check saves its stars, so changing a
+  chore later changes nothing earned. An extra and a bonus are `choreLog` records too. The wall hides the parent's buttons; that is not a lock.
+- The star balance (owner, 2026-12-31): the stars of a week go into a balance on Monday, and it never resets. The app loads only two weeks of `choreLog`, so Firestore `starBook` has one total
+  for each child and finished week (`week_{child}_{Monday}`), and the rewards that were paid ("Spend stars"). `src/useStarBook.ts` closes a week on any device with a connection: last week follows each correction
+  until the next Monday, and an older week with no total is read one time. The balance is the totals less the rewards (`balanceOf`); the stars of this week are **never** in it.
+  `settings/stars` says who spends: each child, or the household. A family reward saves what each child paid (`parts`, in proportion), so the setting can change at any time and the household balance is the sum of the children.
+  The weekly reward is gone from the screens: of `goals`, only `paused` is used, and the old numbers stay in the data. On the screen the balance is "Saved". The demo has `&household`.
 - Star bonuses (owner, 2026-12-31): `settings/stars` has two numbers for each child. `bonusChanges` in `src/stars.ts` (pure) says which bonus records to save and to remove: one for all chores of a chore
   time (`allDone_{child}_{day}`), one for all daily tasks of a week (`weekBonus_{child}_{Monday}`). Tasks (`src/ChoreList.tsx`) does it on the device that marks, and only when the events of today are known:
   with no events, no day is a chore day. A bonus follows the checks on its day or in its week, and then stays. Extra stars have a number (1 to 10). `src/StarsCard.tsx` shows the stars of the week

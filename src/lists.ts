@@ -6,7 +6,7 @@ import type { ArchivedList, Grocery, GroceryList } from './grocery';
 import type { LinkedCalendar, NotGoing } from './linked';
 import type { Routine } from './routines';
 import type { School } from './schools';
-import type { Goal } from './stars';
+import type { BookEntry, Goal } from './stars';
 
 export interface Note { id: string; text: string; updatedAt: number }
 
@@ -16,7 +16,7 @@ export interface Person { id: string; name: string; kind: 'adult' | 'child'; col
 /** A recipe to cook. The ID is the ID of its meal. `checkedAt` is 0 if the app saved it and no parent has checked it. */
 export interface Recipe extends ReadRecipe { id: string; checkedAt: number }
 
-export interface Lists { grocery: Grocery; groceryLists: GroceryList; groceryArchive: ArchivedList; plans: Plan; notes: Note; chores: StoredChore; routines: Routine; people: Person; goals: Goal; schools: School; calendars: LinkedCalendar; notGoing: NotGoing; meals: Meal; recipes: Recipe; recipeDrafts: RecipeDraft }
+export interface Lists { grocery: Grocery; groceryLists: GroceryList; groceryArchive: ArchivedList; plans: Plan; notes: Note; chores: StoredChore; routines: Routine; people: Person; goals: Goal; schools: School; calendars: LinkedCalendar; notGoing: NotGoing; meals: Meal; recipes: Recipe; recipeDrafts: RecipeDraft; starBook: BookEntry }
 export type ListName = keyof Lists;
 
 export const newItemId = () => crypto.randomUUID();

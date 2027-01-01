@@ -89,6 +89,10 @@ const READ: ReadRecipe = {
 const steps = (...texts: string[]) => texts.map((text, i) => ({ id: `s${i + 1}`, text, picture: '' }));
 const hasSchools = new URLSearchParams(location.search).has('school');
 const lists: { [N in ListName]: Lists[N][] } = {
+  starBook: [0, 7].flatMap((days) => ['alex', ...(asked('kids') ? ['kim', 'lee'] : [])].map((person) => {
+    const week = addDays(choreWeek(today), days - 21);
+    return { id: `week_${person}_${week}`, kind: 'week' as const, person, week, stars: 70 };
+  })),
   grocery: [
     ...['Milk', 'Eggs', 'Bananas', 'Sandwich bread'].map((text, i) => ({ id: `g${i}`, text, done: i === 1, createdAt: i })),
     ...(asked('manylists') ? Array.from({ length: 60 }, (_, i) => ({ id: `m${i}`, text: i === 7 ? 'Extra-long-item-name-'.repeat(9) : `Item ${i + 1}`, done: i % 6 === 5, createdAt: 10 + i, list: i < 30 ? null : `l${i % 5}` })) : []),
@@ -197,8 +201,12 @@ const PLACES: (Place & { address: string })[] = [
 ];
 let town = asked('notown') ? null : SPRINGFIELDS[0]!;
 let night = readNight(undefined);
-let stars: StarSettings = { children: { alex: { allDone: 3, weekBonus: 5 } } };
-let notifyStars: ((settings: StarSettings) => void) | undefined;
+// Three weeks of stars, and 140 to spend. The family spends together with &household.
+const starStart = addDays(choreWeek(today), -21);
+let stars: StarSettings = { children: { alex: { allDone: 3, weekBonus: 5 } }, spendFrom: asked('household') ? 'household' : 'child', start: starStart };
+// Several parts of the screen watch the stars, as with Firestore.
+const starWatchers = new Set<(settings: StarSettings) => void>();
+const notifyStars = (settings: StarSettings) => starWatchers.forEach((onChange) => onChange(settings));
 let notifyNight: ((night: Night) => void) | undefined;
 let notifyTown: ((town: Town | null) => void) | undefined;
 /** In the format of Open-Meteo: a cold clear morning, rain from 4 PM, and snow in two days. */
@@ -463,14 +471,22 @@ export const demo: Backend = {
     notifyNight?.(night);
   },
   watchStars(onChange) {
-    notifyStars = onChange;
+    starWatchers.add(onChange);
     onChange(stars);
-    return () => (notifyStars = undefined);
+    return () => void starWatchers.delete(onChange);
   },
   async saveBonuses(child, bonuses) {
     failIfAsked();
-    stars = { children: { ...stars.children, [child]: bonuses } };
-    notifyStars?.(stars);
+    stars = { ...stars, children: { ...stars.children, [child]: bonuses } };
+    notifyStars(stars);
+  },
+  async saveStars(fields) {
+    failIfAsked();
+    stars = { ...stars, ...fields };
+    notifyStars(stars);
+  },
+  async listChoreLog(from, to) {
+    return log.filter((r) => from <= r.doneOn && r.doneOn < to);
   },
   async findTowns(text) {
     await wait();

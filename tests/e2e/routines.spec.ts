@@ -37,11 +37,11 @@ test('the routine for now is open at the next step, and the others are one line'
 test('all steps give the stars at once, a second tap takes them back, and a finished routine folds', async ({ app, page }) => {
   await start(app);
   for (const name of ['Eat breakfast', 'Brush teeth']) await step(app, name).click();
-  await expect(row(app, /^Stars/)).toContainText('3 of 5');
+  await expect(row(app, /^Stars/)).toContainText('3 stars');
   await step(app, 'Pack the backpack').click();
-  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await expect(row(app, /^Stars/)).toContainText('4 stars');
   await step(app, 'Pack the backpack').click();
-  await expect(row(app, /^Stars/)).toContainText('3 of 5');
+  await expect(row(app, /^Stars/)).toContainText('3 stars');
   await step(app, 'Pack the backpack').click();
   await page.clock.runFor(11_000);
   await expect(row(app, /^Morning/)).toContainText('All done');
@@ -91,14 +91,14 @@ test('one tap completes a routine, and Undo opens only what that tap checked', a
   await expect(alex(app).locator('.routine').first()).toContainText('All done');
   expect(await place()).toBeCloseTo(before, 0);
   await expect(row(app, /^Complete Morning/)).toHaveCount(0);
-  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await expect(row(app, /^Stars/)).toContainText('4 stars');
   // The finished column of another person does not open for it.
   await expect(sam.getByRole('checkbox')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(alex(app)).toContainText('2 of 5');
   await expect(step(app, 'Get dressed')).toBeChecked();
   await expect(step(app, 'Eat breakfast')).not.toBeChecked();
-  await expect(row(app, /^Stars/)).toContainText('3 of 5');
+  await expect(row(app, /^Stars/)).toContainText('3 stars');
   await row(app, /^Complete Morning/).click();
   await page.clock.runFor(11_000);
   await expect(row(app, /^Morning/)).toContainText('All done');
@@ -116,7 +116,7 @@ test('a routine from this morning can be completed in the evening, for one child
   // Two routines for the same morning are one here, so both are done.
   await row(app, /^Complete Morning/).click();
   await expect(row(app, /^Morning/).or(alex(app).locator('.routine').first())).toContainText('All done');
-  await expect(row(app, /^Stars/)).toContainText('5 of 5');
+  await expect(row(app, /^Stars/)).toContainText('5 stars');
   const sam = page.getByRole('region', { name: 'Tasks' }).getByRole('group', { name: 'Sam' });
   await expect(sam.locator('.routine')).toContainText('2 steps');
 });
@@ -201,7 +201,7 @@ test('a change of the steps keeps what is done, and a routine can be removed, wi
   await press(app, 'Save');
   await press(app, 'Close');
   // The open step was the last one.
-  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await expect(row(app, /^Stars/)).toContainText('4 stars');
   await page.getByRole('button', { name: 'All tasks' }).click();
   await app.sheet().getByRole('button', { name: /Evening routine/ }).click();
   await press(app, 'Remove routine');
@@ -261,7 +261,7 @@ test('today can be skipped for one person, and brought back with its checks', as
   const sam = list.getByRole('group', { name: 'Sam' });
   const boxes = await sam.getByRole('checkbox').count();
   await alex(app).getByRole('checkbox', { name: /cat/ }).click();
-  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await expect(row(app, /^Stars/)).toContainText('4 stars');
   await page.getByRole('button', { name: 'All tasks' }).click();
   const skip = app.sheet().getByRole('group', { name: 'Skip today' });
   await skip.getByRole('button', { name: 'Alex' }).click();
@@ -270,7 +270,7 @@ test('today can be skipped for one person, and brought back with its checks', as
   await expect(alex(app)).toContainText('Skipped today');
   await expect(alex(app).getByRole('checkbox')).toHaveCount(0);
   await expect(alex(app).locator('.routine')).toHaveCount(0);
-  await expect(row(app, /^Stars/)).toContainText('4 of 5');
+  await expect(row(app, /^Stars/)).toContainText('4 stars');
   await expect(sam.getByRole('checkbox')).toHaveCount(boxes);
 
   await row(app, /^Bring back/).click();

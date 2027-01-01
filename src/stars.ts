@@ -3,7 +3,8 @@ import type { Person } from './lists';
 import { addDays, daysFrom, type Day } from './dates';
 import { isFull } from './routines';
 
-/** A child's weekly reward and its price in stars, from one Monday on, until a newer one starts. So an old week keeps the goal that it had. */
+/** Only `paused` is used now: stars are paused for a child from one Monday on, until a newer one. Until 2026-12-31 this was the weekly reward
+ * and its price in stars; "Spend stars" replaced it, and the old numbers stay in the data. */
 export interface Goal {
   /** Made from the person and the Monday, so a week has one goal. */
   id: string;
@@ -17,9 +18,6 @@ export interface Goal {
 }
 
 export const goalId = (person: string, week: Day) => `${person}_${week}`;
-/** One reward for each week, also when two phones tap it. */
-export const rewardId = (person: string, week: Day) => `reward_${person}_${week}`;
-
 export const goalFor = (goals: Goal[], person: string, week: Day): Goal | undefined =>
   goals.filter((g) => g.personId === person && g.from <= week).sort((a, b) => b.from.localeCompare(a.from))[0];
 
@@ -37,23 +35,21 @@ export const starsByDay = (records: ChoreRecord[], person: string, week: Day) =>
   return daysFrom(week, 7).map((day) => ({ day, stars: count(lines.filter((r) => r.doneOn === day)) }));
 };
 
-/** The goal of a week whose reward was earned and not given, or null. */
-export function rewardOwed(records: ChoreRecord[], goals: Goal[], person: string, week: Day): Goal | null {
-  const goal = goalFor(goals, person, week);
-  if (!goal || goal.paused || goal.stars === 0 || !goal.reward || weekTotal(records, person, week) < goal.stars) return null;
-  return records.some((r) => r.id === rewardId(person, week)) ? null : goal;
-}
-
 /** The bonus numbers of one child. 0 or nothing = no bonus. */
 export interface Bonuses { allDone?: number; weekBonus?: number }
 /** Firestore `settings/stars`. */
-export interface StarSettings { children: Record<string, Bonuses> }
+export type SpendFrom = 'child' | 'household';
+/** `start` = the first Monday that counts for the balance, or null until a device sets it. */
+export interface StarSettings { children: Record<string, Bonuses>; spendFrom: SpendFrom; start: Day | null }
 export const MAX_BONUS = 10;
 const bonusNumber = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? Math.min(value, MAX_BONUS) : 0);
 export function readStars(data: unknown): StarSettings {
   const children = (data as { children?: unknown } | undefined)?.children;
-  if (!children || typeof children !== 'object') return { children: {} };
+  const { spendFrom, start } = (data ?? {}) as { spendFrom?: unknown; start?: unknown };
+  const more = { spendFrom: spendFrom === 'household' ? 'household' as const : 'child' as const, start: typeof start === 'string' ? start as Day : null };
+  if (!children || typeof children !== 'object') return { children: {}, ...more };
   return {
+    ...more,
     children: Object.fromEntries(Object.entries(children as Record<string, Bonuses | null>).map(([id, b]) => [id, { allDone: bonusNumber(b?.allDone), weekBonus: bonusNumber(b?.weekBonus) }])),
   };
 }
@@ -109,3 +105,54 @@ export function bonusChanges(facts: BonusFacts): { save: ChoreRecord[]; remove: 
   });
   return { save, remove };
 }
+
+/** Firestore `starBook`: the stars of one child in one finished week, or a reward that was paid with stars.
+ * The app loads only two weeks of the log, and the balance needs all weeks. */
+export type BookEntry =
+  | { id: string; kind: 'week'; person: string; week: Day; stars: number }
+  /** `parts` = what each child paid. They are saved, so the balance of each child is the same with both settings. */
+  | { id: string; kind: 'spent'; stars: number; text: string; day: Day; from: string; parts: Record<string, number>; at: number };
+export type Reward = Extract<BookEntry, { kind: 'spent' }>;
+export const HOUSEHOLD = 'household';
+const weekEntryId = (person: string, week: Day) => `week_${person}_${week}`;
+
+/** What a child can spend: all finished weeks, less the rewards. The stars of this week are never in it. */
+export function balanceOf(book: BookEntry[], child: string): number {
+  const sum = book.reduce((total, e) => total + (e.kind === 'week' ? (e.person === child ? e.stars : 0) : -(e.parts[child] ?? 0)), 0);
+  // Two rewards at the same moment can take more than there is.
+  return Math.max(0, sum);
+}
+export const householdBalance = (book: BookEntry[], children: string[]) => children.reduce((sum, id) => sum + balanceOf(book, id), 0);
+
+/** A family reward takes from each child in proportion to what they have (owner, 2026-12-31). Null if there are not enough stars. */
+export function partsOf(stars: number, balances: Record<string, number>): Record<string, number> | null {
+  const ids = Object.keys(balances).filter((id) => balances[id]! > 0).sort();
+  const all = ids.reduce((sum, id) => sum + balances[id]!, 0);
+  if (stars < 1 || stars > all) return null;
+  const parts = Object.fromEntries(ids.map((id) => [id, Math.floor((stars * balances[id]!) / all)]));
+  // The stars that the division leaves go to the largest rests first.
+  let left = stars - ids.reduce((sum, id) => sum + parts[id]!, 0);
+  const rest = (id: string) => (stars * balances[id]!) % all;
+  for (const id of [...ids].sort((a, b) => rest(b) - rest(a))) {
+    if (left === 0) break;
+    parts[id]! += 1;
+    left -= 1;
+  }
+  return Object.fromEntries(Object.entries(parts).filter(([, n]) => n > 0));
+}
+
+/** The finished weeks from the start that the book must have, for these children. */
+export function weeksToClose(start: Day | null, today: Day): Day[] {
+  const weeks: Day[] = [];
+  for (let week = start; week && week < choreWeek(today); week = addDays(week, 7)) weeks.push(week);
+  return weeks;
+}
+/** The totals to write for one finished week whose records are loaded: a missing one, and one that a correction changed. */
+export function totalsFor(records: ChoreRecord[], book: BookEntry[], children: string[], week: Day): BookEntry[] {
+  return children.flatMap((person) => {
+    const stars = weekTotal(records, person, week);
+    const has = book.find((e) => e.id === weekEntryId(person, week));
+    return has?.kind === 'week' && has.stars === stars ? [] : [{ id: weekEntryId(person, week), kind: 'week' as const, person, week, stars }];
+  });
+}
+export const isMissing = (book: BookEntry[], children: string[], week: Day) => children.some((person) => !book.some((e) => e.id === weekEntryId(person, week)));

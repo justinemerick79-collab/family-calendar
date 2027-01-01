@@ -1,26 +1,25 @@
 import { Activity, useContext, useEffect, useState } from 'react';
 import { countText, nextText, untilText } from './choreTime';
 import { ChoreTimeContext } from './useChoreTime';
-import { useStars } from './useStars';
+import { useStarBook } from './useStarBook';
 import type { Backend } from './backend';
 import { AllTasks } from './AllTasks';
 import { ANYONE, checksOf, choreWeek, inOrder, isForChoreTime, isOff, offRecord, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
 import { ChoreGroup } from './ChoreGroup';
 import { ChoreSheet } from './ChoreSheet';
-import { addDays, timeRange, toDay } from './dates';
+import { timeRange, toDay } from './dates';
 import { newItemId, type Person } from './lists';
 import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
 import { isNow, partName, renewed, routineRecord, routinesFor, shownRoutines, SHOW_ROUTINES, type Routine, type RoutineTurn } from './routines';
 import { RoutineSheet } from './RoutineSheet';
 import { Sheet } from './Sheet';
-import { allDoneStars, bonusChanges, goalFor, rewardOwed, type Goal } from './stars';
-import { rewardRecord, StarRow, StarSheet } from './StarSheet';
+import { allDoneStars, bonusChanges, goalFor, type Goal } from './stars';
+import { StarRow, StarSheet } from './StarSheet';
 import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
 import { useNow } from './useNow';
 import { useTemporary } from './useTemporary';
 import { SchoolContext } from './useSchools';
-import { isWall } from './wall';
 
 const UNDO_MS = 5000;
 const SETTLE_MS = 5000;
@@ -42,8 +41,9 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const routineList = useList(backend, 'routines');
   const goalList = useList(backend, 'goals');
   const goals = goalList.items ?? NO_GOALS;
-  const starSettings = useStars(backend);
   const today = toDay(now);
+  const starBook = useStarBook(backend, today);
+  const starSettings = starBook.settings;
   const week = choreWeek(today);
   const { records, logError } = useChoreLog(backend, today);
   const [editing, setEditing] = useState<{ chore: Chore | null; turn?: Turn } | { routine: Routine | null } | null>(null);
@@ -211,18 +211,6 @@ export function ChoreList({ backend }: { backend: Backend }) {
         {chores.length + routines.length > 0 && <button onClick={() => setShowAll(true)}>All tasks</button>}
       </div>
       {problem && <p className="banner" role="alert">{problem}</p>}
-      {records && children.map((p) => {
-        const lastWeek = addDays(week, -7);
-        const goal = rewardOwed(records, goals, p.id, lastWeek);
-        if (!goal) return null;
-        const record = rewardRecord(p, goal, lastWeek, today);
-        return (
-          <div key={p.id} className="reward-line">
-            <p>{p.name} earned a reward last week: {goal.reward}</p>
-            {!isWall() && <button onClick={() => { run(backend.saveRecord(record, false)); setUndo({ label: 'Reward given.', back: () => backend.removeRecord(record, false) }); }}>Reward given</button>}
-          </div>
-        );
-      })}
       {loaded && !board && hasTimeChores && !isChoreDay(today) && <p className="quiet">{nextText(times, now)}</p>}
       {board && (
         <>
@@ -247,10 +235,10 @@ export function ChoreList({ backend }: { backend: Backend }) {
           onRemove={(record) => run(backend.removeRecord(record, chores.some((c) => c.id === record.choreId && c.when === 'once')))}
           bonuses={starSettings && (starSettings.children[child.id] ?? {})}
           onBonuses={(bonuses) => run(backend.saveBonuses(child.id, bonuses))}
-          onGoals={(save, drop = []) => {
-            save.forEach((goal) => goalList.run(backend.addItem('goals', goal)));
-            if (drop.length) goalList.run(backend.removeItems('goals', drop));
-          }}
+          onPause={(save) => save.forEach((goal) => goalList.run(backend.addItem('goals', goal)))}
+          stars={starBook.book && starBook.settings && { book: starBook.book, spendFrom: starBook.settings.spendFrom, children: starBook.children }}
+          onSpend={(reward) => run(backend.addItem('starBook', reward))}
+          onUnspend={(reward) => run(backend.removeItems('starBook', [reward.id]))}
         />
       )}
       {asking && <WhoDidIt text={asking.chore.text} onClose={() => setAsking(null)} onChoose={(person) => { close(asking, 'done', [person]); setAsking(null); }} />}

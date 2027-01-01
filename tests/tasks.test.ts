@@ -4,7 +4,7 @@ import { choreDays, choreTimeAt, choreTimes, countChores, countText, isChoreTime
 import { EVERY_DAY, offRecord, readChore, recordId, turnFor, type ChoreRecord, type StoredChore } from '../src/chores';
 import type { Person } from '../src/lists';
 import { routineRecord, type Routine } from '../src/routines';
-import { bonusChanges, readStars, type BonusFacts } from '../src/stars';
+import { balanceOf, bonusChanges, householdBalance, isMissing, partsOf, readStars, totalsFor, weeksToClose, type BonusFacts, type BookEntry } from '../src/stars';
 import { countTasks, tasksText } from '../src/tasks';
 
 const today = '2026-12-28';
@@ -142,5 +142,50 @@ test('a child gets the bonus of the week when all daily tasks from Monday to Sun
 test('the bonus numbers are whole numbers from 0 to 10', () => {
   expect(readStars({ children: { a: { allDone: 3.5, weekBonus: 40 }, b: null, c: { allDone: -1 } } }).children)
     .toEqual({ a: { allDone: 0, weekBonus: 10 }, b: { allDone: 0, weekBonus: 0 }, c: { allDone: 0, weekBonus: 0 } });
-  expect(readStars('x')).toEqual({ children: {} });
+  expect(readStars('x')).toEqual({ children: {}, spendFrom: 'child', start: null });
+  expect(readStars({ spendFrom: 'household', start: '2026-12-28' })).toMatchObject({ spendFrom: 'household', start: '2026-12-28' });
+  expect(readStars({ spendFrom: 'all' }).spendFrom).toBe('child');
+});
+
+const weekOf = (person: string, week: string, stars: number): BookEntry => ({ id: `week_${person}_${week}`, kind: 'week', person, week, stars });
+const spent = (id: string, stars: number, from: string, parts: Record<string, number>): BookEntry => ({ id, kind: 'spent', stars, text: 'Ice cream', day: today, from, parts, at: 1 });
+
+test('the balance is all finished weeks less the rewards, and a family reward takes in proportion', () => {
+  const book = [weekOf('a', '2026-12-14', 40), weekOf('a', '2026-12-21', 20), weekOf('b', '2026-12-21', 30)];
+  expect([balanceOf(book, 'a'), balanceOf(book, 'b'), householdBalance(book, ['a', 'b'])]).toEqual([60, 30, 90]);
+  // 30 from 60 and 30: 20 and 10. Then each child has 40 and 20, with both settings.
+  const parts = partsOf(30, { a: 60, b: 30 })!;
+  expect(parts).toEqual({ a: 20, b: 10 });
+  const after = [...book, spent('r1', 30, 'household', parts)];
+  expect([balanceOf(after, 'a'), balanceOf(after, 'b'), householdBalance(after, ['a', 'b'])]).toEqual([40, 20, 60]);
+  // A reward of one child.
+  expect(balanceOf([...after, spent('r2', 15, 'b', { b: 15 })], 'b')).toBe(5);
+  // The parts are whole stars, they add up, and nobody pays more than they have.
+  expect(partsOf(10, { a: 1, b: 1, c: 100 })).toEqual({ c: 10 });
+  expect(partsOf(5, { a: 3, b: 3 })).toEqual({ a: 3, b: 2 });
+  expect(partsOf(6, { a: 3, b: 3, c: 0 })).toEqual({ a: 3, b: 3 });
+  for (const [stars, balances] of [[7, { a: 5, b: 9, c: 2 }], [16, { a: 5, b: 9, c: 2 }], [1, { a: 1, b: 1, c: 1 }]] as const) {
+    const made = partsOf(stars, balances)!;
+    expect(Object.values(made).reduce((sum, n) => sum + n, 0)).toBe(stars);
+    Object.entries(made).forEach(([id, n]) => expect(n).toBeLessThanOrEqual(balances[id as 'a']));
+  }
+  // Not more than there is, and not nothing.
+  expect([partsOf(91, { a: 60, b: 30 }), partsOf(0, { a: 60 }), partsOf(1, {})]).toEqual([null, null, null]);
+  // Two rewards at the same moment: the balance is not below zero.
+  expect(balanceOf([weekOf('a', today, 5), spent('x', 5, 'a', { a: 5 }), spent('y', 5, 'a', { a: 5 })], 'a')).toBe(0);
+});
+
+test('a finished week gets one total for each child, and a correction changes it', () => {
+  // Today is Monday 2026-12-28, so the last finished week starts on 2026-12-21.
+  expect(weeksToClose('2026-12-14', today)).toEqual(['2026-12-14', '2026-12-21']);
+  expect(weeksToClose(today, today)).toEqual([]);
+  expect(weeksToClose(null, today)).toEqual([]);
+  const star = (id: string, who: string, day: string, stars: number): ChoreRecord => ({ ...offRecord(who, day), id, by: [who], state: 'done', stars });
+  const records = [star('1', 'kid', '2026-12-22', 2), star('2', 'kid', '2026-12-27', 3), star('3', 'kid', today, 9), star('4', 'alex', '2026-12-21', 1)];
+  const totals = totalsFor(records, [], ['kid', 'alex', 'sam'], '2026-12-21');
+  expect(totals).toEqual([weekOf('kid', '2026-12-21', 5), weekOf('alex', '2026-12-21', 1), weekOf('sam', '2026-12-21', 0)]);
+  // A second device writes nothing. A check that a parent removed changes one total.
+  expect(totalsFor(records, totals, ['kid', 'alex', 'sam'], '2026-12-21')).toEqual([]);
+  expect(totalsFor(records.slice(1), totals, ['kid', 'alex', 'sam'], '2026-12-21')).toEqual([weekOf('kid', '2026-12-21', 3)]);
+  expect([isMissing(totals, ['kid', 'alex'], '2026-12-21'), isMissing(totals, ['kid', 'new'], '2026-12-21'), isMissing(totals, ['kid'], '2026-12-14')]).toEqual([false, true, true]);
 });

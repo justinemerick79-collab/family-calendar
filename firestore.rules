@@ -45,6 +45,10 @@ service cloud.firestore {
     match /goals/{id} {
       allow read, write: if isFamily();
     }
+    // The stars of each finished week, and the rewards that were paid with stars.
+    match /starBook/{id} {
+      allow read, write: if isFamily();
+    }
     // Who is in the household. Events hold only the IDs.
     match /people/{id} {
       allow read, write: if isFamily();

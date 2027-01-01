@@ -1,33 +1,24 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { choreWeek, type ChoreRecord } from './chores';
 import { addDays, format, type Day } from './dates';
 import { StarIcon } from './Icons';
 import type { Person } from './lists';
 import { Sheet } from './Sheet';
-import { goalFor, goalId, MAX_BONUS, rewardId, rewardOwed, starLines, starsByDay, weekTotal, type Bonuses, type Goal } from './stars';
+import { balanceOf, goalFor, goalId, HOUSEHOLD, householdBalance, MAX_BONUS, partsOf, starLines, starsByDay, weekTotal, type Bonuses, type BookEntry, type Goal, type Reward, type SpendFrom } from './stars';
 import { isWall } from './wall';
 
 export const starCount = (n: number) => `${n} star${n === 1 ? '' : 's'}`;
-const progress = (total: number, goal: Goal | undefined) => (goal?.stars ? `${total} of ${starCount(goal.stars)}` : starCount(total));
-
-function Progress({ total, goal }: { total: number; goal: Goal | undefined }) {
-  const reached = goal !== undefined && goal.stars > 0 && total >= goal.stars;
-  const label = goal?.reward ? (reached ? `Earned: ${goal.reward}` : `${goal.reward}: `) : reached ? 'All stars earned' : '';
-  // A new key starts the short growth again.
-  return <><StarIcon />{label && <span>{label}</span>}<b key={total}>{progress(total, goal)}</b></>;
-}
 
 /** The row under a child's name. It opens the sheet. */
 export function StarRow({ child, records, goals, today, onOpen }: { child: Person; records: ChoreRecord[]; goals: Goal[]; today: Day; onOpen: () => void }) {
   const week = choreWeek(today);
-  const goal = goalFor(goals, child.id, week);
-  if (goal?.paused) return isWall() ? null : <button className="star-row" onClick={onOpen}>Stars are paused</button>;
+  if (goalFor(goals, child.id, week)?.paused) return isWall() ? null : <button className="star-row" onClick={onOpen}>Stars are paused</button>;
   const total = weekTotal(records, child.id, week);
-  const done = goal?.stars ? Math.min(100, (100 * total) / goal.stars) : 0;
   return (
-    <button className="star-row meter" style={{ '--done': `${done}%` } as CSSProperties} onClick={onOpen}>
+    <button className="star-row" onClick={onOpen}>
       <span className="sr-only">Stars: </span>
-      <Progress total={total} goal={goal} />
+      {/* A new key starts the short growth again. */}
+      <StarIcon /><b key={total}>{starCount(total)}</b><span>this week</span>
     </button>
   );
 }
@@ -40,82 +31,97 @@ interface Props {
   onClose: () => void;
   onRecord: (record: ChoreRecord) => void;
   onRemove: (record: ChoreRecord) => void;
-  /** `drop` = goals that this one replaces. */
-  onGoals: (save: Goal[], drop?: string[]) => void;
+  onPause: (goals: Goal[]) => void;
   /** Undefined until the numbers are known. */
   bonuses: Bonuses | undefined;
   onBonuses: (bonuses: Bonuses) => void;
+  /** The book and who spends, or undefined until both are known. `children` are all children of the household. */
+  stars: { book: BookEntry[]; spendFrom: SpendFrom; children: string[] } | undefined;
+  onSpend: (reward: Reward) => void;
+  onUnspend: (reward: Reward) => void;
 }
 
-/** A child's week. Only phones and laptops can change it, because children use the wall. That hides it; it is not a lock. */
-export function StarSheet({ child, records, goals, today, onClose, onRecord, onRemove, onGoals, bonuses, onBonuses }: Props) {
+/** A child's stars. Only phones and laptops can change them, because children use the wall. That hides it; it is not a lock. */
+export function StarSheet({ child, records, goals, today, onClose, onRecord, onRemove, onPause, bonuses, onBonuses, stars, onSpend, onUnspend }: Props) {
   const week = choreWeek(today);
-  const nextWeek = addDays(week, 7);
   const lastWeek = addDays(week, -7);
   const goal = goalFor(goals, child.id, week);
-  const next = goals.find((g) => g.id === goalId(child.id, nextWeek));
-  const lines = starLines(records, child.id, week);
-  const total = weekTotal(records, child.id, week);
-  const given = records.find((r) => r.id === rewardId(child.id, week));
-  const canGive = Boolean(given ?? rewardOwed(records, goals, child.id, week));
-  const [open, setOpen] = useState<'goal' | 'bonus' | 'numbers' | null>(null);
+  const next = goals.find((g) => g.id === goalId(child.id, addDays(week, 7)));
+  const [open, setOpen] = useState<'spend' | 'bonus' | 'numbers' | null>(null);
   const parent = !isWall();
   const pause = (paused: boolean) =>
-    onGoals([{ stars: 0, reward: '', ...goal, id: goalId(child.id, week), personId: child.id, from: week, paused }, ...(next ? [{ ...next, paused }] : [])]);
+    onPause([{ stars: 0, reward: '', ...goal, id: goalId(child.id, week), personId: child.id, from: week, paused }, ...(next ? [{ ...next, paused }] : [])]);
+  const together = stars?.spendFrom === 'household';
+  const balance = stars && (together ? householdBalance(stars.book, stars.children) : balanceOf(stars.book, child.id));
+  // The rewards that took stars of this child, newest first.
+  const rewards = (stars?.book ?? []).filter((e): e is Reward => e.kind === 'spent' && (e.parts[child.id] ?? 0) > 0).sort((a, b) => b.at - a.at);
+  const lines = (of: Day) => {
+    const list = starLines(records, child.id, of);
+    return list.length > 0 && (
+      <ul className="star-lines">
+        {list.map((r) => (
+          <li key={r.id}>
+            <span>{r.text}<small>{format(r.doneOn, { weekday: 'long' })} · {starCount(r.stars ?? 0)}{r.state === 'bonus' && ' · Bonus'}</small></span>
+            {parent && <button aria-label={`Remove ${r.text}`} onClick={() => onRemove(r)}>Remove</button>}
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   return (
     <Sheet kind={parent ? 'panel' : 'card'} title={`${child.name}: stars`} onClose={onClose}>
       {goal?.paused ? <p>Stars are paused. Tasks still work.</p> : (
         <>
-          <p className="star-total"><Progress total={total} goal={goal} /></p>
-          {parent && canGive && (
-            <div className="row">
-              <button aria-pressed={Boolean(given)} onClick={() => (given ? onRemove(given) : onRecord(rewardRecord(child, goal!, week, today)))}>Reward given</button>
-            </div>
-          )}
+          <p className="star-total"><StarIcon /><span>This week: </span><b>{weekTotal(records, child.id, week)}</b></p>
+          {balance !== undefined && <p className="star-total"><StarIcon /><span>{together ? 'Family stars: ' : 'Saved: '}</span><b>{balance}</b></p>}
           <ol className="star-week">
-            {starsByDay(records, child.id, week).map(({ day, stars }) => (
-              <li key={day} className={day === today ? 'today' : ''} aria-label={`${format(day, { weekday: 'long' })}: ${day > today ? 'not yet' : starCount(stars)}`}>
+            {starsByDay(records, child.id, week).map(({ day, stars: n }) => (
+              <li key={day} className={day === today ? 'today' : ''} aria-label={`${format(day, { weekday: 'long' })}: ${day > today ? 'not yet' : starCount(n)}`}>
                 <span>{format(day, { weekday: 'narrow' })}</span>
-                <b>{day > today ? '' : stars}</b>
+                <b>{day > today ? '' : n}</b>
               </li>
             ))}
           </ol>
-          {lines.length > 0 && (
-            <ul className="star-lines">
-              {lines.map((r) => (
-                <li key={r.id}>
-                  <span>{r.text}<small>{format(r.doneOn, { weekday: 'long' })} · {starCount(r.stars ?? 0)}{r.state === 'bonus' && ' · Bonus'}</small></span>
-                  {parent && <button aria-label={`Remove ${r.text}`} onClick={() => onRemove(r)}>Remove</button>}
-                </li>
-              ))}
-            </ul>
+          {lines(week)}
+          <p className="quiet">Last week: {starCount(weekTotal(records, child.id, lastWeek))}. They can be spent from Monday on.</p>
+          {lines(lastWeek)}
+          {rewards.length > 0 && (
+            <>
+              <h3>Rewards</h3>
+              <ul className="star-lines">
+                {rewards.map((r) => (
+                  <li key={r.id}>
+                    <span>{r.text}<small>{format(r.day, { month: 'short', day: 'numeric' })} · {starCount(r.stars)}{r.from === HOUSEHOLD && ' · Family'}</small></span>
+                    {parent && <button aria-label={`Remove ${r.text}`} onClick={() => onUnspend(r)}>Remove</button>}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          <p className="quiet">Last week: {progress(weekTotal(records, child.id, lastWeek), goalFor(goals, child.id, lastWeek))}</p>
         </>
       )}
-      {parent && !goal?.paused && next && next.stars > 0 && <p className="quiet">From Monday: {next.reward && `${next.reward}, `}{starCount(next.stars)}</p>}
       {parent && (
         <div className="row">
-          {!goal?.paused && <button aria-expanded={open === 'goal'} onClick={() => setOpen(open === 'goal' ? null : 'goal')}>{goal?.stars ? 'Change reward' : 'Set reward'}</button>}
+          {!goal?.paused && stars && <button aria-expanded={open === 'spend'} onClick={() => setOpen(open === 'spend' ? null : 'spend')}>Spend stars</button>}
           {!goal?.paused && <button aria-expanded={open === 'bonus'} onClick={() => setOpen(open === 'bonus' ? null : 'bonus')}>Give extra stars</button>}
           {!goal?.paused && bonuses && <button aria-expanded={open === 'numbers'} onClick={() => setOpen(open === 'numbers' ? null : 'numbers')}>Bonuses</button>}
           <button onClick={() => { pause(!goal?.paused); setOpen(null); }}>{goal?.paused ? 'Start stars again' : 'Pause stars'}</button>
         </div>
       )}
-      {open === 'goal' && (
-        <GoalForm
-          goal={goal?.stars ? goal : undefined}
-          onSave={(stars, reward, from) => {
-            const start = from === 'now' ? week : nextWeek;
-            onGoals([{ id: goalId(child.id, start), personId: child.id, from: start, stars, reward, paused: false }], from === 'now' && next ? [next.id] : []);
+      {open === 'spend' && stars && (
+        <SpendForm
+          balance={balance ?? 0}
+          onSpend={(n, text) => {
+            const parts = together ? partsOf(n, Object.fromEntries(stars.children.map((id) => [id, balanceOf(stars.book, id)]))) : { [child.id]: n };
+            if (parts) onSpend({ id: crypto.randomUUID(), kind: 'spent', stars: n, text, day: today, from: together ? HOUSEHOLD : child.id, parts, at: Date.now() });
             setOpen(null);
           }}
         />
       )}
       {open === 'bonus' && (
-        <BonusForm onAdd={(text, stars) => {
-          onRecord({ id: crypto.randomUUID(), choreId: '', person: child.id, by: [child.id], due: today, doneOn: today, state: 'bonus', stars, text, at: Date.now() });
+        <BonusForm onAdd={(text, n) => {
+          onRecord({ id: crypto.randomUUID(), choreId: '', person: child.id, by: [child.id], due: today, doneOn: today, state: 'bonus', stars: n, text, at: Date.now() });
           setOpen(null);
         }} />
       )}
@@ -141,28 +147,20 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
   );
 }
 
-export const rewardRecord = (child: Person, goal: Goal, week: Day, today: Day): ChoreRecord =>
-  ({ id: rewardId(child.id, week), choreId: '', person: child.id, by: [child.id], due: week, doneOn: today, state: 'rewarded', stars: 0, text: goal.reward, at: Date.now() });
-
 /** A form opens under the buttons, which can be below the visible part of the sheet. */
 const bringIntoView = (form: HTMLElement | null) => form?.scrollIntoView({ block: 'nearest' });
 
-function GoalForm({ goal, onSave }: { goal: Goal | undefined; onSave: (stars: number, reward: string, from: 'now' | 'monday') => void }) {
-  const [stars, setStars] = useState(goal?.stars ?? 10);
-  const [reward, setReward] = useState(goal?.reward ?? '');
-  // The price must not move away from a child in the middle of a week, unless it was a mistake.
-  const [from, setFrom] = useState<'now' | 'monday'>(goal ? 'monday' : 'now');
+function SpendForm({ balance, onSpend }: { balance: number; onSpend: (stars: number, text: string) => void }) {
+  const [typed, setTyped] = useState('');
+  const [text, setText] = useState('');
+  const stars = /^\d{1,5}$/.test(typed) ? Number(typed) : 0;
+  const tooMany = stars > balance;
   return (
     <div className="star-form" ref={bringIntoView}>
-      <label className="field">Reward (can be empty)<input value={reward} maxLength={60} onChange={(e) => setReward(e.target.value)} /></label>
-      <Stepper label="Stars needed" value={stars} min={1} max={99} onChange={setStars} />
-      {goal && (
-        <div className="options" role="group" aria-label="Start">
-          <button aria-pressed={from === 'monday'} onClick={() => setFrom('monday')}>From Monday</button>
-          <button aria-pressed={from === 'now'} onClick={() => setFrom('now')}>This week</button>
-        </div>
-      )}
-      <div className="row"><button className="primary" onClick={() => onSave(stars, reward.trim(), from)}>Save reward</button></div>
+      <label className="field">Stars<input inputMode="numeric" value={typed} maxLength={5} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))} /></label>
+      {(tooMany || balance === 0) && <p className="banner" role="alert">{balance === 0 ? 'No stars to spend yet.' : `Only ${starCount(balance)} to spend`}</p>}
+      <label className="field">What for?<input value={text} maxLength={60} onChange={(e) => setText(e.target.value)} /></label>
+      <div className="row"><button className="primary" disabled={stars < 1 || tooMany || !text.trim()} onClick={() => onSpend(stars, text.trim())}>Spend {stars > 0 ? starCount(stars) : 'stars'}</button></div>
     </div>
   );
 }
