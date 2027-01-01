@@ -26,11 +26,8 @@ export function Stars({ backend, today, onOpen }: { backend: Backend; today: Day
   const family = book && together ? householdBalance(book, all) : null;
   // The family saves for one reward. The stars of all children this week are on their way to it.
   const goal = family === null ? null : savingOf(settings, prizes, HOUSEHOLD, family, children.reduce((sum, c) => sum + weekTotal(records, c.id, week), 0));
-  // The cards must stay in one row. With three, the words are shorter. With four or more, the badge stands for the name and the words go.
-  const count = children.length + (family === null ? 0 : 1);
-  const size = count > 3 ? ' many' : count === 3 ? ' three' : '';
   return (
-    <ul className={`${onOpen ? 'star-cards' : 'star-medals'}${size}`} aria-label="Stars this week">
+    <ul className={onOpen ? 'star-cards' : 'star-medals'} aria-label="Stars this week">
       {children.map((child) => {
         const stars = weekTotal(records, child.id, week);
         const left = book && !together ? balanceOf(book, child.id) : null;

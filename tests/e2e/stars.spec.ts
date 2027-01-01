@@ -339,3 +339,24 @@ test('the family saves for one reward, and only a parent picks it', async ({ app
   await press(app, 'Give reward: Ice cream');
   await expect(app.sheet()).toContainText('Family stars: 410');
 });
+
+// A computer window can have any size, and the sidebar is then much narrower than on the wall. A card follows its own width.
+for (const options of ['&rewards', '&rewards&kids', '&rewards&kids&household']) test(`the star cards fit a window of any size (${options})`, async ({ app, page }) => {
+  if (app.isWall) return;
+  for (const { width, height } of [[1000, 700], [1280, 800], [1600, 1000], [1920, 1080], [2560, 1300], [820, 1000]].map(([width = 0, height = 0]) => ({ width, height }))) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?demo&coming${options}`);
+    await expect(card(app).getByRole('listitem').first()).toBeVisible();
+    const faults = await page.locator('.star-cards .star-card').evaluateAll((cards) => cards.flatMap((one) => {
+      const edge = one.getBoundingClientRect();
+      const out = [...one.querySelectorAll('*')].filter((part) => {
+        const box = part.getBoundingClientRect();
+        return box.width > 0 && (box.left < edge.left - 1 || box.right > edge.right + 1 || box.top < edge.top - 1 || box.bottom > edge.bottom + 1);
+      }).map((part) => `outside: ${part.className || part.tagName}`);
+      const cut = [...one.querySelectorAll<HTMLElement>('.who span')].filter((name) => name.scrollWidth > name.clientWidth + 1).map((name) => `cut: ${name.textContent}`);
+      return [...out, ...cut];
+    }));
+    expect.soft(faults, `${width} x ${height}`).toEqual([]);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} wide`).toBe(0);
+  }
+});

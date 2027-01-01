@@ -604,70 +604,84 @@ p.dinner-line { min-height: 0; padding: 0; }
 /* Quieter than today: no fill of a category. */
 .coming { display: grid; }
 .side-card.coming { gap: 0; }
-/* The stars of the week: a card for each child under "Today". They are for the children, so gold is loud here and the number is large. */
-.star-cards { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(2 * var(--u)); }
-.star-card { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'who days count' 'more days count'; align-items: center; gap: 0 calc(3 * var(--u)); padding: calc(1.5 * var(--u)) calc(4 * var(--u)); border-radius: var(--round-card); background: var(--star-card); box-shadow: var(--card-shadow); color: var(--text); text-align: left; }
-.star-cards li { display: grid; }
+/* The stars of the week: a card for each child under "Today". They are for the children, so gold is loud here and the number is large.
+   A card follows its own width and not the number of children: the sidebar is 840 px on the wall, and much less in a small window. */
+.star-cards { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: calc(2 * var(--u)); }
+.star-cards li { display: grid; min-width: 0; container-type: inline-size; }
+/* The narrowest card: the badge, the star and the number. */
+.star-card { width: 100%; min-width: 0; display: grid; grid-template-columns: auto auto; grid-template-areas: 'who count'; justify-content: center; align-items: center; gap: calc(0.5 * var(--u)) calc(1.5 * var(--u)); padding: calc(1.5 * var(--u)) var(--u); border-radius: var(--round-card); background: var(--star-card); box-shadow: var(--card-shadow); color: var(--text); text-align: left; }
 .star-card .who { grid-area: who; display: flex; align-items: center; gap: var(--u); min-width: 0; font-size: 1.12rem; font-weight: 700; }
-.star-card .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.star-card small { grid-area: more; color: var(--quiet); font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.star-card .who span { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.star-card small { grid-area: more; display: none; color: var(--quiet); font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.star-card small i { font-style: normal; }
 .star-card .count { grid-area: count; display: flex; align-items: center; gap: calc(0.75 * var(--u)); }
-.star-card .count b { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; transform-origin: right; animation: grow 0.4s ease-out; }
-.star-card .count .star { width: 2.1rem; height: 2.1rem; color: var(--star-bar); }
-.star-card .days { grid-area: days; display: flex; gap: calc(0.5 * var(--u)); }
+.star-card .count b { font-size: 2.1rem; line-height: 1; font-variant-numeric: tabular-nums; transform-origin: right; animation: grow 0.4s ease-out; }
+.star-card .count .star { width: 1.6rem; height: 1.6rem; color: var(--star-bar); }
+.star-card .days { grid-area: days; display: none; gap: calc(0.5 * var(--u)); }
 .star-card .days i { display: grid; color: var(--star-empty); }
 .star-card .days .got { color: var(--star-bar); }
 .star-card .days .star { width: 1.25rem; height: 1.25rem; color: inherit; }
-.star-card small span + span::before { content: ' · '; }
-.star-cards.three .star-card { gap: 0 calc(1.5 * var(--u)); padding-inline: calc(2 * var(--u)); }
-.star-cards.three .count b { font-size: 2.1rem; }
-.star-cards.three .count .star { width: 1.7rem; height: 1.7rem; }
-.star-cards.three small span:has(+ span) { display: none; }
-.star-cards.three small span + span::before { content: none; }
-/* The full touch height, without more height for the title: it reaches over the edges of its line. */
-.coming .more { min-height: var(--touch); margin-block: calc((1.9rem - var(--touch)) / 2); margin-right: calc(-1.5 * var(--u)); padding: 0 calc(1.5 * var(--u)); color: var(--quiet); font-weight: 600; background: none; }
-.star-cards li:nth-child(3) .days, .star-cards li:has(~ li:nth-child(3)) .days, .star-medals .days { display: none; }
-.star-cards.many .star-card { grid-template-columns: auto auto; grid-template-areas: 'who count'; justify-content: center; gap: 0 calc(1.5 * var(--u)); padding-inline: var(--u); }
-.star-cards.many .who span, .star-cards.many small { display: none; }
-.star-cards.many .count b { font-size: 2.1rem; }
-.star-cards.many .count .star { width: 1.6rem; height: 1.6rem; }
-.star-cards.many .family .star-card { grid-template-columns: auto; grid-template-areas: 'who' 'count'; justify-items: center; }
-.star-cards.many .family .who { font-size: 0.86rem; line-height: 1.1; color: var(--quiet); }
-.star-cards.many .family .who span { display: block; }
-.star-cards.many .family .count b { font-size: 1.7rem; }
-/* A child who saves for a reward: the bar and its words stand under the name and the number. */
-.star-cards .saving .star-card { grid-template-areas: 'who days count' 'bar bar bar' 'more more more'; gap: calc(0.75 * var(--u)) calc(3 * var(--u)); }
-.star-cards .saving .count b { font-size: 2.1rem; }
-.star-card .bar { grid-area: bar; height: calc(1.5 * var(--u)); border-radius: var(--u); background: linear-gradient(to right, var(--star) var(--solid), var(--star-bar) 0 calc(var(--solid) + var(--light)), var(--star-empty) 0); }
-.star-card small i { font-style: normal; }
-/* Three cards have no room for the stars of the days, and the words are shorter. */
-.star-cards.three .saving .star-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who count' 'bar bar' 'more more'; gap: calc(0.75 * var(--u)) calc(1.5 * var(--u)); }
-.star-cards.three .saving small i { display: none; }
-/* One child has the full width: the bar stands between the name and the number, and the card is no higher than before. */
-.star-cards li.saving:only-child .star-card { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'who bar count' 'who more count'; gap: calc(0.75 * var(--u)) calc(4 * var(--u)); }
-.star-cards li.saving:only-child .days { display: none; }
-.star-cards li.saving:only-child .bar { align-self: end; }
-.star-cards li.saving:only-child small { align-self: start; }
-.star-cards li.saving:only-child .count b { font-size: 2.6rem; }
-.star-cards .saving small { display: flex; justify-content: space-between; gap: var(--u); }
-.star-cards .saving small span { overflow: hidden; text-overflow: ellipsis; }
-.star-cards .saving small span + span { flex: none; }
-.star-cards .saving small span + span::before { content: none; }
+/* How far the reward is: the saved part, the part of this week, and what is still empty. */
+.star-card .bar { grid-area: bar; width: 100%; height: calc(1.5 * var(--u)); border-radius: var(--u); background: linear-gradient(to right, var(--star) var(--solid), var(--star-bar) 0 calc(var(--solid) + var(--light)), var(--star-empty) 0); }
+.star-cards .saving .star-card { grid-template-areas: 'who count' 'bar bar'; }
 .star-cards .ready small { color: var(--text); font-weight: 700; }
 .star-cards .ready .star-card { box-shadow: inset 0 0 0 4px var(--star-bar), var(--card-shadow); }
-.star-cards:is(.three, .many) .saving small span + span, .star-cards.many .saving small { display: none; }
-.star-cards.three .saving small span:has(+ span) { display: block; }
-.star-cards.many .saving .star-card { grid-template-areas: 'who count' 'bar bar'; gap: calc(0.5 * var(--u)) calc(1.5 * var(--u)); }
-.star-cards.many .saving .bar { width: 100%; justify-self: stretch; }
-.star-cards.many .family.saving .star-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'who' 'count' 'bar'; padding-block: var(--u); }
-.star-cards.many .family.saving .count b { font-size: 1.5rem; }
+/* The family has no badge, so the narrowest card has the word above the number. */
+@container (max-width: 7.99rem) {
+  .star-cards .family .star-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'who' 'count'; justify-items: center; }
+  .star-cards .family.saving .star-card { grid-template-areas: 'who' 'count' 'bar'; }
+  .star-cards .family .who { font-size: 0.86rem; line-height: 1.1; color: var(--quiet); }
+  .star-cards .family .who span { display: block; }
+  .star-cards .family .count b { font-size: 1.7rem; }
+}
+/* Room for the name and a few words: "140 saved", or "140 of 200 · Movie night". */
+@container (min-width: 8rem) {
+  .star-cards .star-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'who count' 'more count'; justify-content: normal; justify-items: normal; gap: 0 calc(1.5 * var(--u)); padding-inline: calc(2 * var(--u)); }
+  .star-cards .saving .star-card { grid-template-areas: 'who count' 'bar bar' 'more more'; row-gap: calc(0.75 * var(--u)); }
+  .star-card .who span, .star-card small { display: block; }
+  .star-card small span:has(+ span), .star-cards .saving small span + span { display: none; }
+  .star-cards .saving small span:has(+ span) { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .star-cards .saving small i { display: none; }
+  /* The word is small here, or the number of the family cuts it. */
+  .star-cards .family .who { font-size: 0.86rem; color: var(--quiet); }
+  .star-cards .family .count b { font-size: 1.5rem; }
+  .star-cards .family .count .star { width: 1.25rem; height: 1.25rem; }
+}
+/* Room for all words: "this week · 140 saved", and "+6 on Monday" next to the reward. */
+@container (min-width: 13rem) {
+  .star-cards .star-card { column-gap: calc(3 * var(--u)); padding-inline: calc(4 * var(--u)); }
+  .star-card small span:has(+ span) { display: inline; }
+  .star-card small span + span::before { content: ' · '; }
+  .star-cards li:not(.saving) .count b { font-size: 2.6rem; }
+  .star-cards li:not(.saving) .count .star { width: 2.1rem; height: 2.1rem; }
+  .star-cards .saving small { display: flex; justify-content: space-between; gap: var(--u); }
+  .star-cards .saving small i { display: inline; }
+  .star-cards .saving small span + span { display: block; flex: none; }
+  .star-cards .saving small span + span::before { content: none; }
+  .star-cards .family .who { font-size: 1.12rem; color: inherit; }
+  .star-cards .family .count b { font-size: 2.1rem; }
+  .star-cards .family .count .star { width: 1.6rem; height: 1.6rem; }
+}
+/* The full width of the wall's sidebar: the stars of the days, or the bar between the name and the number, so that the card is no higher. */
+@container (min-width: 24rem) {
+  .star-cards .star-card { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'who days count' 'more days count'; }
+  .star-card .days { display: flex; }
+  .star-cards .saving .star-card { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'who bar count' 'who more count'; column-gap: calc(4 * var(--u)); }
+  .star-cards .saving .days { display: none; }
+  .star-cards .saving .bar { align-self: end; }
+  .star-cards .saving small { align-self: start; }
+  .star-cards .saving .count b { font-size: 2.6rem; }
+  .star-cards .saving .count .star { width: 2.1rem; height: 2.1rem; }
+}
+/* The full touch height, without more height for the title: it reaches over the edges of its line. */
+.coming .more { min-height: var(--touch); margin-block: calc((1.9rem - var(--touch)) / 2); margin-right: calc(-1.5 * var(--u)); padding: 0 calc(1.5 * var(--u)); color: var(--quiet); font-weight: 600; background: none; }
 .star-medals .bar { display: none; }
 /* Next to the title there is room for one word. The card and the star window say which reward. */
 .star-medals .ready .count::after { content: 'Ready'; margin-left: var(--u); font-size: 0.86rem; font-weight: 700; }
 /* While the sidebar is closed: a medal for each child next to the title. */
 .star-medals { flex: none; display: flex; align-items: center; gap: var(--gap); }
 .star-medals .star-card { display: flex; gap: var(--u); padding: 0; border-radius: 0; background: none; box-shadow: none; }
-.star-medals .who span, .star-medals small { display: none; }
+.star-medals .who span, .star-medals small, .star-medals .days { display: none; }
 .star-medals .badge { box-shadow: 0 0 0 3px var(--panel), 0 0 0 7px var(--star-bar); margin: 7px; }
 .star-medals .count b { font-size: 1.9rem; }
 .star-medals .count .star { width: 1.4rem; height: 1.4rem; }
@@ -958,9 +972,7 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
   .chore-group.grocery-list.shopping { box-shadow: inset 0 0 0 0.15rem var(--accent); }
   .grocery-list .rows { background: none; }
   .sidebar { display: block; margin-top: var(--gap); }
-  .star-cards { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--gap); }
-  .star-cards .days { display: none; }
-  .star-cards .star-card { grid-template-areas: 'who count' 'more count'; grid-template-columns: minmax(0, 1fr) auto; }
+  .star-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--gap); }
   .side-card { padding: calc(4 * var(--u)); }
   .layout[data-section='lists'] .sidebar { min-height: 80dvh; }
   .clock { display: none; }

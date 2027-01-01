@@ -188,7 +188,8 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   time (`allDone_{child}_{day}`), one for all daily tasks of a week (`weekBonus_{child}_{Monday}`). Tasks (`src/ChoreList.tsx`) does it on the device that marks, and only when the events of today are known:
   with no events, no day is a chore day. A bonus follows the checks on its day or in its week, and then stays. Extra stars have a number (1 to 10). The demo has more children with `&kids`.
 - Star cards (owner, 2026-12-31): the stars are made for the children to look at, so gold is loud and only for stars. `src/StarsCard.tsx` shows a card for each child under "Today", and a medal next to the title
-  while the sidebar is closed. A tap on a card opens the stars of that child in Tasks. The cards must stay in one row: with three the words are shorter, with four or more only the badge and the number show.
+  while the sidebar is closed. A tap on a card opens the stars of that child in Tasks. A card follows its own width, not the number of children (container queries in `src/styles.css`): the badge and the number, then the name and a few words, then all words, then the stars of the days.
+  So the cards fit the wall's sidebar and a small computer window, in one row (two columns on a phone).
   "Coming up" gives up lines for them (`useRoom` in `src/ComingUp.tsx`), and "2 more" stands next to its title. `src/starFlight.ts` lets a star fly from the tapped check to the number, and gives a burst for a bonus:
   only on the device that marks, under one second, and not with "reduce motion". Nothing moves by itself on the wall. A gold star on gold has its edge in `--star`: the fill alone has too little contrast.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
