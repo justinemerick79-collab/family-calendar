@@ -7,6 +7,7 @@ import { EventChip } from './EventChip';
 import { Holiday } from './Holiday';
 import { countText } from './choreTime';
 import { ChoresIcon } from './Icons';
+import { shownRoutines } from './routines';
 import { ChoreTimeContext } from './useChoreTime';
 import { readChore } from './chores';
 import { OnlyContext, PeopleContext } from './People';
@@ -89,7 +90,7 @@ function TasksLine({ backend, today, onOpen }: { backend: Backend; today: Day; o
   const { only } = useContext(OnlyContext);
   const { hasSchool } = useContext(SchoolContext);
   const { items: chores } = useList(backend, 'chores');
-  const { items: routines } = useList(backend, 'routines');
+  const routines = shownRoutines(useList(backend, 'routines').items);
   const { records } = useChoreLog(backend, today);
   if (!chores || !routines || !records) return null;
   const text = tasksText(countTasks({ chores: chores.map((c) => readChore(c, people)), routines, people, log: new Map(records.map((r) => [r.id, r])), hasSchool }, only, today));

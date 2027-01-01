@@ -4,7 +4,7 @@ import { expect, test, type App } from './app';
 const NOW = new Date('2027-01-13T08:00:00-08:00');
 async function openAt(app: App, options = '') {
   await app.page.clock.setSystemTime(NOW);
-  await app.page.goto(`/?demo${app.isWall ? '&wall' : ''}${options}`);
+  await app.page.goto(`/?demo${app.isWall ? '&wall' : ''}&routines${options}`);
   await expect(app.page.locator('.view')).toHaveAttribute('aria-busy', 'false');
 }
 const press = (app: App, name: string | RegExp) => app.sheet().last().getByRole('button', { name, exact: true }).click();
@@ -82,7 +82,7 @@ test('with no answer from the school, the last copy stays', async ({ app, page }
   const off = page.getByRole('button', { name: /^Wednesday, January 27, \d+ events?, No school$/ });
   await expect(off).toBeVisible();
   await page.clock.setSystemTime(new Date('2027-01-15T08:00:00-08:00'));
-  await page.goto(`/?demo${app.isWall ? '&wall' : ''}&school&noschool`);
+  await page.goto(`/?demo${app.isWall ? '&wall' : ''}&routines&school&noschool`);
   await expect(off).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -103,7 +103,7 @@ async function saveSchool(app: App) {
 }
 async function openDay(app: App, day: string, options = '') {
   await app.page.clock.setSystemTime(new Date(`${day}T08:00:00-08:00`));
-  await app.page.goto(`/?demo${app.isWall ? '&wall' : ''}&school${options}`);
+  await app.page.goto(`/?demo${app.isWall ? '&wall' : ''}&routines&school${options}`);
   await app.openList('Tasks');
 }
 

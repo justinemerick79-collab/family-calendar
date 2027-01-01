@@ -72,7 +72,7 @@ test('types with the wall keyboard', full, async ({ app, page }) => {
 
 for (const look of ['light', 'dark'] as const) test(`has no accessibility failures in the ${look} look`, full, async ({ app, page }) => {
   await page.addInitScript((choice) => localStorage.setItem('family-calendar-look', JSON.stringify({ choice })), look);
-  await app.open();
+  await app.open('&routines');
   await expect(page.locator('html')).toHaveAttribute('data-theme', look);
   const check = async (screen: string) => {
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();

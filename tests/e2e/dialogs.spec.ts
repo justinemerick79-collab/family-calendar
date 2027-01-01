@@ -105,7 +105,7 @@ const FORMS: [string, (app: App) => Promise<void>][] = [
 
 for (const [name, open] of FORMS) {
   test(`in "${name}" nothing touches, and each button has the full size for a finger`, async ({ app, page }) => {
-    await app.open('&linked');
+    await app.open('&linked&routines');
     await open(app);
     const form = page.getByRole('dialog', { name, exact: true });
     await expect(form).toBeVisible();

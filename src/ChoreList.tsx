@@ -7,7 +7,7 @@ import { ChoreSheet } from './ChoreSheet';
 import { addDays, toDay } from './dates';
 import { newItemId, type Person } from './lists';
 import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
-import { isNow, partName, renewed, routineRecord, routinesFor, type Routine, type RoutineTurn } from './routines';
+import { isNow, partName, renewed, routineRecord, routinesFor, shownRoutines, SHOW_ROUTINES, type Routine, type RoutineTurn } from './routines';
 import { RoutineSheet } from './RoutineSheet';
 import { Sheet } from './Sheet';
 import { goalFor, rewardOwed, type Goal } from './stars';
@@ -53,7 +53,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const [undo, setUndo] = useTemporary<{ label: string; back: () => Promise<void>; of?: string } | null>(null, UNDO_MS);
 
   const chores = (items ?? []).map((c) => readChore(c, people));
-  const routines = routineList.items ?? [];
+  const routines = shownRoutines(routineList.items) ?? [];
   const log = new Map(records?.map((r) => [r.id, r]));
   const present = people.filter((p) => !p.removed);
   const groups = present.filter((p) => isFor([p.id], only)).sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
@@ -138,7 +138,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const routine = isRoutine ? editing.routine : null;
   const { chore = null, turn } = editing && 'chore' in editing ? editing : {};
   const isNew = editing !== null && !routine && !chore;
-  const what = (
+  const what = SHOW_ROUTINES && (
     <div className="group segmented" role="group" aria-label="What to add">
       <button aria-pressed={!isRoutine} onClick={() => setEditing({ chore: null })}>Chore</button>
       <button aria-pressed={isRoutine} onClick={() => setEditing({ routine: null })}>Routine</button>

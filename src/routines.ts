@@ -2,6 +2,13 @@ import { isOnDay, PARTS, partNow, type ChoreRecord, type HasSchool } from './cho
 import type { Day } from './dates';
 import type { Person } from './lists';
 
+/** Routines are hidden, not removed (owner, 2026-12-31): the parents use the wall, and nobody needs a reminder of a routine. The data stays.
+ * The demo shows them with `&routines`, so that their tests still run. */
+export const SHOW_ROUTINES = typeof location !== 'undefined' && import.meta.env.DEV && new URLSearchParams(location.search).has('routines');
+const NO_ROUTINES: Routine[] = [];
+/** The routines that the screens can use: none while they are hidden. */
+export const shownRoutines = (routines: Routine[] | undefined) => (SHOW_ROUTINES ? routines : routines && NO_ROUTINES);
+
 export interface Step {
   id: string;
   text: string;

@@ -6,7 +6,7 @@ const step = (app: App, name: string) => alex(app).getByRole('checkbox', { name,
 const press = (app: App, name: string) => app.sheet().getByRole('button', { name, exact: true }).click();
 const row = (app: App, name: RegExp) => alex(app).getByRole('button', { name });
 const start = async (app: App) => {
-  await app.open();
+  await app.open('&routines');
   await app.openList('Tasks');
 };
 const at = async (app: App, time: string) => {
@@ -223,7 +223,7 @@ test('the next day starts clean, and steps work with no connection', async ({ ap
 });
 
 test('everyone stands in one row on the wall, which scrolls only when it is full, and in one column on a phone', async ({ app, page }) => {
-  await app.open();
+  await app.open('&routines');
   const go = (name: string) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
   const add = async (names: string[]) => {
     await go('Calendar');

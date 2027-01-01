@@ -135,3 +135,20 @@ test('Undo is in sight without a scroll', async ({ app }) => {
     return [0.5, 0.95].every((part) => document.elementFromPoint(left + width / 2, top + height * part) === el);
   })).toBe(true);
 });
+
+// The demo has routines. They show only with &routines.
+test('routines are hidden: in Tasks, in "All tasks", in the form and in the count of today', async ({ app, page }) => {
+  await app.open();
+  await expect(page.getByRole('button', { name: '6 tasks left today' })).toBeVisible();
+  await app.openList('Tasks');
+  const tasks = page.getByRole('region', { name: 'Tasks' });
+  await expect(tasks.getByText('Set the table').first()).toBeVisible();
+  await expect(tasks.locator('.routine')).toHaveCount(0);
+  await expect(tasks.getByText('Make the bed')).toHaveCount(0);
+  await tasks.getByRole('button', { name: 'All tasks' }).click();
+  await expect(app.sheet().getByText('Set the table')).toBeVisible();
+  await expect(app.sheet().getByText(/routine/i)).toHaveCount(0);
+  await app.sheet().getByRole('button', { name: 'Close' }).click();
+  await tasks.getByRole('button', { name: '+ Add task' }).click();
+  await expect(app.sheet().getByRole('button', { name: 'Routine', exact: true })).toHaveCount(0);
+});
