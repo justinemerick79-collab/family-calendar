@@ -1,4 +1,4 @@
-import { Activity, useContext, useEffect, useState } from 'react';
+import { Activity, useContext, useEffect, useRef, useState } from 'react';
 import { countText, nextText, untilText } from './choreTime';
 import { ChoreTimeContext } from './useChoreTime';
 import { useStarBook } from './useStarBook';
@@ -19,6 +19,8 @@ import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
 import { useNow } from './useNow';
 import { useTemporary } from './useTemporary';
+import { correction } from './report';
+import { WeekReport } from './WeekReport';
 import { SchoolContext } from './useSchools';
 
 const UNDO_MS = 5000;
@@ -50,6 +52,9 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const [asking, setAsking] = useState<Turn | null>(null);
   const [starsOf, setStarsOf] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  // A one-time task that was marked a day late has a mark already. A correction in the report replaces it, and Undo there gives it back.
+  const lateMarks = useRef(new Map<string, ChoreRecord>());
   // A finished group that someone opened closes by itself, because the wall has no one to tidy it.
   const [opened, setOpened] = useTemporary<{ key: string; ms: number } | null>(null, (group) => group?.ms ?? 0);
   // Whose check was the last one. Their group waits a moment before it folds, so that a wrong tap is easy to take back.
@@ -209,6 +214,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
       <div className="row">
         <button className="primary" onClick={() => setEditing({ chore: null })}>+ Add task</button>
         {chores.length + routines.length > 0 && <button onClick={() => setShowAll(true)}>All tasks</button>}
+        {children.length > 0 && <button onClick={() => setShowReport(true)}>Week report</button>}
       </div>
       {problem && <p className="banner" role="alert">{problem}</p>}
       {loaded && !board && hasTimeChores && !isChoreDay(today) && <p className="quiet">{nextText(times, now)}</p>}
@@ -252,6 +258,26 @@ export function ChoreList({ backend }: { backend: Backend }) {
           onChore={(chore) => setEditing({ chore })}
           onRoutine={(routine) => setEditing({ routine })}
           onClear={(ids) => run(backend.removeItems('chores', ids))}
+        />
+      )}
+      {showReport && records && (
+        <WeekReport
+          backend={backend}
+          chores={chores}
+          log={log}
+          today={today}
+          onCorrect={(chore, person, day) => {
+            const record = correction(chore, person, day);
+            const late = log.get(record.id);
+            if (late) lateMarks.current.set(record.id, late);
+            run(backend.saveRecord(record, chore.when === 'once'));
+          }}
+          onUndo={(chore, person, day) => {
+            const id = recordId(chore, person, day);
+            const late = lateMarks.current.get(id);
+            run(late ? backend.saveRecord(late, true) : backend.removeRecord({ id, choreId: chore.id, person }, chore.when === 'once'));
+          }}
+          onClose={() => setShowReport(false)}
         />
       )}
       {/* A new task has both forms, one of them hidden, so that a change of mind loses no words. */}

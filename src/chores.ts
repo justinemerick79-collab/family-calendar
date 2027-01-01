@@ -47,6 +47,8 @@ export interface ChoreRecord {
   checked?: Record<string, true>;
   /** As they were at the check, so changing a chore later changes nothing that was earned. Missing before 2026-12-22. */
   stars?: number;
+  /** A parent marked it afterwards in the week report, for a chore day that was over. */
+  corrected?: true;
   text: string;
   at: number;
 }

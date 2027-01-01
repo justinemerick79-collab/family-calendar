@@ -60,6 +60,8 @@ let notify: ((c: typeof categories) => void) | undefined;
 
 // On from 8:00 to 8:45, which is the first hour of the tests.
 if (asked('choretime')) put('choretime', 'Chore time', addDays(today, -7), '08:00', '08:45', { list: 'chores', repeat: { unit: 'daily', every: 1 } });
+// For the week report: chore times on Monday, Wednesday and Saturday of last week, and on Monday and Saturday of this week.
+if (asked('report')) [-7, -5, -2, 0, 5].forEach((n) => put(`chores${n}`, 'Chore time', addDays(choreWeek(today), n), '17:00', '17:45', { list: 'chores' }));
 if (asked('coming')) {
   const yearly = { repeat: { unit: 'yearly', every: 1 }, colorId: '3', birthday: 'yes', remind: 14 } as const;
   put('riley', "Riley's birthday", addDays(today, 8), null, addDays(today, 9), { ...yearly, birthday: 2019 });
@@ -111,9 +113,9 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'c4', text: 'Set the table', people: ['alex', 'sam'], when: 'days', days: EVERY_DAY, part: 'evening', from: week, createdAt: 4 },
     { id: 'c5', text: 'Return the library books', people: ['alex'], when: 'once', date: addDays(today, -1), stars: 2, createdAt: 5 },
     // Only on a day with a chore time: see &choretime.
-    { id: 'c6', text: 'Empty the dishwasher', people: ['alex'], when: 'time', days: [], part: 'any', from: week, createdAt: 6 },
-    { id: 'c7', text: 'Tidy your room', people: ['alex'], when: 'time', days: [], part: 'any', stars: 2, from: week, createdAt: 7 },
-    { id: 'c8', text: 'Vacuum the living room', people: ['sam'], when: 'time', days: [], part: 'any', from: week, createdAt: 8 },
+    { id: 'c6', text: 'Empty the dishwasher', people: ['alex'], when: 'time', days: [], part: 'any', from: addDays(week, -14), createdAt: 6 },
+    { id: 'c7', text: 'Tidy your room', people: ['alex'], when: 'time', days: [], part: 'any', stars: 2, from: addDays(week, -14), createdAt: 7 },
+    { id: 'c8', text: 'Vacuum the living room', people: ['sam'], when: 'time', days: [], part: 'any', from: addDays(week, -14), createdAt: 8 },
   ],
   routines: [
     { id: 'r1', ...(hasSchools ? { people: ['alex', 'sam'], days: SCHOOL_DAYS } : { people: ['alex'], days: EVERY_DAY }), part: 'morning', stars: 1, createdAt: 1, steps: steps('Make the bed', 'Get dressed', 'Eat breakfast', 'Brush teeth', 'Pack the backpack') },
@@ -170,6 +172,11 @@ const announce = (name: ListName) => watchers.forEach((w) => w.name === name && 
 const earlier = (id: string, choreId: string, day: Day, text: string, state: ChoreRecord['state'] = 'done'): ChoreRecord =>
   ({ id, choreId, person: 'alex', by: ['alex'], due: day, doneOn: day, state, stars: 1, text, at: toDate(day).getTime() });
 let log = [-2, -1].map((n) => addDays(today, n)).map((day) => earlier(`c1_alex_${day}`, 'c1', day, 'Feed the cat'));
+// All chores of last week are done. On Monday of this week "Tidy your room" was missed.
+if (asked('report')) {
+  const on = (n: number, id: string, text: string, stars: number) => ({ ...earlier(`${id}_alex_${addDays(choreWeek(today), n)}`, id, addDays(choreWeek(today), n), text), stars });
+  log.push(...[-7, -5, -2, 0].map((n) => on(n, 'c6', 'Empty the dishwasher', 1)), ...[-7, -5, -2].map((n) => on(n, 'c7', 'Tidy your room', 2)));
+}
 log.push(earlier('bonus1', '', addDays(today, -1), 'Helped a friend', 'bonus'));
 if (asked('kids')) log.push({ ...earlier('bonus2', '', today, 'Good manners', 'bonus'), person: 'kim', by: ['kim'], stars: 6 }, { ...earlier('bonus3', '', today, 'Set the table', 'bonus'), person: 'lee', by: ['lee'], stars: 2 });
 log.push({ ...routineRecord(lists.routines[0]!, 'alex', today), at: 0, checked: { s1: true, s2: true } });

@@ -556,6 +556,18 @@ button.routine-title[aria-expanded='false'] small { margin-left: auto; }
 .stepper { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
 .stepper output { min-width: 2.5em; text-align: center; font-size: 1.3rem; font-weight: 700; }
 .overdue { color: var(--danger); font-weight: 750; }
+/* The week report: a child, then one line for each chore day. */
+.report-week { color: var(--quiet); font-weight: 600; }
+.chore-group.report h3 small { text-align: right; font-size: 1rem; }
+.report-day { margin-top: calc(1.5 * var(--u)); }
+.report-day p { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space); font-size: 1.12rem; font-weight: 600; }
+.report-day p small { margin-left: 0.6em; color: var(--quiet); font-weight: 500; }
+.report-day p b { font-weight: 700; white-space: nowrap; }
+.report-day li { display: flex; justify-content: space-between; align-items: center; gap: var(--space); min-height: var(--touch); padding: 0.3rem calc(1.5 * var(--u)) 0.3rem calc(2 * var(--u)); }
+.report-day li span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
+.report-day li small { display: block; color: var(--quiet); }
+.report-day li small.overdue { color: var(--danger); }
+.report-day li button { flex: none; background: var(--mid); }
 .undo { position: sticky; bottom: 0; display: flex; align-items: center; gap: 1rem; padding: var(--u) var(--u) var(--u) calc(2.5 * var(--u)); border-radius: var(--round-group); background: var(--pick); color: var(--on-pick); font-weight: 650; }
 .undo.over { position: fixed; bottom: calc(var(--gap) * 2); left: 50%; transform: translateX(-50%); }
 .undo button { margin-left: auto; background: var(--panel); color: var(--text); }
