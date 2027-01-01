@@ -8,7 +8,8 @@ export interface Chore {
   text: string;
   /** Empty = anyone. */
   people: string[];
-  when: 'once' | 'days' | 'week';
+  /** 'time' = at chore time: on each day with a chore time on the calendar, and on no other day (owner, 2026-12-31). */
+  when: 'once' | 'days' | 'week' | 'time';
   /** For 'once'. Null = no date. */
   date: Day | null;
   /** For 'days': 0 is Sunday. */
@@ -57,6 +58,8 @@ export const SCHOOL_DAYS = [1, 2, 3, 4, 5];
 export const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((n) => b.includes(n));
 
 export type HasSchool = (person: string, day: Day) => boolean;
+/** Does the calendar have a chore time on this day? The app knows this for the days that it has loaded. */
+export type IsChoreDay = (day: Day) => boolean;
 /** `isStarted` = something is saved for this day. It stays when a parent adds "no school" later. */
 export const isOnDay = (days: number[], person: string, day: Day, hasSchool: HasSchool, isStarted: boolean) =>
   days.includes(toDate(day).getDay()) && (isStarted || !sameDays(days, SCHOOL_DAYS) || hasSchool(person, day));
@@ -108,11 +111,17 @@ export const isOff = (person: string, day: Day, log: Map<string, ChoreRecord>) =
 export interface Turn { chore: Chore; person: string; due: Day | null; done: boolean; late: boolean; by: string[] }
 
 /** What this person sees for this chore today, or null. */
-export function turnFor(chore: Chore, person: string, today: Day, log: Map<string, ChoreRecord>, hasSchool: HasSchool = () => true): Turn | null {
+export function turnFor(chore: Chore, person: string, today: Day, log: Map<string, ChoreRecord>, hasSchool: HasSchool = () => true, isChoreDay: IsChoreDay = () => false): Turn | null {
   const turn = (due: Day | null, done: boolean): Turn => ({
     chore, person, due, done, late: chore.when !== 'week' && due !== null && due < today,
     by: log.get(recordId(chore, person, due))?.by ?? [],
   });
+  // A chore that was not done on its chore day is missed, and never late: the next chore day starts clean.
+  if (chore.when === 'time') {
+    if (!isChoreDay(today) || isOff(person, today, log)) return null;
+    const state = log.get(recordId(chore, person, today))?.state;
+    return state === 'skipped' ? null : turn(today, state === 'done');
+  }
   if (chore.when === 'once') {
     const finished = chore.finishedBy[person];
     if (finished) return finished === today ? turn(chore.date, true) : null;
@@ -137,6 +146,9 @@ function lastDate(chore: Chore, today: Day, isOn: (day: Day) => boolean): Day | 
 }
 
 /** Its place in PARTS. */
+/** On the chore board: a chore for chore time, and a one-time task with the date of today. All others are for the day, with no time. */
+export const isForChoreTime = (turn: Turn, today: Day) => turn.chore.when === 'time' || (turn.chore.when === 'once' && turn.chore.date === today);
+
 export const partNow = (now: Date) => (now.getHours() < 12 ? 1 : now.getHours() < 17 ? 2 : 3);
 export const isLater = (turn: Turn, now: Date) =>
   !turn.late && PARTS.findIndex(([part]) => part === turn.chore.part) > partNow(now);

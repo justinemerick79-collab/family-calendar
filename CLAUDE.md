@@ -156,6 +156,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   kind in the form. Only a new event gets the field, and a save never removes it. The chores are **never** in the event: the rules are in `src/choreTime.ts` (pure), the state in `src/useChoreTime.ts`.
   While one is on and a chore is open, the wall shows Tasks after a minute with no touch, and goes back there in place of the calendar (`toTasks` in `src/FamilyCalendar.tsx`). Phones never move.
   In that time all chores of the day are open to mark, with no "Later today". It is the first "line with a list": one line with an icon that opens the list (`has-list`).
+- Chores at chore time (owner, 2026-12-31): a chore with `when: 'time'` is due on each day that has a chore time on the calendar, and on no other day. It is **never late**: a missed one
+  is gone the next day. `turnFor` gets `isChoreDay` from `useChoreTime`, which knows only the 7 days that Today loads. While a chore time is on, Tasks is the chore board (`.chore-board` in `src/ChoreList.tsx`):
+  a column for each person with such a chore or a one-time task of today (`isForChoreTime`), adults too. The counts of a chore time count only the board. The tasks for each day wait under "Also today".
+  "+ Add" in a column makes a one-time task for today. On a chore day outside the time, these chores are in the normal list under their own title.
 - On the screen, "tasks" are routines and chores together (owner, 2026-12-27). In the code the list is still `chores`.
 - **Routines are hidden, not removed** (owner, 2026-12-31): `SHOW_ROUTINES` in `src/routines.ts`. The screens get their routines through `shownRoutines`, which gives none. The data stays, and the stars that a routine gave stay.
   The demo shows them with `&routines`, so their tests still run. The notes on routines below say how they work when they are on.

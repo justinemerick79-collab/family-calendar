@@ -105,6 +105,10 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'c3', text: 'Fix the gate latch', people: ['sam'], when: 'once', date: null, createdAt: 3 },
     { id: 'c4', text: 'Set the table', people: ['alex', 'sam'], when: 'days', days: EVERY_DAY, part: 'evening', from: week, createdAt: 4 },
     { id: 'c5', text: 'Return the library books', people: ['alex'], when: 'once', date: addDays(today, -1), stars: 2, createdAt: 5 },
+    // Only on a day with a chore time: see &choretime.
+    { id: 'c6', text: 'Empty the dishwasher', people: ['alex'], when: 'time', days: [], part: 'any', from: week, createdAt: 6 },
+    { id: 'c7', text: 'Tidy your room', people: ['alex'], when: 'time', days: [], part: 'any', stars: 2, from: week, createdAt: 7 },
+    { id: 'c8', text: 'Vacuum the living room', people: ['sam'], when: 'time', days: [], part: 'any', from: week, createdAt: 8 },
   ],
   routines: [
     { id: 'r1', ...(hasSchools ? { people: ['alex', 'sam'], days: SCHOOL_DAYS } : { people: ['alex'], days: EVERY_DAY }), part: 'morning', stars: 1, createdAt: 1, steps: steps('Make the bed', 'Get dressed', 'Eat breakfast', 'Brush teeth', 'Pack the backpack') },

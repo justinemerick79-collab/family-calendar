@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { CalEvent } from '../functions/src/types';
-import { choreTimeAt, countChores, countText, isChoreTime } from '../src/choreTime';
-import { EVERY_DAY, offRecord, readChore, recordId, type ChoreRecord, type StoredChore } from '../src/chores';
+import { choreDays, choreTimeAt, choreTimes, countChores, countText, isChoreTime } from '../src/choreTime';
+import { EVERY_DAY, offRecord, readChore, recordId, turnFor, type ChoreRecord, type StoredChore } from '../src/chores';
 import type { Person } from '../src/lists';
 import { routineRecord, type Routine } from '../src/routines';
 import { countTasks, tasksText } from '../src/tasks';
@@ -43,11 +43,31 @@ test('a chore time is on from its start to its end, and only an event with the m
   expect(isChoreTime(event({}))).toBe(false);
 });
 
-test('a chore time counts the chores of today and the late ones, with no routines', () => {
-  const counted = (records: ChoreRecord[]) => countChores(chores, people, new Map(records.map((r) => [r.id, r])), () => true, today);
-  expect(counted([])).toEqual({ done: 0, all: 4 });
-  expect(counted([done('table', 'sam'), done('cat', 'any')])).toEqual({ done: 2, all: 4 });
-  // A person who skips the day has no chores in it.
-  expect(counted([offRecord('alex', today)])).toEqual({ done: 0, all: 2 });
+test('a chore at chore time is due on a chore day only, is never late, and the board counts it with a one-time task of today', () => {
+  const forTime = [chore('dishes', { when: 'time', days: [], people: ['sam', 'alex'] }), chore('car', { when: 'once', date: today, people: ['alex'] }), ...chores];
+  const isChoreDay = (day: string): boolean => day === today;
+  const counted = (records: ChoreRecord[], on = isChoreDay) => countChores(forTime, people, new Map(records.map((r) => [r.id, r])), () => true, today, on);
+  const check = (id: string, who: string, state: ChoreRecord['state'] = 'done'): ChoreRecord => ({ ...offRecord(who, today), id: recordId(forTime.find((c) => c.id === id)!, who, today), state });
+  // Two people for the dishes, and the car. The tasks for each day are not on the board.
+  expect(counted([])).toEqual({ done: 0, all: 3 });
+  expect(counted([check('dishes', 'sam'), check('dishes', 'alex')])).toEqual({ done: 2, all: 3 });
+  expect(counted([check('dishes', 'sam', 'skipped')])).toEqual({ done: 0, all: 2 });
+  // A person who skips the day is not on the board.
+  expect(counted([offRecord('alex', today)])).toEqual({ done: 0, all: 1 });
+  // With no chore time on the calendar, only the one-time task is left.
+  expect(counted([], () => false)).toEqual({ done: 0, all: 1 });
+  // The day after a chore day that was missed: nothing is late.
+  expect(turnFor(forTime[0]!, 'sam', '2026-12-29', new Map(), () => true, isChoreDay)).toBeNull();
   expect([{ done: 3, all: 8 }, { done: 0, all: 0 }, null].map(countText)).toEqual(['3 of 8 done', '', '']);
+});
+
+test('the chore days come from the chore times on the calendar', () => {
+  const times = choreTimes([
+    event({ id: 'b', list: 'chores', start: '2026-12-30T15:00:00-08:00', end: '2026-12-30T17:00:00-08:00' }),
+    event({ id: 'no mark' }),
+    event({ id: 'all day', list: 'chores', allDay: true, start: '2026-12-29', end: '2026-12-30' }),
+    event({ id: 'a', list: 'chores' }),
+  ]);
+  expect(times.map((e) => e.id)).toEqual(['a', 'b']);
+  expect([...choreDays(times)]).toEqual(['2026-12-28', '2026-12-30']);
 });

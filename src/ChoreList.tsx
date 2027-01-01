@@ -1,10 +1,12 @@
 import { Activity, useContext, useState } from 'react';
+import { countText, nextText, untilText } from './choreTime';
+import { ChoreTimeContext } from './useChoreTime';
 import type { Backend } from './backend';
 import { AllTasks } from './AllTasks';
-import { ANYONE, checksOf, choreWeek, inOrder, isOff, offRecord, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
+import { ANYONE, checksOf, choreWeek, inOrder, isForChoreTime, isOff, offRecord, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
 import { ChoreGroup } from './ChoreGroup';
 import { ChoreSheet } from './ChoreSheet';
-import { addDays, toDay } from './dates';
+import { addDays, timeRange, toDay } from './dates';
 import { newItemId, type Person } from './lists';
 import { byAge, isFor, OnlyContext, PeopleContext, PeopleButtons } from './People';
 import { isNow, partName, renewed, routineRecord, routinesFor, shownRoutines, SHOW_ROUTINES, type Routine, type RoutineTurn } from './routines';
@@ -25,6 +27,7 @@ const OPEN_MS = 30_000;
 /** Long enough to do one step of a routine. */
 const ROUTINE_MS = 2 * 60_000;
 const NO_GOALS: Goal[] = [];
+const NO_ROUTINES: RoutineTurn[] = [];
 
 /** Routines and chores. On the screen both are "tasks". */
 export function ChoreList({ backend }: { backend: Backend }) {
@@ -33,6 +36,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const people = useContext(PeopleContext);
   const { only, show } = useContext(OnlyContext);
   const { hasSchool } = useContext(SchoolContext);
+  const { on, count, times, isChoreDay } = useContext(ChoreTimeContext);
   const { items, error, run } = useList(backend, 'chores');
   const routineList = useList(backend, 'routines');
   const goalList = useList(backend, 'goals');
@@ -58,7 +62,7 @@ export function ChoreList({ backend }: { backend: Backend }) {
   const present = people.filter((p) => !p.removed);
   const groups = present.filter((p) => isFor([p.id], only)).sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
   const turnsOf = (person: string) =>
-    chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log, hasSchool) ?? []).sort(inOrder(now));
+    chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log, hasSchool, isChoreDay) ?? []).sort(inOrder(now));
   const off = present.filter((p) => isOff(p.id, today, log)).map((p) => p.id);
   const setOff = (ids: string[]) => {
     ids.filter((id) => !off.includes(id)).forEach((id) => run(backend.saveRecord(offRecord(id, today), false)));
@@ -132,8 +136,50 @@ export function ChoreList({ backend }: { backend: Backend }) {
     saved(fields.people);
   };
 
-  const problem = error || logError || goalList.error || routineList.error;
   const loaded = items && records && goalList.items && routineList.items;
+  const isBoard = (turn: Turn) => isForChoreTime(turn, today);
+  const hasTimeChores = chores.some((c) => c.when === 'time');
+  const timeToday = times.find((e) => toDay(new Date(e.start)) === today);
+  // While a chore time is on, Tasks is the chore board: a column for each person with chores, adults too. The tasks for each day wait under it.
+  const onBoard = shown.filter((g) => g.turns.some(isBoard) && !(g.person && off.includes(g.person.id)));
+  const board = on && loaded && onBoard.length > 0 ? onBoard : null;
+  const rest = shown.filter((g) => g.turns.some((t) => !isBoard(t)) || g.theirs.length > 0 || (g.person && off.includes(g.person.id)));
+  const [showRest, setShowRest] = useState(false);
+  /** The extra chore of one day: a one-time task for today. */
+  const addExtra = (person: Person | null, text: string) =>
+    run(backend.addItem('chores', { id: newItemId(), createdAt: Date.now(), text, people: person ? [person.id] : [], when: 'once', part: 'any', stars: 1, date: today, days: [], from: today, finishedBy: {} }));
+  const group = ({ person, turns: all, theirs }: (typeof shown)[number], turns: Turn[], extra?: { onAdd: (text: string) => void }) => {
+    const key = person?.id ?? ANYONE;
+    const due = [...all, ...theirs.filter((t) => isNow(t, now)).flatMap((t) => t.steps)];
+    // A column of the board stays open when it is done: everyone must see it.
+    const canFold = !extra && due.length > 0 && due.every((t) => t.done) && settling?.key !== key && !(undo && (undo.of ?? key) === key);
+    return (
+      <ChoreGroup
+        key={key}
+        person={person}
+        turns={turns}
+        routines={extra ? NO_ROUTINES : theirs}
+        hasRoutines={routines.length > 0}
+        now={now}
+        hasTitle={present.length > 0}
+        hasStars={hasStars(person)}
+        board={extra}
+        timeTitle={timeToday ? `Chore time, ${timeRange(timeToday)}` : 'Chore time'}
+        fold={!canFold ? 'never' : opened?.key === key ? 'open' : 'closed'}
+        onFold={(closed) => setOpened(closed ? null : { key, ms: theirs.some((t) => !t.full) ? ROUTINE_MS : OPEN_MS })}
+        onTap={tap}
+        onEdit={(turn) => setEditing({ chore: turn.chore, turn })}
+        onCheck={check}
+        onComplete={complete}
+        onOpen={() => holdOpen(key)}
+        onBack={!extra && off.includes(key) ? () => setOff(off.filter((id) => id !== key)) : undefined}
+      >
+        {!extra && person?.kind === 'child' && records && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
+      </ChoreGroup>
+    );
+  };
+
+  const problem = error || logError || goalList.error || routineList.error;
   const isRoutine = editing !== null && 'routine' in editing;
   const routine = isRoutine ? editing.routine : null;
   const { chore = null, turn } = editing && 'chore' in editing ? editing : {};
@@ -164,33 +210,15 @@ export function ChoreList({ backend }: { backend: Backend }) {
           </div>
         );
       })}
-      <div className="chore-groups">{loaded && shown.map(({ person, turns, theirs }) => {
-        const key = person?.id ?? ANYONE;
-        const due = [...turns, ...theirs.filter((t) => isNow(t, now)).flatMap((t) => t.steps)];
-        const canFold = due.length > 0 && due.every((t) => t.done) && settling?.key !== key && !(undo && (undo.of ?? key) === key);
-        return (
-          <ChoreGroup
-            key={key}
-            person={person}
-            turns={turns}
-            routines={theirs}
-            hasRoutines={routines.length > 0}
-            now={now}
-            hasTitle={present.length > 0}
-            hasStars={hasStars(person)}
-            fold={!canFold ? 'never' : opened?.key === key ? 'open' : 'closed'}
-            onFold={(closed) => setOpened(closed ? null : { key, ms: theirs.some((t) => !t.full) ? ROUTINE_MS : OPEN_MS })}
-            onTap={tap}
-            onEdit={(turn) => setEditing({ chore: turn.chore, turn })}
-            onCheck={check}
-            onComplete={complete}
-            onOpen={() => holdOpen(key)}
-            onBack={off.includes(key) ? () => setOff(off.filter((id) => id !== key)) : undefined}
-          >
-            {person?.kind === 'child' && <StarRow child={person} records={records} goals={goals} today={today} onOpen={() => setStarsOf(person.id)} />}
-          </ChoreGroup>
-        );
-      })}</div>
+      {loaded && !board && hasTimeChores && !isChoreDay(today) && <p className="quiet">{nextText(times, now)}</p>}
+      {board && (
+        <>
+          <p className="time-head"><b>{untilText(on!)}</b>{countText(count) && <span>{countText(count)}</span>}</p>
+          <div className="chore-groups chore-board">{board.map((g) => group(g, g.turns.filter(isBoard), { onAdd: (text) => addExtra(g.person, text) }))}</div>
+          {rest.length > 0 && <button className="also" aria-expanded={showRest} onClick={() => setShowRest(!showRest)}>Also today ({rest.flatMap((g) => g.turns).filter((t) => !isBoard(t) && !t.done).length})<small aria-hidden="true">{showRest ? '▲' : '▼'}</small></button>}
+        </>
+      )}
+      {loaded && (!board || showRest) && <div className="chore-groups">{(board ? rest : shown).map((g) => group(g, board ? g.turns.filter((t) => !isBoard(t)) : g.turns))}</div>}
       {loaded && (shown.length === 0 || chores.length + routines.length === 0) && <p className="quiet">{chores.length + routines.length ? 'No tasks today.' : 'No tasks yet.'}</p>}
       {undo && <div className="undo" role="status">{undo.label} <button onClick={() => { run(undo.back()); setUndo(null); }}>Undo</button></div>}
 

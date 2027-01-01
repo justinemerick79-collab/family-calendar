@@ -1,4 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react';
+import { nextText } from './choreTime';
+import { ChoreTimeContext } from './useChoreTime';
 import { EVERY_DAY, PARTS, sameDays, SCHOOL_DAYS, type Chore, type StoredChore } from './chores';
 import { format, type Day } from './dates';
 import { DayButtons, daysText, SchoolDaysNote } from './Days';
@@ -7,8 +9,9 @@ import { PeopleContext, Who } from './People';
 import { DateField } from './Pickers';
 import { Sheet } from './Sheet';
 
-const WHEN: [Chore['when'], string][] = [['once', 'One time'], ['days', 'On days'], ['week', 'Any time this week']];
+const WHEN: [Chore['when'], string][] = [['time', 'At chore time'], ['once', 'One time'], ['days', 'On days'], ['week', 'Any time this week']];
 export function scheduleOf({ when, date, days, part }: Chore): string {
+  if (when === 'time') return 'At chore time';
   const on = when === 'week' ? 'Any time this week'
     : when === 'once' ? (date ? format(date, { weekday: 'short', month: 'short', day: 'numeric' }) : 'No date')
     : daysText(days);
@@ -31,6 +34,7 @@ export function ChoreSheet({ chore, what, today, isOld, onClose, onSave, onRemov
   const [part, setPart] = useState<Chore['part']>(chore?.part ?? 'any');
   const [stars, setStars] = useState(chore?.stars ?? 1);
   useUnsaved([text, people, when, date, days, part, stars]);
+  const { times } = useContext(ChoreTimeContext);
   // Only children have stars, and a child can take a chore for anyone.
   const children = useContext(PeopleContext).filter((p) => p.kind === 'child' && !p.removed);
   const givesStars = children.some((p) => people.length === 0 || people.includes(p.id));
@@ -38,7 +42,7 @@ export function ChoreSheet({ chore, what, today, isOld, onClose, onSave, onRemov
   const save = () => {
     const moved = !chore || when !== chore.when || (when === 'once' && date !== chore.date) || (when === 'days' && !sameDays(days, chore.days));
     onSave({
-      text: text.trim(), people, when, part, stars, date: when === 'once' ? date : null, days: when === 'days' ? days : [],
+      text: text.trim(), people, when, part: when === 'time' ? 'any' : part, stars, date: when === 'once' ? date : null, days: when === 'days' ? days : [],
       // New days start today: nothing was missed before. Otherwise leave the checks alone, because another device can add one now.
       ...(moved ? { from: today, finishedBy: {} } : isOld && { from: chore.from, finishedBy: chore.finishedBy }),
     });
@@ -52,6 +56,7 @@ export function ChoreSheet({ chore, what, today, isOld, onClose, onSave, onRemov
         <div className="options">
           {WHEN.map(([value, label]) => <button key={value} aria-pressed={when === value} onClick={() => setWhen(value)}>{label}</button>)}
         </div>
+        {when === 'time' && <p className="quiet">{nextText(times, new Date())}</p>}
         {when === 'once' && (
           <div className="when-row">
             {date && <DateField label="Date" value={date} onChange={setDate} />}
@@ -67,11 +72,13 @@ export function ChoreSheet({ chore, what, today, isOld, onClose, onSave, onRemov
         )}
         {when === 'days' && sameDays(days, SCHOOL_DAYS) && <SchoolDaysNote people={people} />}
       </div>
-      <div className="field" role="group" aria-label="Part of the day">Part of the day
-        <div className="options">
-          {PARTS.map(([value, label]) => <button key={value} aria-pressed={part === value} onClick={() => setPart(value)}>{label}</button>)}
+      {when !== 'time' && (
+        <div className="field" role="group" aria-label="Part of the day">Part of the day
+          <div className="options">
+            {PARTS.map(([value, label]) => <button key={value} aria-pressed={part === value} onClick={() => setPart(value)}>{label}</button>)}
+          </div>
         </div>
-      </div>
+      )}
       {givesStars && (
         <div className="field" role="group" aria-label="Stars">Stars
           <div className="options">

@@ -89,10 +89,11 @@ function TasksLine({ backend, today, onOpen }: { backend: Backend; today: Day; o
   const people = useContext(PeopleContext);
   const { only } = useContext(OnlyContext);
   const { hasSchool } = useContext(SchoolContext);
+  const { isChoreDay } = useContext(ChoreTimeContext);
   const { items: chores } = useList(backend, 'chores');
   const routines = shownRoutines(useList(backend, 'routines').items);
   const { records } = useChoreLog(backend, today);
   if (!chores || !routines || !records) return null;
-  const text = tasksText(countTasks({ chores: chores.map((c) => readChore(c, people)), routines, people, log: new Map(records.map((r) => [r.id, r])), hasSchool }, only, today));
+  const text = tasksText(countTasks({ chores: chores.map((c) => readChore(c, people)), routines, people, log: new Map(records.map((r) => [r.id, r])), hasSchool, isChoreDay }, only, today));
   return text && <button className="tasks-line" onClick={onOpen}><ChoresIcon />{text}</button>;
 }

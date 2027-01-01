@@ -1,4 +1,4 @@
-import { useContext, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChoreTimeContext } from './useChoreTime';
 import { ANYONE, isLater, PARTS, SCHOOL_DAYS, type Turn } from './chores';
 import { toDate, toDay } from './dates';
@@ -12,7 +12,7 @@ import { SchoolContext } from './useSchools';
 const PARTS_OF_DAY: Routine['part'][] = ['morning', 'afternoon', 'evening'];
 
 /** The routines and chores of one person, or the chores for anyone. `children` is the row with the stars. */
-export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle, hasStars, fold, onFold, onTap, onEdit, onCheck, onComplete, onOpen, onBack, children }: {
+export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle, hasStars, fold, board, timeTitle, onFold, onTap, onEdit, onCheck, onComplete, onOpen, onBack, children }: {
   person: Person | null; turns: Turn[]; routines: RoutineTurn[]; now: Date;
   /** True if the family has routines. Then the chores have a title too. */
   hasRoutines: boolean;
@@ -20,6 +20,10 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   hasTitle: boolean;
   hasStars: boolean;
   fold: 'never' | 'open' | 'closed'; onFold: (closed: boolean) => void;
+  /** Set on the chore board: the column has only chores, and a line to add one for today. */
+  board?: { onAdd: (text: string) => void };
+  /** The title over the chores for chore time, before and after it. */
+  timeTitle: string;
   onTap: (turn: Turn) => void; onEdit: (turn: Turn) => void;
   onCheck: (turn: RoutineTurn, step: string, done: boolean) => void; onComplete: (turns: RoutineTurn[]) => void; onOpen: () => void;
   /** Set while this person skips today: then only the name shows. */
@@ -47,8 +51,10 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
   const done = due.filter((t) => t.done).length;
   // In a chore time, all chores of the day are done together, also those for a later part of it.
   const together = useContext(ChoreTimeContext).on !== null;
-  const current = turns.filter((t) => together || !isLater(t, now));
-  const later = turns.filter((t) => !together && isLater(t, now));
+  const forTime = board ? [] : turns.filter((t) => t.chore.when === 'time');
+  const others = turns.filter((t) => !forTime.includes(t));
+  const current = others.filter((t) => together || !isLater(t, now));
+  const later = others.filter((t) => !together && isLater(t, now));
   const rows = (list: Turn[]) => <ul>{list.map((t) => <Row key={t.chore.id} turn={t} stars={hasStars ? t.chore.stars : 1} onTap={() => onTap(t)} onEdit={() => onEdit(t)} />)}</ul>;
   return (
     <div className="chore-group" role="group" aria-label={name} style={style}>
@@ -58,7 +64,7 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
           {fold === 'never' ? (
             <>
               <span>{name}</span>{' '}
-              {due.length ? <small className="meter" style={{ '--done': `${(100 * done) / due.length}%` } as CSSProperties}>{done} of {due.length}</small> : <small>{routines.length ? 'Nothing due now' : isDayOff ? 'No school today' : 'No tasks today'}</small>}
+              {due.length ? <small className="meter" style={{ '--done': `${(100 * done) / due.length}%` } as CSSProperties}>{board && done === due.length ? 'All done' : `${done} of ${due.length}`}</small> : <small>{routines.length ? 'Nothing due now' : isDayOff ? 'No school today' : 'No tasks today'}</small>}
             </>
           ) : (
             <button aria-expanded={fold === 'open'} onClick={() => onFold(fold === 'open')}>{name}: {routines.every((r) => r.full) ? 'all done' : 'done for now'}<small aria-hidden="true">{fold === 'open' ? '▲' : '▼'}</small></button>
@@ -73,11 +79,30 @@ export function ChoreGroup({ person, turns, routines, hasRoutines, now, hasTitle
             return these.length > 0 && <RoutineCard key={part} turns={these} now={now} onCheck={onCheck} onComplete={() => onComplete(these)} onOpen={onOpen} />;
           })}
           {hasRoutines && turns.length > 0 && <h4 className="title">Chores</h4>}
+          {forTime.length > 0 && <><h4>{timeTitle}</h4>{rows(forTime)}</>}
           {current.length > 0 && rows(current)}
           {later.length > 0 && <><h4>Later today</h4>{rows(later)}</>}
+          {board && <AddLine onAdd={board.onAdd} />}
         </>
       )}
     </div>
+  );
+}
+
+/** One more chore for this person, for today only. */
+function AddLine({ onAdd }: { onAdd: (text: string) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  if (text === null) return <button className="add-extra" onClick={() => setText('')}>+ Add</button>;
+  const add = () => {
+    if (text.trim()) onAdd(text.trim());
+    setText(null);
+  };
+  return (
+    <form className="add-row" onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <input autoFocus aria-label="Extra chore for today" placeholder="Extra chore for today" value={text} maxLength={200} enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
+      <button className="primary">Add</button>
+      <button type="button" onClick={() => setText(null)}>Cancel</button>
+    </form>
   );
 }
 
