@@ -8,6 +8,7 @@ import { NightSettings } from './NightSettings';
 import { FamilySettings, PeopleContext } from './People';
 import type { SpendFrom } from './stars';
 import { useStars } from './useStars';
+import { Help } from './Help';
 import { Sheet } from './Sheet';
 import type { LookChoice } from './theme';
 import { WeatherSettings } from './Weather';
@@ -100,9 +101,9 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
         {!isWall() && <StarSetting backend={backend} />}
         <div className="row">
           <button aria-pressed={isWall()} onClick={() => setWall(!isWall())}>{isWall() ? 'Stop using as the wall screen' : 'Use as the wall screen'}</button>
+          <Help about="The wall screen">The wall screen gets its own touch keyboard and larger date and time buttons.</Help>
           <button onClick={() => backend.signOut()}>Sign out</button>
         </div>
-        <p className="quiet">The wall screen gets its own touch keyboard and larger date and time buttons.</p>
       </section>
     </Sheet>
   );

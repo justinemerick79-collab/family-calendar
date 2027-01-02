@@ -3,7 +3,8 @@ import { expect, test, type App } from './app';
 
 // The demo has a checked recipe of 6 steps for Tacos, which is tonight. Its reader needs 1.5 seconds and never costs money.
 const button = (app: App, name: string | RegExp) => app.page.getByRole('button', { name, exact: true });
-const inSheet = (app: App, name: string) => app.sheet().last().getByRole('button', { name, exact: true });
+/** A button, or a row of a list by its title: the name of a row has its second line too. */
+const inSheet = (app: App, name: string) => app.sheet().last().getByRole('button', { name, exact: true }).or(app.sheet().last().locator('.title-line > :first-child').filter({ has: app.page.locator('b').getByText(name, { exact: true }) })).first();
 const tonight = (app: App) => app.page.locator('.sidebar .dinner-line').click();
 /** Opens tonight's recipe. Nothing more to tap. */
 const cook = async (app: App) => {
@@ -286,7 +287,7 @@ test('a new recipe from a link gets its name and its group from the reader, and 
   await expect(app.sheet().last().getByRole('list', { name: 'About this recipe' }).getByRole('listitem')).toHaveText(['Soups and salads', 'Serves 4', 'From example.com', 'Not checked']);
   await expect(steps(app)).toBeVisible();
   await inSheet(app, 'Close').click();
-  await expect(app.sheet().getByRole('region', { name: 'Soups and salads' }).getByRole('button')).toHaveText(['Chicken pho']);
+  await expect(app.sheet().getByRole('region', { name: 'Soups and salads' }).locator('.title-line b')).toHaveText(['Chicken pho']);
 });
 
 test('a recipe by hand needs no connection, shows at once, and can be planned', async ({ app, context }) => {
@@ -338,7 +339,7 @@ test('a large bank is in groups, the search reads names and ingredients, and a p
   await expect(bank.getByRole('heading', { level: 3 })).toHaveText(['Breakfast2', 'Mains3', 'Sides2', 'Soups and salads2', 'Baking and desserts1', 'Snacks and drinks1', 'Other2']);
   await bank.getByLabel('Search').fill('chick');
   // "Tomato soup" has chicken stock.
-  await expect(bank.locator('.options button')).toHaveText(['Tomato soup', 'Chicken and rice']);
+  await expect(bank.locator('.title-line b')).toHaveText(['Tomato soup', 'Chicken and rice']);
   await bank.getByLabel('Search').fill('zzz');
   await expect(bank.getByText('No recipe with these letters.')).toBeVisible();
   await bank.getByLabel('Search').fill('taco');
@@ -349,7 +350,7 @@ test('a large bank is in groups, the search reads names and ingredients, and a p
   await inSheet(app, 'Save').click();
   await inSheet(app, 'Close').click();
   await bank.getByLabel('Search').fill('');
-  await expect(bank.getByRole('region', { name: 'Mains' }).getByRole('button')).toHaveText(['Beef stew', 'Lasagna', 'Salmon and peas', 'Tacos']);
+  await expect(bank.getByRole('region', { name: 'Mains' }).locator('.title-line b')).toHaveText(['Beef stew', 'Lasagna', 'Salmon and peas', 'Tacos']);
 });
 
 test('with no connection a person can cook and tick, and cannot get a recipe', async ({ app, page, context }) => {

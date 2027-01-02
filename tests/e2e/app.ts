@@ -67,7 +67,7 @@ export const crowded = (part: Locator, isWall: boolean) => part.evaluate((body, 
     const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
     const space = Math.max(q.left - p.right, p.left - q.right, q.top - p.bottom, p.top - q.bottom);
     // Two lines of one list, the halves of a switch, and a field with its own button stand together on purpose.
-    const joined = ['.rows', '.segmented', '.add-item'].some((one) => a.closest(one) && a.closest(one) === b.closest(one));
+    const joined = ['.rows', '.title-rows', '.segmented', '.add-item'].some((one) => a.closest(one) && a.closest(one) === b.closest(one));
     return space > apart! || a.contains(b) || joined ? [] : [`${nameOf(a)} | ${nameOf(b)}: ${space}`];
   }));
   // Words that do not fit go over the edge of their button.

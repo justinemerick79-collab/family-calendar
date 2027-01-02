@@ -3,13 +3,15 @@ import { freeName, MAX_PASTE, RECIPE_GROUPS, type RecipeGroup } from '../functio
 import type { Backend } from './backend';
 import type { Day } from './dates';
 import { FIXED_CHOICES, nameFromLink, readLink, sameName, siteOf, type Meal } from './dinners';
+import { Help } from './Help';
 import { IdeasSheet } from './Ideas';
 import { useUnsaved } from './left';
 import { RecipeSheet } from './Recipe';
-import { fromLines, grouped, groupName, groupOf, inBank, search, SEARCH_FROM } from './recipes';
+import { fromLines, grouped, groupName, groupOf, inBank, search, SEARCH_FROM, servesText } from './recipes';
 import { RecipeView } from './RecipeView';
 import { Sheet } from './Sheet';
 import { StarterSheet } from './Starters';
+import { TitleRows } from './TitleRows';
 import type { Dinners } from './useDinners';
 import { useOnline } from './useOnline';
 import type { Recipes } from './useRecipes';
@@ -65,10 +67,13 @@ export function RecipeBank({ backend, plan, recipes, today, openId, onOpen, onTi
   const found = search(kept, (id) => recipes.recipeOf(id)?.ingredients.map((i) => i.line) ?? [], typed);
   // The saved one, so that a new name or link is used at once. Also one that is not in the list yet: its reading has just started.
   const open = plan.meals.find((m) => m.id === openId);
-  const rows = (meals: Meal[]) => (
-    <div className="options">
-      {meals.map((m) => <button key={m.id} onClick={() => onOpen(m.id)}>{m.name}{m.removed ? ' (removed)' : recipes.statusOf(m.id) && <small> {recipes.statusOf(m.id)}</small>}</button>)}
-    </div>
+  const rows = (meals: Meal[], label: string) => (
+    <TitleRows kind="open" label={label} onTap={onOpen} rows={meals.map((m) => ({
+      id: m.id,
+      name: m.name,
+      food: groupOf(m),
+      line: [servesText(recipes.recipeOf(m.id)?.servings), m.removed ? 'Removed' : recipes.statusOf(m.id) || (m.made === 'new' && 'Not cooked yet')].filter(Boolean).join(' · '),
+    }))} />
   );
   return (
     <Sheet title="Recipes" onClose={onClose} action={!isWall() && <button className="primary" onClick={() => setAdding(true)}>+ Add recipe</button>}>
@@ -79,10 +84,10 @@ export function RecipeBank({ backend, plan, recipes, today, openId, onOpen, onTi
       {grouped(found).map(({ group, name, meals }) => (
         <section key={group} className="recipe-group" aria-label={name}>
           <h3>{name}<small>{meals.length}</small></h3>
-          {rows(meals)}
+          {rows(meals, name)}
         </section>
       ))}
-      {removed.length > 0 && (showRemoved ? rows(removed) : <div className="row"><button onClick={() => setShowRemoved(true)}>Show removed</button></div>)}
+      {removed.length > 0 && (showRemoved ? rows(removed, 'Removed') : <div className="row"><button onClick={() => setShowRemoved(true)}>Show removed</button></div>)}
       {adding && <AddRecipe plan={plan} recipes={recipes} onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); onOpen(id); }} />}
       {asking && <IdeasSheet backend={backend} plan={plan} recipes={recipes} today={today} onTimer={onTimer} onClose={() => setAsking(false)} onSaved={(id) => { setAsking(false); onOpen(id); }} />}
       {starting && <StarterSheet backend={backend} plan={plan} recipes={recipes} onClose={() => setStarting(false)} />}
@@ -97,7 +102,7 @@ function RecipePage({ meal, plan, recipes, today, onTimer, onPlan, onClose }: { 
   const recipe = recipes.recipeOf(meal.id);
   const draft = recipes.draftOf(meal.id);
   const status = recipes.statusOf(meal.id);
-  const servings = recipe?.servings && (/^\d/.test(recipe.servings) ? `Serves ${recipe.servings.replace(/ servings?$/i, '')}` : recipe.servings);
+  const servings = servesText(recipe?.servings);
   const from = recipe?.link || meal.link;
   const facts = [groupName(groupOf(meal)), servings, from && `From ${siteOf(from)}`, meal.made && (meal.made === 'new' ? 'Made by Claude. Not cooked yet' : 'Made by Claude'), recipe && !recipe.checkedAt && 'Not checked', status, meal.removed && 'Removed'].filter(Boolean);
   return (
@@ -216,7 +221,9 @@ function AddRecipe({ plan, recipes, onClose, onAdded }: { plan: Dinners; recipes
   };
   const ready = way === 'hand' ? Boolean(name.trim() && steps.trim()) : online && Boolean((way === 'link' ? link : pasted).trim());
   return (
-    <Sheet title="New recipe" onClose={onClose} action={<button className="primary" disabled={!ready} onClick={save}>{way === 'hand' ? 'Save recipe' : way === 'link' ? 'Get recipe' : 'Read this text'}</button>}>
+    <Sheet title="New recipe" onClose={onClose}
+      help={way !== 'hand' && <Help about="New recipe">Claude reads the page or the text and gives the name, the ingredients and the steps. Some sites do not let AI readers in: then paste the text.</Help>}
+      action={<button className="primary" disabled={!ready} onClick={save}>{way === 'hand' ? 'Save recipe' : way === 'link' ? 'Get recipe' : 'Read this text'}</button>}>
       <div className="group segmented" role="group" aria-label="How to add">
         {WAYS.map(([id, label]) => <button key={id} aria-pressed={way === id} onClick={() => { setWay(id); setProblem(''); }}>{label}</button>)}
       </div>
@@ -224,11 +231,9 @@ function AddRecipe({ plan, recipes, onClose, onAdded }: { plan: Dinners; recipes
       {way !== 'hand' && !online && <p className="quiet">You are offline. "Write it myself" works with no connection.</p>}
       {way === 'link' && <>
         <label className="field">Recipe link<input inputMode="url" autoCapitalize="none" autoComplete="off" enterKeyHint="done" maxLength={2000} value={link} onChange={(e) => setLink(e.target.value)} /></label>
-        <p className="quiet">Claude reads the page and gives the name, the ingredients and the steps. Some sites do not let AI readers in: then paste the text.</p>
       </>}
       {way === 'paste' && <>
         <label className="field">Paste the recipe here<textarea rows={10} maxLength={MAX_PASTE} value={pasted} onChange={(e) => setPasted(e.target.value)} /></label>
-        <p className="quiet">Claude reads the text and gives the name, the ingredients and the steps.</p>
       </>}
       {way === 'hand' && <>
         <label className="field">Name<input value={name} maxLength={60} autoComplete="off" autoCapitalize="sentences" onChange={(e) => setName(e.target.value)} /></label>

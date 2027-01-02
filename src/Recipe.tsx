@@ -37,7 +37,6 @@ export function RecipeSheet({ meal, recipes, onClose }: { meal: Pick<Meal, 'id' 
     return (
       <Sheet title={meal.name} onClose={onClose}>
         <p className="detail" role="status">Reading the recipe. This can take a minute.</p>
-        <p className="quiet">You can close this. The result waits on the meal.</p>
       </Sheet>
     );
   }

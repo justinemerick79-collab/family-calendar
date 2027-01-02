@@ -49,6 +49,8 @@ It uses the main sentence rules of ASD-STE100 Simplified Technical English. It d
 
 ## Words in the app
 
+- **No sentence says how to use a control** (owner, 2027-01-01): not "Tap a row to open it" and not "Tick the dishes". The control must show it. What a person can want to know more about goes behind a "?" (`src/Help.tsx`). Empty lists, "You are offline", a wait, a result, an error and a warning before a change stay on the screen.
+
 - A button is a verb of one to three words: Save, Add task, Delete whole series.
 - An error says what happened and what to do, in 12 words or fewer when possible.
 - Use sentence case. Do not use capital letters for a full label.

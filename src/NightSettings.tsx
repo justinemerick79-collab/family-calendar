@@ -1,3 +1,4 @@
+import { Help } from './Help';
 import { useEffect, useState } from 'react';
 import type { Backend } from './backend';
 import type { Night } from './night';
@@ -27,7 +28,7 @@ export function NightSettings({ backend, night: { night, missed } }: { backend: 
 
   return (
     <section className="setting" aria-label="Wall screen at night">
-      <h3>Wall screen at night</h3>
+      <div className="titled"><h3>Wall screen at night</h3><Help about="Wall screen at night">In these hours the screen turns off after 5 minutes with no touch. A touch turns it on again.</Help></div>
       <div className="field"><button className="toggle" role="switch" aria-checked={shown.on} onClick={() => set({ on: !shown.on })}>Turn the screen off<b>{shown.on ? 'Yes' : 'No'}</b></button></div>
       {shown.on && (
         <>
@@ -35,7 +36,6 @@ export function NightSettings({ backend, night: { night, missed } }: { backend: 
             <div className="field" role="group" aria-label="From">From<div className="when-row"><TimeField label="From" value={shown.from} onChange={(from) => set({ from })} /></div></div>
             <div className="field" role="group" aria-label="Until">Until<div className="when-row"><TimeField label="Until" value={shown.until} onChange={(until) => set({ until })} /></div></div>
           </div>
-          <p className="quiet">The screen waits for 5 minutes with no touch. A touch turns it on again.</p>
         </>
       )}
       {error && <p role="alert">{error}</p>}

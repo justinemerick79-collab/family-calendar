@@ -47,10 +47,10 @@ test('a parent adds a school with a link, answers what is not clear, and adds da
   await expect(form.getByRole('group', { name: 'Who goes there' }).getByRole('button')).toHaveText([/Alex/]);
   await choose(app, 'Who goes there', 'Alex');
 
-  await form.getByLabel('Calendar link').fill('https://example.com/page');
+  await form.getByLabel('Calendar link', { exact: true }).fill('https://example.com/page');
   await press(app, 'Read');
   await expect(form.getByRole('alert')).toContainText('not a calendar link');
-  await form.getByLabel('Calendar link').fill('https://example.com/dates.ics');
+  await form.getByLabel('Calendar link', { exact: true }).fill('https://example.com/dates.ics');
   await press(app, 'Save');
   await expect(form.getByRole('alert')).toContainText('Tap "Read"');
   await press(app, 'Read');

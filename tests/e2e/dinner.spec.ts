@@ -6,7 +6,8 @@ const line = (app: App) => app.page.locator('.sidebar .dinner-line');
 const row = (app: App, day: string) => app.page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: day });
 /** Opens the first meal of the day, or the form for a new one if it has none. */
 const tap = (app: App, day: string) => row(app, day).getByRole('button').first().click();
-const press = (app: App, name: string | RegExp) => app.sheet().last().getByRole('button', { name, exact: true }).click();
+/** A button, or a row of a list by its title: the name of a row has its second line too. */
+const press = (app: App, name: string | RegExp) => app.sheet().last().getByRole('button', { name, exact: true }).or(app.sheet().last().locator('.title-line > :first-child').filter({ has: app.page.locator('b').getByText(name, { exact: true }) })).first().click();
 const place = (app: App, name: string) => app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name, exact: true }).click();
 const start = async (app: App) => {
   await app.open();
@@ -51,7 +52,7 @@ test('a saved meal takes no typing, shows on the day sheet, and typing makes the
   await start(app);
   await tap(app, 'Thu, Jan 14');
   await app.sheet().getByLabel('What is for dinner?').fill('CHI');
-  await expect(app.sheet().getByRole('group', { name: 'Choices' }).getByRole('button')).toHaveText(['Leftovers', 'Eating out', 'Chicken and rice']);
+  await expect(app.sheet().getByRole('radiogroup', { name: 'Choices' }).locator('b')).toHaveText(['Leftovers', 'Eating out', 'Chicken and rice']);
   await press(app, 'Chicken and rice');
   await expect(app.sheet().getByLabel('What is for dinner?')).toHaveValue('Chicken and rice');
   // A saved meal has its link already.
@@ -76,7 +77,7 @@ test('the same name makes no second meal, and a fixed choice makes none', async 
   await tap(app, 'Sun, Jan 17');
   await add(app, 'eating out');
   await expect(row(app, 'Sun, Jan 17')).toContainText('Eating out');
-  await expect((await meals(app)).locator('.options button')).toHaveText(['Chicken and rice', 'Tacos']);
+  await expect((await meals(app)).locator('.title-line b')).toHaveText(['Chicken and rice', 'Tacos']);
 });
 
 test('"+ Add" can plan a dinner, says what it replaces, and makes no event', async ({ app, page }) => {
@@ -152,11 +153,11 @@ test('a removed recipe is no choice, keeps its meal, and can come back', async (
   await press(app, 'Close');
   all = await meals(app);
   await press(app, 'Show removed');
-  await press(app, 'Tacos (removed)');
+  await press(app, 'Tacos');
   await press(app, 'Change');
   await press(app, 'Bring back');
   await press(app, 'Close');
-  await expect(all.getByRole('button', { name: 'Tacos', exact: true })).toBeVisible();
+  await expect(all.locator('.title-line b').getByText('Tacos', { exact: true })).toBeVisible();
 });
 
 test('a recipe gets a new name on its meals, and only a safe link of a web page', async ({ app }) => {
@@ -223,13 +224,13 @@ test('a day shows each planned meal in the order of the day, and words of their 
   await row(app, 'Thu, Jan 14').getByRole('button', { name: /Add meal/ }).click();
   const kinds = app.sheet().getByRole('group', { name: 'Which meal' });
   await expect(kinds.getByRole('button', { name: 'Dinner' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(app.sheet().getByRole('group', { name: 'Choices' }).getByRole('button')).toHaveText(['Leftovers', 'Eating out', 'Bagels', 'Sandwiches', 'Oatmeal', 'Pizza take out', 'Chicken and rice', 'Pizza', 'Tacos']);
+  await expect(app.sheet().getByRole('radiogroup', { name: 'Choices' }).locator('b')).toHaveText(['Leftovers', 'Eating out', 'Bagels', 'Sandwiches', 'Oatmeal', 'Pizza take out', 'Chicken and rice', 'Pizza', 'Tacos']);
   await kinds.getByRole('button', { name: 'Lunch' }).click();
   await expect(app.sheet().getByText('Replaces Sandwiches')).toBeVisible();
   await press(app, 'Pizza take out');
   await press(app, 'Save');
   await expect(row(app, 'Thu, Jan 14').getByRole('button')).toHaveText(['BreakfastBagels', 'LunchPizza take out', '+ Add meal']);
-  await expect((await meals(app)).locator('.options button')).toHaveText(['Chicken and rice', 'Tacos']);
+  await expect((await meals(app)).locator('.title-line b')).toHaveText(['Chicken and rice', 'Tacos']);
 });
 
 test('a full day has no button for one more, and "Change" replaces one meal', async ({ app }) => {

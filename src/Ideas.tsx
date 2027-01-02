@@ -4,9 +4,11 @@ import { messageOf, type Backend } from './backend';
 import { toDay, type Day } from './dates';
 import { askedBefore, isPreset, PRESETS, promptId, timeText, tooMany, USE_WHAT } from './prompts';
 import { useUnsaved } from './left';
-import { groupName } from './recipes';
+import { groupName, servesText } from './recipes';
 import { RecipeView } from './RecipeView';
+import { Help } from './Help';
 import { Sheet } from './Sheet';
+import { TitleRows } from './TitleRows';
 import type { Dinners } from './useDinners';
 import { useList } from './useList';
 import { useOnline } from './useOnline';
@@ -72,7 +74,7 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
   );
 
   if (written) {
-    const servings = written.recipe.servings && `Serves ${written.recipe.servings.replace(/ servings?$/i, '')}`;
+    const servings = servesText(written.recipe.servings);
     return (
       <Sheet title={written.name} onClose={onClose} action={<button className="primary" disabled={Boolean(busy)} onClick={save}>Save recipe</button>}>
         <ul className="recipe-facts" aria-label="About this recipe">{[groupName(written.group), servings, 'Made by Claude. Not cooked yet'].filter(Boolean).map((fact) => <li key={fact as string}>{fact}</li>)}</ul>
@@ -104,7 +106,6 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
             </li>
           ))}
         </ul>
-        <p className="quiet">A tap on an idea writes its recipe.</p>
         {changeField('Change the ideas (can be empty)', 'No fish, or something faster')}
         <div className="row"><button disabled={!online || Boolean(busy)} onClick={getIdeas}>Get other ideas</button></div>
       </Sheet>
@@ -112,29 +113,23 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
   }
   const before = askedBefore(prompts);
   return (
-    <Sheet title="Ask Claude" onClose={onClose} action={<button className="primary" disabled={!online || Boolean(busy)} onClick={getIdeas}>Get ideas</button>}>
+    <Sheet title="Ask Claude" onClose={onClose} help={<Help about="Ask Claude">Claude gets only the words on this page. Each request costs a few cents.</Help>} action={<button className="primary" disabled={!online || Boolean(busy)} onClick={getIdeas}>Get ideas</button>}>
       {alert}
       {wait}
       {offline}
       <label className="field">What do you want to cook?<input placeholder="A soup for a cold day" maxLength={MAX_ASK} autoComplete="off" autoCapitalize="sentences" value={ask} onChange={(e) => setAsk(e.target.value)} /></label>
-      <div className="options" role="group" aria-label="Requests">
-        {PRESETS.map((preset) => <button key={preset} aria-pressed={ask === preset} onClick={() => setAsk(preset)}>{preset}</button>)}
-      </div>
+      <TitleRows kind="one" label="Requests" rows={PRESETS.map((preset) => ({ id: preset, name: preset }))} chosen={[ask]} onTap={setAsk} />
       <label className="field">What we have at home (can be empty)<textarea rows={3} placeholder="Chicken, rice, a bag of spinach" maxLength={MAX_HAVE} value={have} onChange={(e) => setHave(e.target.value)} /></label>
       {before.length > 0 && (
         <section className="asked" aria-label="Asked before">
           <h3>Asked before</h3>
-          <ul>
-            {before.map((p) => (
-              <li key={p.id}>
-                <button aria-pressed={ask === p.text} onClick={() => setAsk(p.text)}>{p.text}</button>
-                <button className="icon" aria-label={`Forget ${p.text}`} onClick={() => run(backend.removeItems('recipePrompts', [p.id]))}>×</button>
-              </li>
-            ))}
-          </ul>
+          <TitleRows kind="one" label="Asked before" chosen={[ask]} onTap={setAsk} rows={before.map((p) => ({
+            id: p.text,
+            name: p.text,
+            after: <button className="icon" aria-label={`Forget ${p.text}`} onClick={() => run(backend.removeItems('recipePrompts', [p.id]))}>×</button>,
+          }))} />
         </section>
       )}
-      <p className="quiet">Claude gets only the words on this page. Each request costs a few cents.</p>
     </Sheet>
   );
 }

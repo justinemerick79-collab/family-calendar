@@ -24,10 +24,10 @@ test('a parent adds a calendar from a link, and its events show', async ({ app, 
   await press(app, 'Save');
   await expect(form.getByRole('alert')).toContainText('name');
   await form.getByLabel('Name', { exact: true }).fill('Hockey');
-  await form.getByLabel('Calendar link').fill('https://example.com/page');
+  await form.getByLabel('Calendar link', { exact: true }).fill('https://example.com/page');
   await press(app, 'Read');
   await expect(form.getByRole('alert')).toContainText('not a calendar link');
-  await form.getByLabel('Calendar link').fill('webcal://example.com/newids.ics');
+  await form.getByLabel('Calendar link', { exact: true }).fill('webcal://example.com/newids.ics');
   await press(app, 'Save');
   await expect(form.getByRole('alert')).toContainText('Tap "Read"');
   await press(app, 'Read');

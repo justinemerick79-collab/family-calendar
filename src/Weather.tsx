@@ -4,6 +4,7 @@ import { format } from './dates';
 import { SkyIcon } from './Icons';
 import { useUnsaved } from './left';
 import { Sheet } from './Sheet';
+import { TitleRows } from './TitleRows';
 import { useOnline } from './useOnline';
 import type { FamilyWeather } from './useWeather';
 import { isWall } from './wall';
@@ -121,9 +122,8 @@ export function WeatherSettings({ backend, town }: { backend: Backend; town: Tow
       {error && <p role="alert">{error}</p>}
       {found && found.length > 0 && (
         <>
-          <div className="options" role="group" aria-label="Places">
-            {found.map((t) => <button key={`${t.latitude},${t.longitude}`} onClick={() => choose(t)}>{t.name}</button>)}
-          </div>
+          <TitleRows kind="one" label="Places" rows={found.map((t) => ({ id: `${t.latitude},${t.longitude}`, name: t.name }))}
+            onTap={(id) => choose(found.find((t) => `${t.latitude},${t.longitude}` === id)!)} />
           <p className="credit">Places by GeoNames</p>
         </>
       )}

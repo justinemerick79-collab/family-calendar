@@ -117,7 +117,7 @@ for (const [name, open] of FORMS) {
 test('the end of a window is in sight, above the bottom bar of a phone', async ({ app, page }) => {
   await app.open();
   await page.getByRole('button', { name: 'Settings' }).click();
-  const last = app.sheet().getByText('The wall screen gets its own');
+  const last = app.sheet().getByRole('button', { name: 'Sign out' });
   await last.scrollIntoViewIfNeeded();
   expect(await last.evaluate((el) => {
     // The page behind a window is inert, and a search by point looks through it. The eye does not.

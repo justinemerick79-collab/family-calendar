@@ -3,6 +3,9 @@ import { byName, type Meal } from './dinners';
 
 /** The recipe bank (owner, 2027-01-01). A recipe is a `Meal` (name, link, group) and, when it is read or written, a `Recipe` with the same ID. */
 export const groupOf = (meal: Meal): RecipeGroup => meal.group ?? 'other';
+/** "Serves 4" for a number, and the words of the recipe for all else. */
+export const servesText = (servings: string | null | undefined) => (servings && /^\d/.test(servings) ? `Serves ${servings.replace(/ servings?$/i, '')}` : servings || '');
+
 export const groupName = (group: RecipeGroup) => RECIPE_GROUPS.find(([id]) => id === group)![1];
 /** From this many recipes, the list has a search field. */
 export const SEARCH_FROM = 12;

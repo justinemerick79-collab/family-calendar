@@ -1,3 +1,4 @@
+import { servesText } from './recipes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { nextOpen, readDone, saveDone } from './cooking';
 import type { Day } from './dates';
@@ -34,7 +35,7 @@ function Ingredients({ recipe, title }: { recipe: Recipe; title?: boolean }) {
   return (
     <section className={title ? 'ingredients all' : 'ingredients'} aria-label="Ingredients">
       {title && <h3 className="recipe-title">Ingredients</h3>}
-      {!title && recipe.servings && <p className="quiet">{/^\d/.test(recipe.servings) ? `Serves ${recipe.servings.replace(/ servings?$/i, '')}` : recipe.servings}</p>}
+      {!title && recipe.servings && <p className="quiet">{servesText(recipe.servings)}</p>}
       {recipe.ingredients.length === 0 && <p className="quiet">No ingredients.</p>}
       <ul>
         {recipe.ingredients.map((item, i) => (

@@ -8,6 +8,7 @@ import { newItemId } from './lists';
 import { PeopleButtons, PeopleContext } from './People';
 import { DateField, TimeField } from './Pickers';
 import { changesOf, inOrderOfDay, questions, readLines, titleKey, unanswered, type OwnDay, type School, type SchoolFields, type SchoolKind } from './schools';
+import { Help } from './Help';
 import { Sheet } from './Sheet';
 import type { FamilySchools } from './useSchools';
 
@@ -112,8 +113,7 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
         <div className="options"><PeopleButtons childrenOnly value={form.people} onChange={(people) => set({ people })} /></div>
       </div>
 
-      <h3>Calendar link</h3>
-      <p className="quiet">On the website of the school, look for "Subscribe" or "iCal". If there is no link, add the days below.</p>
+      <div className="titled"><h3>Calendar link</h3><Help about="Calendar link">On the website of the school, look for "Subscribe" or "iCal". If there is no link, add the days below.</Help></div>
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); void read(); }}>
         <input aria-label="Calendar link" placeholder="https://" maxLength={1000} autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} />
         <button disabled={reading || !link.trim()}>{reading ? 'Reading…' : 'Read'}</button>
@@ -158,8 +158,7 @@ function SchoolSheet({ backend, school, known, onClose, onSave, onRemove }: {
         </>
       )}
 
-      <h3>Summer break</h3>
-      <p className="quiet">Tasks for "School days" stop in the summer.</p>
+      <div className="titled"><h3>Summer break</h3><Help about="Summer break">Tasks for "School days" stop in the summer.</Help></div>
       <div className="options" role="group" aria-label="Summer break">
         <button aria-pressed={!summer} onClick={() => set({ summer: null })}>No dates</button>
         <button aria-pressed={Boolean(summer)} onClick={() => set({ summer: summer ?? nextSummer(today) })}>Set dates</button>

@@ -56,9 +56,9 @@ test('with no town there is no weather, until a town is chosen in Settings', asy
   await expect(field).toHaveValue('Nowhere');
   await field.fill('Springfield');
   await part.getByRole('button', { name: 'Find' }).click();
-  await expect(part.getByRole('group', { name: 'Places' }).getByRole('button')).toHaveCount(3);
+  await expect(part.getByRole('radiogroup', { name: 'Places' }).getByRole('radio')).toHaveCount(3);
   await expect(part).toContainText('Places by GeoNames');
-  await part.getByRole('button', { name: 'Springfield, Missouri' }).click();
+  await part.getByRole('radio', { name: 'Springfield, Missouri' }).click();
   await expect(part).toContainText('Springfield, Missouri');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
   await expect(weather(app)).toContainText('42°');

@@ -9,6 +9,7 @@ import { useUnsaved } from './left';
 import type { LinkedCalendar } from './linked';
 import { newItemId } from './lists';
 import { PeopleContext, Who } from './People';
+import { Help } from './Help';
 import { Sheet } from './Sheet';
 import type { FamilyLinked } from './useLinked';
 
@@ -101,8 +102,7 @@ function LinkedForm({ backend, categories, calendar, onClose, onSave, onRemove }
     <Sheet title={calendar ? calendar.name : 'Add calendar'} onClose={onClose} action={<button className="primary" disabled={reading} onClick={save}>Save</button>}>
       {error && <p className="banner" role="alert">{error}</p>}
       <label className="field">Name<input value={form.name} maxLength={60} autoComplete="off" onChange={(e) => set({ name: e.target.value })} /></label>
-      <h3>Calendar link</h3>
-      <p className="quiet">Look for "Subscribe", "Sync" or "iCal" on the website of the team or club.</p>
+      <div className="titled"><h3>Calendar link</h3><Help about="Calendar link">Look for "Subscribe", "Sync" or "iCal" on the website of the team or club.</Help></div>
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); void read(); }}>
         <input aria-label="Calendar link" placeholder="https://" maxLength={1000} autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} />
         <button disabled={reading || !link.trim()}>{reading ? 'Reading…' : 'Read'}</button>

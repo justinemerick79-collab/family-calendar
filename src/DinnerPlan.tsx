@@ -3,7 +3,9 @@ import { dinnerName, FIXED_CHOICES, freeKind, KINDS, kindName, kindOf, linkIn, m
 import { TrashIcon } from './Icons';
 import { RecipeButtons, RecipeLink } from './RecipeBank';
 import { RecipeView } from './RecipeView';
+import { groupOf } from './recipes';
 import { Sheet } from './Sheet';
+import { TitleRows, type TitleRow } from './TitleRows';
 import type { Dinners } from './useDinners';
 import type { Recipes } from './useRecipes';
 import { isWall } from './wall';
@@ -95,10 +97,15 @@ export function DinnerFields({ day, kind, onKind, plan, name, onName, link, onLi
   const old = planned && dinnerName(planned, plan.meals);
   // A chosen meal keeps the others in sight, so that a wrong tap is easy to correct.
   const typed = isChoice(name, plan.meals) || plan.recent.some((r) => sameName(r, name)) ? '' : name;
-  const saved = matching(plan.meals, typed).map((m) => m.name);
+  const saved = matching(plan.meals, typed);
   // Words of their own from the last weeks, which are not recipes.
-  const recent = plan.recent.filter((r) => !saved.some((n) => sameName(n, r)) && r.toLowerCase().includes(typed.trim().toLowerCase()));
-  const choices = [...FIXED_CHOICES, ...recent, ...saved];
+  const recent = plan.recent.filter((r) => !saved.some((m) => sameName(m.name, r)) && r.toLowerCase().includes(typed.trim().toLowerCase()));
+  // A recipe has the color of its group. Words of a person have none.
+  const choices: TitleRow[] = [
+    ...FIXED_CHOICES.map((c) => ({ id: c, name: c, food: 'own' as const })),
+    ...recent.map((r) => ({ id: r, name: r, food: 'own' as const, line: 'Used before' })),
+    ...saved.map((m) => ({ id: m.name, name: m.name, food: groupOf(m) })),
+  ];
   return (
     <>
       <div className="group segmented" role="group" aria-label="Which meal">
@@ -113,9 +120,7 @@ export function DinnerFields({ day, kind, onKind, plan, name, onName, link, onLi
           <input inputMode="url" autoCapitalize="none" autoComplete="off" maxLength={2000} value={link} onChange={(e) => onLink(e.target.value)} />
         </label>
       )}
-      <div className="options" role="group" aria-label="Choices">
-        {choices.map((choice) => <button key={choice} aria-pressed={sameName(choice, name)} onClick={() => onName(choice)}>{choice}</button>)}
-      </div>
+      <TitleRows kind="one" label="Choices" rows={choices} chosen={choices.filter((c) => sameName(c.id, name)).map((c) => c.id)} onTap={onName} />
     </>
   );
 }

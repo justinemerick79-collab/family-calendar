@@ -120,6 +120,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   A rule holds only what the first date does not say: "second Thursday" is `on: 'weekday'`. So the first date must be in the pattern (`fitTo`), or Google counts one
   event too many. `readRepeat` gives 'custom' for all that `writeRepeat` cannot build again. The functions go live before the site.
 - New events get their id in the browser, so retrying a save cannot create a duplicate.
+- Lists of titles (owner, 2027-01-01): recipes, the choices for a meal, starter dishes, requests for Claude and places are lines of `src/TitleRows.tsx`, never buttons in a row. The sign of a line says what a tap does:
+  an arrow opens, a circle picks one, a square ticks several. Short fixed choices (Light / Dark / Auto, the days) stay buttons in a row (`.options`). A recipe group has its own color and drawing (`--food-*`, `src/FoodMark.tsx`), with no other meaning.
+- **No sentence says how to use a control** (owner, 2027-01-01). What a person can want to know more about is behind a "?" (`src/Help.tsx`): a card that a tap on it or next to it closes. `.claude/writing-standard.md` says which sentences stay.
 - Dialogs (`src/Sheet.tsx`) have three kinds: a card next to the tapped thing to look, a panel at the right to change, a question in the
   center before a delete. Actions sit at the top, and the wall keyboard opens at the left of a panel.
 - On the wall a window closes after 5 minutes with no touch (owner, 2026-12-27), because an open window holds back updates (`src/left.ts`). A form with a change stays:

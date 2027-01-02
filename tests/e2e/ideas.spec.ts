@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type App } from './app';
 
 // The demo has a made-up Claude that needs 1.5 seconds and never costs money. A phone or laptop asks; the wall only cooks.
-const inSheet = (app: App, name: string | RegExp) => app.sheet().last().getByRole('button', { name, exact: true });
+/** A button, or a row of a list by its title. */
+const inSheet = (app: App, name: string | RegExp) => app.sheet().last().getByRole('button', { name, exact: true }).or(app.sheet().last().locator('.title-line > :first-child').filter({ has: app.page.locator('b').getByText(name, { exact: true }) })).first();
 const alert = (app: App) => app.sheet().last().getByRole('alert');
 const ideas = (app: App) => app.sheet().last().getByRole('list', { name: 'Ideas' }).getByRole('listitem');
 const facts = (app: App) => app.sheet().last().getByRole('list', { name: 'About this recipe' }).getByRole('listitem');
@@ -85,7 +86,7 @@ test('a request gives four ideas, an idea gives a recipe, and only Save keeps it
   await expect(facts(app)).toHaveText(['Mains', 'Serves 4', 'Made by Claude']);
   await expect(inSheet(app, 'We cooked it')).toHaveCount(0);
   await inSheet(app, 'Close').click();
-  await expect(app.sheet().getByRole('region', { name: 'Mains' }).getByRole('button')).toHaveText(['Baked ziti']);
+  await expect(app.sheet().getByRole('region', { name: 'Mains' }).locator('.title-line b')).toHaveText(['Baked ziti']);
   await expect(inSheet(app, 'Get ideas')).toHaveCount(0);
 });
 
@@ -93,21 +94,21 @@ test('a request that a person typed is remembered, and a ready-made one is not',
   if (app.isWall) return;
   await asking(app, '&recipes');
   const before = app.sheet().last().getByRole('region', { name: 'Asked before' });
-  await expect(before.getByRole('listitem')).toHaveText(['A soup for a cold day×', 'Dinner with ground beef×']);
-  await before.getByRole('button', { name: 'Dinner with ground beef', exact: true }).click();
+  await expect(before.locator('.title-line')).toHaveText(['A soup for a cold day×', 'Dinner with ground beef×']);
+  await before.getByRole('radio', { name: 'Dinner with ground beef', exact: true }).click();
   await expect(app.sheet().last().getByLabel('What do you want to cook?')).toHaveValue('Dinner with ground beef');
   await inSheet(app, 'Kid-friendly dinner').click();
   await inSheet(app, 'Get ideas').click();
   await page.clock.runFor(2000);
   await inSheet(app, 'Ask for something else').click();
-  await expect(before.getByRole('listitem')).toHaveCount(2);
+  await expect(before.locator('.title-line')).toHaveCount(2);
   await app.sheet().last().getByLabel('What do you want to cook?').fill('Something with lentils');
   await inSheet(app, 'Get ideas').click();
   await page.clock.runFor(2000);
   await inSheet(app, 'Ask for something else').click();
-  await expect(before.getByRole('listitem')).toHaveText(['Something with lentils×', 'A soup for a cold day×', 'Dinner with ground beef×']);
+  await expect(before.locator('.title-line')).toHaveText(['Something with lentils×', 'A soup for a cold day×', 'Dinner with ground beef×']);
   await before.getByRole('button', { name: 'Forget A soup for a cold day' }).click();
-  await expect(before.getByRole('listitem')).toHaveText(['Something with lentils×', 'Dinner with ground beef×']);
+  await expect(before.locator('.title-line')).toHaveText(['Something with lentils×', 'Dinner with ground beef×']);
 });
 
 test('a request that is not about food, the daily limit and no connection each say so', async ({ app, page, context }) => {
@@ -154,7 +155,7 @@ test('a starter set: Claude writes each ticked dish, and a dish that is there ca
   await expect(sheet.getByRole('button', { name: /^Pancakes\s*In your recipes$/ })).toBeDisabled();
   await axe(app);
   await inSheet(app, 'Close').click();
-  await expect(app.sheet().getByRole('region', { name: 'Breakfast' }).getByRole('button')).toHaveText(['Pancakes']);
+  await expect(app.sheet().getByRole('region', { name: 'Breakfast' }).locator('.title-line b')).toHaveText(['Pancakes']);
   await inSheet(app, 'Banana bread').click();
   await expect(facts(app)).toHaveText(['Baking and desserts', 'Serves 4', 'Made by Claude. Not cooked yet']);
   await expect(app.sheet().last().getByRole('list', { name: 'Instructions' }).getByRole('listitem')).toHaveCount(3);
@@ -170,7 +171,55 @@ test('the daily limit stops a starter set, and the rest stays ticked', async ({ 
   await page.clock.runFor(2000);
   await page.clock.runFor(2000);
   await expect(alert(app)).toHaveText('Fried rice: That is enough for today. Try again tomorrow.');
-  await expect(sheet.getByRole('checkbox', { checked: true })).toHaveText(['Fried rice', 'Tomato soup']);
+  await expect(sheet.getByRole('checkbox', { checked: true }).locator('b')).toHaveText(['Fried rice', 'Tomato soup']);
   await expect(inSheet(app, 'Add 2')).toBeEnabled();
   await expect(sheet.getByRole('status')).toHaveText('2 recipes are in your recipes.');
+});
+
+// Spec 038: no sentence says how to use a list. The sign of a row says it, and a "?" has what a person can want to know.
+test('starter recipes have "Select all" for a group, and the words about them are behind "?"', async ({ app, page }) => {
+  await bank(app);
+  if (app.isWall) return;
+  await inSheet(app, 'Starter recipes').click();
+  const sheet = app.sheet().last();
+  await expect(sheet.getByText('Tick the dishes')).toHaveCount(0);
+  const breakfast = sheet.getByRole('region', { name: 'Breakfast' });
+  await inSheet(app, 'Select all: Breakfast').click();
+  await expect(breakfast.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await expect(inSheet(app, 'Add 3')).toBeEnabled();
+  await inSheet(app, 'Select all: Breakfast').click();
+  await expect(breakfast.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  // The card closes with a tap on it, a tap next to it, and the Escape key.
+  const help = page.getByRole('dialog', { name: 'Starter recipes' }).last();
+  const words = help.getByText('Each dish is one request');
+  for (const close of [() => words.click(), () => page.mouse.click(5, 5), () => page.keyboard.press('Escape')]) {
+    await sheet.getByRole('button', { name: 'Help: Starter recipes' }).click();
+    await expect(words).toBeVisible();
+    await axe(app);
+    await close();
+    await expect(words).toHaveCount(0);
+  }
+  await expect(sheet.getByRole('checkbox')).toHaveCount(20);
+});
+
+test('a recipe is a row with the color of its group, and a long name wraps', async ({ app, page }) => {
+  await bank(app, '&recipes');
+  const list = app.sheet();
+  await expect(list.locator('.options button')).toHaveCount(0);
+  await expect(list.getByRole('group', { name: 'Mains' }).locator('.title-line b')).toHaveText(['Beef stew', 'Lasagna', 'Salmon and peas']);
+  await expect(list.getByRole('group', { name: 'Mains' }).locator('.food-mark')).toHaveCount(3);
+  await axe(app);
+  if (app.isWall) return;
+  await inSheet(app, '+ Add recipe').click();
+  await inSheet(app, 'Write it myself').click();
+  const long = 'Grandmother and her very long Sunday roast with all the vegetables';
+  await app.sheet().last().getByLabel('Name').fill(long.slice(0, 60));
+  await app.sheet().last().getByLabel('Ingredients, one on each line').fill('1 roast');
+  await app.sheet().last().getByLabel('Steps, one on each line').fill('Roast it.');
+  await inSheet(app, 'Save recipe').click();
+  await inSheet(app, 'Close').click();
+  const row = list.locator('.title-line b', { hasText: 'Grandmother' });
+  await expect(row).toBeVisible();
+  expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

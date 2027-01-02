@@ -47,7 +47,7 @@ For a large change, show the owner a screenshot of the layout before you finish 
 7. **Nothing moves under a finger.** Actions sit at the top of a sheet, so the wall keyboard does not move them.
 8. **Use tokens only.** A color or size that is not in `tokens.md` is a decision, not a detail.
 9. **Both themes, always.** A screen that was seen in one theme is not finished.
-10. **Words follow** `.claude/writing-standard.md`. No taglines, no paragraph that explains a screen, no emoji as an icon.
+10. **Words follow** `.claude/writing-standard.md`. No taglines, no paragraph that explains a screen, no sentence that says how to use a control (help goes behind "?", `src/Help.tsx`), no emoji as an icon.
 11. **Respect** `prefers-reduced-motion`. Motion only answers a touch. Nothing moves by itself on the wall.
 
 ## Definition of done

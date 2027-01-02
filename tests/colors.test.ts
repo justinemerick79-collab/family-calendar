@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { RECIPE_GROUPS } from '../functions/src/types';
 import { COLORS } from '../src/categories';
 import { FAMILY_TINT, TINTS } from '../src/eventColor';
 import { daysFrom } from '../src/dates';
@@ -53,6 +54,19 @@ test('controls and the clock have a contrast of 4.5:1 or more', () => {
     // The saved part of the bar against the part that is still empty.
     if (contrast(token('star'), token('star-empty')) < 3) weak.push(`${look} bar: ${contrast(token('star'), token('star-empty')).toFixed(2)}`);
     if (contrast(token('star'), token('star-card')) < 3) weak.push(`${look} edge of a star: ${contrast(token('star'), token('star-card')).toFixed(2)}`);
+  }
+  expect(weak).toEqual([]);
+});
+
+test('the mark of a recipe group has a contrast of 4.5:1 or more on its own tint', () => {
+  const weak: string[] = [];
+  const share = shareOf(/\.food-mark \{[^}]*color-mix\(in srgb, var\(--food, var\(--quiet\)\) (\d+)%/);
+  for (const [look, start] of LOOKS) {
+    const token = tokens(start);
+    for (const [group] of RECIPE_GROUPS) {
+      const found = contrast(token(`food-${group}`), mix(token(`food-${group}`), share, token('panel')));
+      if (found < 4.5) weak.push(`${look} ${group}: ${found.toFixed(2)}`);
+    }
   }
   expect(weak).toEqual([]);
 });

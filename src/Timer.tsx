@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Help } from './Help';
 import { useDialog } from './Sheet';
 import { chime, HOUR, isCalling, isRunning, leftOf, MINUTE, prepareSound, putTimer, startTimer, stopTimer, useTimers, type Countdown } from './timers';
 
@@ -115,8 +116,8 @@ function Choose({ onStart, onIdle }: { onStart: (minutes: number) => void; onIdl
         <output>{minutes} min</output>
         <button className="icon" aria-label="One minute more" disabled={minutes === 60} onClick={() => setMinutes(minutes + 1)}>+</button>
         <button className="primary" onClick={() => onStart(minutes)}>Start</button>
+        <Help about="Sound" className="phone-only">A locked phone makes no sound.</Help>
       </div>
-      <p className="quiet phone-only">A locked phone makes no sound.</p>
     </div>
   );
 }

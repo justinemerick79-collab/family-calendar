@@ -5,7 +5,9 @@ import { toDay } from './dates';
 import { sameName } from './dinners';
 import { useUnsaved } from './left';
 import { STARTERS } from './prompts';
+import { Help } from './Help';
 import { Sheet } from './Sheet';
+import { TitleRows } from './TitleRows';
 import type { Dinners } from './useDinners';
 import { useOnline } from './useOnline';
 import type { Recipes } from './useRecipes';
@@ -48,23 +50,26 @@ export function StarterSheet({ backend, plan, recipes, onClose }: { backend: Bac
   const open = ticked.filter((name) => !has(name)).length;
   return (
     <Sheet title="Starter recipes" onClose={() => { closed.current = true; onClose(); }}
+      help={<Help about="Starter recipes">Claude writes a recipe for each dish that you tick. Each dish is one request, of the 20 for a day. You can change each recipe later.</Help>}
       action={<button className="primary" disabled={!online || Boolean(busy) || !open} onClick={() => void add()}>{open ? `Add ${open}` : 'Add'}</button>}>
-      <p className="quiet">Tick the dishes that your family eats. Claude writes a recipe for each: one request for each dish, of the 20 for a day. You can change each recipe later.</p>
       {problem && <p className="banner" role="alert">{problem}</p>}
       {busy && <p className="detail" role="status">{busy} This can take a minute for each recipe.</p>}
       {!online && <p className="quiet">You are offline. Claude needs a connection.</p>}
       {added.length > 0 && !busy && <p className="detail" role="status">{added.length === 1 ? '1 recipe is' : `${added.length} recipes are`} in your recipes.</p>}
       {RECIPE_GROUPS.map(([id, title]) => {
         const dishes = STARTERS.filter((s) => s.group === id);
+        const free = dishes.filter((s) => !has(s.name)).map((s) => s.name);
+        const isAll = free.length > 0 && free.every((name) => ticked.includes(name));
         return dishes.length > 0 && (
           <section className="recipe-group" key={id} aria-label={title}>
-            <h3>{title}</h3>
-            <div className="options">
-              {dishes.map(({ name }) => (has(name)
-                ? <button key={name} disabled>{name} <small>In your recipes</small></button>
-                : <button key={name} role="checkbox" aria-checked={ticked.includes(name)} disabled={Boolean(busy)}
-                    onClick={() => setTicked((now) => (now.includes(name) ? now.filter((t) => t !== name) : [...now, name]))}>{name}</button>))}
+            <div className="titled">
+              <h3>{title}</h3>
+              {free.length > 1 && <button aria-label={`Select all: ${title}`} aria-pressed={isAll} disabled={Boolean(busy)}
+                onClick={() => setTicked((now) => [...now.filter((t) => !free.includes(t)), ...(isAll ? [] : free)])}>Select all</button>}
             </div>
+            <TitleRows kind="many" label={title} chosen={ticked} disabled={Boolean(busy)}
+              rows={dishes.map(({ name, line }) => ({ id: name, name, line: has(name) ? 'In your recipes' : line, off: has(name) }))}
+              onTap={(name) => setTicked((now) => (now.includes(name) ? now.filter((t) => t !== name) : [...now, name]))} />
           </section>
         );
       })}
