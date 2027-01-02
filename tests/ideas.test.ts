@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { checkIdeas, toIdeasAnswer, toIdeasRequest } from '../functions/src/ideas';
 import { DAILY_LIMIT } from '../functions/src/recipe';
 import type { IdeasRequest, Written } from '../functions/src/types';
-import { askedBefore, isPreset, promptId, timeText, tooMany } from '../src/prompts';
+import { RECIPE_GROUPS } from '../functions/src/types';
+import { askedBefore, isPreset, promptId, STARTERS, timeText, tooMany } from '../src/prompts';
 
 const NOW = Date.parse('2027-01-13T16:00:00Z');
 const day = '2027-01-13';
@@ -70,4 +71,14 @@ test('the memory keeps 20 requests that a person typed, the last one first', () 
   expect(tooMany(prompts, 'p0')).toEqual(['p2', 'p1']);
   expect(tooMany(prompts.slice(0, 5), 'new')).toEqual([]);
   expect([timeText(null), timeText(25), timeText(60), timeText(95)]).toEqual(['', '25 min', '1 h', '1 h 35 min']);
+});
+
+test('the starter set has 20 dishes with different names, each in a group, and each passes the check of the function', () => {
+  expect(STARTERS).toHaveLength(20);
+  expect(new Set(STARTERS.map((s) => s.name.toLowerCase())).size).toBe(20);
+  for (const { name, group, line } of STARTERS) {
+    expect(RECIPE_GROUPS.map(([id]) => id)).toContain(group);
+    const checked = checkIdeas({ job: 'write', day, ask: 'A family recipe', have: '', idea: { name, line, minutes: null } }, NOW);
+    expect(checked).toMatchObject({ idea: { name, line } });
+  }
 });

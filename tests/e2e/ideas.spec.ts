@@ -126,3 +126,51 @@ test('a request that is not about food, the daily limit and no connection each s
   await expect(inSheet(app, 'Get ideas')).toBeDisabled();
   await expect(app.sheet().last().getByText('You are offline. Claude needs a connection.')).toBeVisible();
 });
+
+test('a starter set: Claude writes each ticked dish, and a dish that is there cannot be ticked', async ({ app, page }) => {
+  await bank(app);
+  if (app.isWall) return expect(inSheet(app, 'Starter recipes')).toHaveCount(0);
+  const calls: string[] = [];
+  page.on('console', (m) => { if (m.text().startsWith('askIdeas')) calls.push(m.text()); });
+  await inSheet(app, 'Starter recipes').click();
+  const sheet = app.sheet().last();
+  await expect(sheet.getByRole('checkbox')).toHaveCount(20);
+  await expect(inSheet(app, 'Add')).toBeDisabled();
+  await axe(app);
+  await sheet.getByRole('checkbox', { name: 'Pancakes' }).click();
+  await sheet.getByRole('checkbox', { name: 'Banana bread' }).click();
+  await sheet.getByRole('checkbox', { name: 'Tomato soup' }).click();
+  await sheet.getByRole('checkbox', { name: 'Tomato soup' }).click();
+  await expect(sheet.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  expect(calls).toEqual([]);
+  await inSheet(app, 'Add 2').click();
+  await expect(sheet.getByRole('status')).toContainText('Claude writes Pancakes (1 of 2).');
+  await page.clock.runFor(2000);
+  await expect(sheet.getByRole('status')).toContainText('Claude writes Banana bread (2 of 2).');
+  await page.clock.runFor(2000);
+  await expect(sheet.getByRole('status')).toHaveText('2 recipes are in your recipes.');
+  expect(calls).toEqual(['askIdeas write', 'askIdeas write']);
+  await expect(sheet.getByRole('checkbox')).toHaveCount(18);
+  await expect(sheet.getByRole('button', { name: /^Pancakes\s*In your recipes$/ })).toBeDisabled();
+  await axe(app);
+  await inSheet(app, 'Close').click();
+  await expect(app.sheet().getByRole('region', { name: 'Breakfast' }).getByRole('button')).toHaveText(['Pancakes']);
+  await inSheet(app, 'Banana bread').click();
+  await expect(facts(app)).toHaveText(['Baking and desserts', 'Serves 4', 'Made by Claude. Not cooked yet']);
+  await expect(app.sheet().last().getByRole('list', { name: 'Instructions' }).getByRole('listitem')).toHaveCount(3);
+});
+
+test('the daily limit stops a starter set, and the rest stays ticked', async ({ app, page }) => {
+  if (app.isWall) return;
+  await bank(app, '&lowlimit');
+  await inSheet(app, 'Starter recipes').click();
+  const sheet = app.sheet().last();
+  for (const name of ['Pancakes', 'Beef tacos', 'Fried rice', 'Tomato soup']) await sheet.getByRole('checkbox', { name }).click();
+  await inSheet(app, 'Add 4').click();
+  await page.clock.runFor(2000);
+  await page.clock.runFor(2000);
+  await expect(alert(app)).toHaveText('Fried rice: That is enough for today. Try again tomorrow.');
+  await expect(sheet.getByRole('checkbox', { checked: true })).toHaveText(['Fried rice', 'Tomato soup']);
+  await expect(inSheet(app, 'Add 2')).toBeEnabled();
+  await expect(sheet.getByRole('status')).toHaveText('2 recipes are in your recipes.');
+});

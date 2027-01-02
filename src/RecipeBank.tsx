@@ -9,6 +9,7 @@ import { RecipeSheet } from './Recipe';
 import { fromLines, grouped, groupName, groupOf, inBank, search, SEARCH_FROM } from './recipes';
 import { RecipeView } from './RecipeView';
 import { Sheet } from './Sheet';
+import { StarterSheet } from './Starters';
 import type { Dinners } from './useDinners';
 import { useOnline } from './useOnline';
 import type { Recipes } from './useRecipes';
@@ -56,6 +57,7 @@ export function RecipeBank({ backend, plan, recipes, today, openId, onOpen, onTi
   const [typed, setTyped] = useState('');
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [showRemoved, setShowRemoved] = useState(false);
   const all = inBank(plan.meals, (id) => Boolean(recipes.recipeOf(id) || recipes.draftOf(id)));
   const kept = all.filter((m) => !m.removed);
@@ -70,7 +72,7 @@ export function RecipeBank({ backend, plan, recipes, today, openId, onOpen, onTi
   );
   return (
     <Sheet title="Recipes" onClose={onClose} action={!isWall() && <button className="primary" onClick={() => setAdding(true)}>+ Add recipe</button>}>
-      {!isWall() && <div className="row"><button onClick={() => setAsking(true)}>Ideas from Claude</button></div>}
+      {!isWall() && <div className="row"><button onClick={() => setAsking(true)}>Ideas from Claude</button><button onClick={() => setStarting(true)}>Starter recipes</button></div>}
       {kept.length >= SEARCH_FROM && <label className="field">Search<input type="search" placeholder="Name or ingredient" autoComplete="off" enterKeyHint="search" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>}
       {!kept.length && <p className="quiet">No recipes yet.</p>}
       {kept.length > 0 && !found.length && <p className="quiet">No recipe with these letters.</p>}
@@ -83,6 +85,7 @@ export function RecipeBank({ backend, plan, recipes, today, openId, onOpen, onTi
       {removed.length > 0 && (showRemoved ? rows(removed) : <div className="row"><button onClick={() => setShowRemoved(true)}>Show removed</button></div>)}
       {adding && <AddRecipe plan={plan} recipes={recipes} onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); onOpen(id); }} />}
       {asking && <IdeasSheet backend={backend} plan={plan} recipes={recipes} today={today} onTimer={onTimer} onClose={() => setAsking(false)} onSaved={(id) => { setAsking(false); onOpen(id); }} />}
+      {starting && <StarterSheet backend={backend} plan={plan} recipes={recipes} onClose={() => setStarting(false)} />}
       {open && <RecipePage meal={open} plan={plan} recipes={recipes} today={today} onTimer={onTimer} onPlan={() => onPlan(open.name)} onClose={() => onOpen(null)} />}
     </Sheet>
   );

@@ -72,6 +72,7 @@ if (asked('coming')) {
 
 const line = (text: string, amount: string | null, name: string, group: string | null = null) => ({ group, line: text, amount, name });
 /** What the made-up reader finds on every page. One line is wrong on purpose, as the function would mark it. */
+let asks = 0;
 const READ: ReadRecipe = {
   servings: '4 servings',
   link: '',
@@ -465,7 +466,8 @@ export const demo: Backend = {
   async askIdeas(request) {
     console.debug('askIdeas', request.job);
     const { ask, change = '' } = request;
-    if (ask.includes('limit')) throw new Error('That is enough for today. Try again tomorrow.');
+    // &lowlimit: the day has only two calls left.
+    if (ask.includes('limit') || (asked('lowlimit') && ++asks > 2)) throw new Error('That is enough for today. Try again tomorrow.');
     await new Promise((resolve) => setTimeout(resolve, 1500));
     if (ask.includes('weather')) return { problem: 'Claude has no ideas for this request. Ask for a kind of meal or food.' };
     if (request.job === 'ideas') {
