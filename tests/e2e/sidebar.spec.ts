@@ -19,7 +19,7 @@ test('the sidebar closes, and the time and weather move next to the title', asyn
 
   await page.reload();
   await expect(title.locator('.clock')).toBeVisible();
-  for (const place of ['Dinner', 'Tasks']) {
+  for (const place of ['Meals', 'Tasks']) {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: place }).click();
     await expect(title.locator('.clock')).toBeVisible();
   }
@@ -59,7 +59,7 @@ test('on a laptop the title bar has no part outside the screen, with the sidebar
 test('the menu has the order of the owner, and the sidebar is only for today', async ({ app, page }) => {
   await app.open();
   const places = page.getByRole('navigation', { name: 'Sections' }).getByRole('button');
-  expect((await places.allTextContents()).slice(0, 5)).toEqual(['Calendar', 'Tasks', 'Dinner', 'Groceries', 'Notes']);
+  expect((await places.allTextContents()).slice(0, 5)).toEqual(['Calendar', 'Tasks', 'Meals', 'Groceries', 'Notes']);
   if (app.isWall) await expect(page.locator('.lists-part')).toHaveCount(0);
   await app.openList('Groceries');
   await expect(page.getByRole('region', { name: 'Groceries' })).toHaveCount(1);

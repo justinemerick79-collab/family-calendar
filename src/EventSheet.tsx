@@ -22,6 +22,7 @@ import { fitTo, isPattern, isRule, isSameRepeat, repeatText } from './repeat';
 import { ChoreTimeContext } from './useChoreTime';
 import { RepeatFields } from './RepeatFields';
 import { Sheet } from './Sheet';
+import type { MealKind } from './dinners';
 import type { Dinners } from './useDinners';
 import type { Recipes } from './useRecipes';
 import { isWall } from './wall';
@@ -79,8 +80,8 @@ interface Props {
   /** The family's town: places near it come first. */
   near: PlaceSearch['near'];
   onTasks: () => void;
-  /** A new item starts as a dinner. A person can change it to an event, and back. */
-  asDinner: boolean;
+  /** A new item starts as this meal. A person can change it to an event, and back. */
+  asMeal: MealKind | undefined;
   plan: Dinners;
   recipes: Recipes;
   /** For a grocery run: how many items are left in its list. */
@@ -99,13 +100,14 @@ interface Props {
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, onTasks, asDinner, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
+export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, onTasks, asMeal, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
   const [event, setEvent] = useState(tapped);
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
   const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
   // The form before a person changed it.
   const [start, setStart] = useState(form);
-  const [what, setWhat] = useState<'event' | 'dinner' | 'birthday' | 'chores'>(asDinner ? 'dinner' : 'event');
+  const [what, setWhat] = useState<'event' | 'meal' | 'birthday' | 'chores'>(asMeal ? 'meal' : 'event');
+  const [kind, setKind] = useState<MealKind>(asMeal ?? 'dinner');
   // A chore time is for everyone and on one day, so its form is shorter.
   const forChores = what === 'chores' || Boolean(event && isChoreTime(event));
   const { count } = useContext(ChoreTimeContext);
@@ -222,17 +224,17 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
 
   const choice = !event && (
     <div className="group segmented" role="group" aria-label="What to add">
-      {([['Event', 'event'], ['Dinner', 'dinner'], ['Birthday', 'birthday'], ['Chore time', 'chores']] as const).map(([label, value]) => (
+      {([['Event', 'event'], ['Meal', 'meal'], ['Birthday', 'birthday'], ['Chore time', 'chores']] as const).map(([label, value]) => (
         <button key={label} aria-pressed={what === value} disabled={busy} onClick={() => { setWhat(value); setError(''); }}>{label}</button>
       ))}
     </div>
   );
-  if (step === 'form' && what === 'dinner') {
-    const chosen = { day: form.startDay, plan, name: form.title, link };
+  if (step === 'form' && what === 'meal') {
+    const chosen = { day: form.startDay, kind, plan, name: form.title, link };
     return (
       <Sheet
         key="panel"
-        title="New dinner"
+        title="New meal"
         onClose={onClose}
         action={<button className="primary" disabled={!plan.dinners} onClick={() => {
           const problem = saveDinner({ ...chosen, today, recipes, online });
@@ -245,7 +247,7 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
         <div className="field" role="group" aria-label="Day">Day
           <div className="when-row"><DateField label="Day" value={form.startDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} /></div>
         </div>
-        <DinnerFields {...chosen} onName={(title) => setForm({ ...form, title })} onLink={setLink} />
+        <DinnerFields {...chosen} onKind={setKind} onName={(title) => setForm({ ...form, title })} onLink={setLink} />
       </Sheet>
     );
   }

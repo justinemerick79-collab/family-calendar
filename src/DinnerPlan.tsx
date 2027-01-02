@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type Day, shortDay } from './dates';
-import { byName, dinnerName, FIXED_CHOICES, linkIn, matching, planDays, readLink, sameName, siteOf, type Meal } from './dinners';
+import { byName, dinnerName, FIXED_CHOICES, freeKind, KINDS, kindName, kindOf, linkIn, matching, planDays, readLink, sameName, siteOf, type Dinner, type Meal, type MealKind } from './dinners';
 import { TrashIcon } from './Icons';
 import { useUnsaved } from './left';
 import { RecipeSheet } from './Recipe';
@@ -12,26 +12,37 @@ import type { Recipes } from './useRecipes';
 import { isWall } from './wall';
 
 
-/** What is for dinner on one day, in "Today" and on the day's sheet. Without `onOpen` it is only text, and a past day with no dinner has none. */
-export function DinnerLine({ day, plan, onOpen }: { day: Day; plan: Dinners; onOpen?: (() => void) | undefined }) {
-  const dinner = plan.dinners?.get(day);
-  const words = dinner ? <>Dinner: <b>{dinnerName(dinner, plan.meals)}</b></> : plan.dinners ? 'Dinner: not planned' : 'Dinner';
-  if (onOpen) return <button className="dinner-line" disabled={!plan.dinners} onClick={onOpen}>{words}</button>;
-  return dinner ? <p className="dinner-line">{words}</p> : null;
+/** The planned meals of one day, in "Today" and on the day's sheet: "Dinner: Tacos". A day with no meal has no line. Without `onOpen` it is only text. */
+export function MealLines({ day, plan, onOpen }: { day: Day; plan: Dinners; onOpen?: ((kind: MealKind) => void) | undefined }) {
+  return plan.on(day).map((dinner) => {
+    const words = <>{kindName(kindOf(dinner))}: <b>{dinnerName(dinner, plan.meals)}</b></>;
+    return onOpen ? <button key={dinner.id} className="dinner-line" onClick={() => onOpen(kindOf(dinner))}>{words}</button> : <p key={dinner.id} className="dinner-line">{words}</p>;
+  });
 }
 
-/** Two weeks of dinners, today first. */
-export function DinnerPlan({ plan, recipes, today, onDay }: { plan: Dinners; recipes: Recipes; today: Day; onDay: (day: Day) => void }) {
+/** Two weeks of meals, today first. A tap on a meal opens it, and each day that is not full has a button for one more. */
+export function DinnerPlan({ plan, recipes, today, onMeal, onAdd }: { plan: Dinners; recipes: Recipes; today: Day; onMeal: (day: Day, kind: MealKind) => void; onAdd: (day: Day, kind: MealKind) => void }) {
   return (
-    <section className="dinner-days" aria-label="Dinners">
+    <section className="dinner-days" aria-label="Meals">
       {planDays(today).map((day) => {
-        const dinner = plan.dinners?.get(day);
-        const status = dinner?.mealId && recipes.statusOf(dinner.mealId);
+        const planned = plan.on(day);
+        const free = plan.dinners && freeKind(planned);
+        const name = day === today ? 'Today' : shortDay(day);
         return (
-          <button key={day} className={day === today ? 'today' : ''} disabled={!plan.dinners} onClick={() => onDay(day)}>
-            <span>{day === today ? 'Today' : shortDay(day)}</span>
-            {dinner ? <b>{dinnerName(dinner, plan.meals)}{status && <small>{status}</small>}</b> : <span>{plan.dinners && 'Not planned'}</span>}
-          </button>
+          <div key={day} role="group" aria-label={name} className={day === today ? 'today' : ''}>
+            <span>{name}</span>
+            <div>
+              {planned.map((dinner) => {
+                const status = dinner.mealId && recipes.statusOf(dinner.mealId);
+                return (
+                  <button key={dinner.id} onClick={() => onMeal(day, kindOf(dinner))}>
+                    <small>{kindName(kindOf(dinner))}</small><b>{dinnerName(dinner, plan.meals)}</b>{status && <small>{status}</small>}
+                  </button>
+                );
+              })}
+              {free && <button className="add" aria-label={`Add meal, ${name}`} onClick={() => onAdd(day, free)}>+ Add meal</button>}
+            </div>
+          </div>
         );
       })}
     </section>
@@ -69,12 +80,13 @@ function RecipeButtons({ meal, recipes, onGet }: { meal: Meal; recipes: Recipes;
   );
 }
 
-/** The dinner of one day, with its recipe. */
-export function DinnerSheet({ day, today, plan, recipes, onTimer, onClose, onRemove }: { day: Day; today: Day; plan: Dinners; recipes: Recipes; onTimer: (id: string) => void; onClose: () => void; onRemove: () => void }) {
-  const dinner = plan.dinners?.get(day);
+/** One meal of one day, with its recipe. */
+export function DinnerSheet({ day, kind, today, plan, recipes, onTimer, onClose, onChange, onRemove }: { day: Day; kind: MealKind; today: Day; plan: Dinners; recipes: Recipes; onTimer: (id: string) => void; onClose: () => void; onChange: () => void; onRemove: (dinner: Dinner) => void }) {
+  const dinner = plan.on(day).find((d) => kindOf(d) === kind);
   const meal = plan.meals.find((m) => m.id === dinner?.mealId);
   const recipe = meal && recipes.recipeOf(meal.id);
   const about = [
+    kindName(kind),
     day === today ? 'Today' : shortDay(day),
     recipe?.link && `From ${siteOf(recipe.link)}`,
     recipe && !recipe.checkedAt && 'Not checked',
@@ -84,10 +96,13 @@ export function DinnerSheet({ day, today, plan, recipes, onTimer, onClose, onRem
   ].filter(Boolean).join('. ');
   return (
     <Sheet
-      title={dinner ? dinnerName(dinner, plan.meals) : 'Dinner'}
+      title={dinner ? dinnerName(dinner, plan.meals) : kindName(kind)}
       onClose={onClose}
       stays
-      action={dinner && <button className="icon" aria-label="Remove dinner" onClick={() => { onRemove(); onClose(); }}><TrashIcon /></button>}
+      action={dinner && <>
+        {day >= today && <button onClick={onChange}>Change</button>}
+        <button className="icon" aria-label="Remove meal" onClick={() => { onRemove(dinner); onClose(); }}><TrashIcon /></button>
+      </>}
     >
       <p className="quiet">{about}</p>
       {meal && !isWall() && (
@@ -96,26 +111,35 @@ export function DinnerSheet({ day, today, plan, recipes, onTimer, onClose, onRem
           <RecipeLink link={meal.link} />
         </div>
       )}
-      {/* A new dinner has its own ticks. */}
-      {recipe && <RecipeView key={`${day} ${recipe.id}`} name={meal.name} recipe={recipe} day={day} onTimer={onTimer} />}
+      {/* A new meal has its own ticks. */}
+      {recipe && <RecipeView key={`${day} ${kind} ${recipe.id}`} name={meal.name} recipe={recipe} day={day} onTimer={onTimer} />}
     </Sheet>
   );
 }
 
-/** A new name can have a link. A saved meal has one already, and a pasted link is in the name. */
+/** A new name can have a link. A saved recipe has one already, and a pasted link is in the name. */
 const canHaveLink = (name: string, meals: Meal[]) => !linkIn(name) && !isChoice(name, meals);
 const isChoice = (name: string, meals: Meal[]) => FIXED_CHOICES.some((c) => sameName(c, name)) || meals.some((m) => !m.removed && sameName(m.name, name));
 
-/** The part of the form for a new item that is only for a dinner. */
-export function DinnerFields({ day, plan, name, onName, link, onLink }: { day: Day; plan: Dinners; name: string; onName: (name: string) => void; link: string; onLink: (link: string) => void }) {
-  const planned = plan.dinners?.get(day);
+const ASK: Record<MealKind, string> = { breakfast: 'What is for breakfast?', lunch: 'What is for lunch?', dinner: 'What is for dinner?', other: 'What is the meal?' };
+
+/** The part of the form for a new item that is only for a meal. */
+export function DinnerFields({ day, kind, onKind, plan, name, onName, link, onLink }: { day: Day; kind: MealKind; onKind: (kind: MealKind) => void; plan: Dinners; name: string; onName: (name: string) => void; link: string; onLink: (link: string) => void }) {
+  const planned = plan.on(day).find((d) => kindOf(d) === kind);
   const old = planned && dinnerName(planned, plan.meals);
   // A chosen meal keeps the others in sight, so that a wrong tap is easy to correct.
-  const choices = [...FIXED_CHOICES, ...matching(plan.meals, isChoice(name, plan.meals) ? '' : name).map((m) => m.name)];
+  const typed = isChoice(name, plan.meals) || plan.recent.some((r) => sameName(r, name)) ? '' : name;
+  const saved = matching(plan.meals, typed).map((m) => m.name);
+  // Words of their own from the last weeks, which are not recipes.
+  const recent = plan.recent.filter((r) => !saved.some((n) => sameName(n, r)) && r.toLowerCase().includes(typed.trim().toLowerCase()));
+  const choices = [...FIXED_CHOICES, ...recent, ...saved];
   return (
     <>
+      <div className="group segmented" role="group" aria-label="Which meal">
+        {KINDS.map(([value, label]) => <button key={value} aria-pressed={kind === value} onClick={() => onKind(value)}>{label}</button>)}
+      </div>
       {old && !sameName(old, name) && <p className="quiet">Replaces {old}</p>}
-      <label className="field">What is for dinner?
+      <label className="field">{ASK[kind]}
         <input placeholder="Name or recipe link" maxLength={2000} autoCapitalize="sentences" autoComplete="off" enterKeyHint="done" value={name} onChange={(e) => onName(e.target.value)} />
       </label>
       {canHaveLink(name, plan.meals) && (
@@ -131,13 +155,13 @@ export function DinnerFields({ day, plan, name, onName, link, onLink }: { day: D
 }
 
 /** Plans what the form says, and reads a new link. Gives back the problem to correct, or nothing. */
-export function saveDinner({ day, today, plan, recipes, name, link, online }: { day: Day; today: Day; plan: Dinners; recipes: Recipes; name: string; link: string; online: boolean }): string {
+export function saveDinner({ day, kind, today, plan, recipes, name, link, online }: { day: Day; kind: MealKind; today: Day; plan: Dinners; recipes: Recipes; name: string; link: string; online: boolean }): string {
   // Words in a hidden field do not count.
   const page = canHaveLink(name, plan.meals) ? readLink(link) : '';
   if (page === null) return 'Use a link that starts with https.';
-  if (!name.trim() && !page) return 'Write what is for dinner, or choose a meal.';
+  if (!name.trim() && !page) return 'Write what the meal is, or choose one.';
   if (day < today) return 'Choose today or a later day.';
-  const added = plan.choose(day, `${name} ${page}`);
+  const added = plan.choose(day, kind, `${name} ${page}`);
   // The wall saves a link and does not read it.
   if (added && online && !isWall() && !recipes.recipeOf(added.id) && !recipes.draftOf(added.id)) recipes.read(added);
   return '';

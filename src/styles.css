@@ -671,15 +671,18 @@ p.dinner-line { min-height: 0; padding: 0; }
 .tasks-line.now span { flex: none; }
 /* A line with a list has an icon, so nobody takes it for an appointment. */
 .chip .what svg { width: 1.1em; height: 1.1em; margin-right: 0.3em; vertical-align: -0.15em; }
-/* Two columns of one week each. A phone has one. */
+/* Two columns of one week each. A phone has one. A day is a row: its name, then its meals and a button for one more. */
 .dinner-days { flex: 1; display: grid; grid-auto-flow: column; grid-template: repeat(7, minmax(max-content, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 0 calc(var(--gap) * 2); }
-.dinner-days button { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); align-items: center; padding: 0.3rem 0.8rem; border-radius: 0; border-bottom: 2px solid var(--line); background: none; text-align: left; overflow-wrap: anywhere; }
+.dinner-days > div { display: grid; grid-template-columns: 7em minmax(0, 1fr); align-items: center; gap: var(--u); padding: var(--u) calc(2 * var(--u)); border-bottom: 2px solid var(--line); }
 /* The last day of each column. */
-.dinner-days button:nth-child(7n) { border-bottom: 0; }
-.dinner-days span { color: var(--quiet); font-weight: 550; }
+.dinner-days > div:nth-child(7n) { border-bottom: 0; }
+.dinner-days > div > span { color: var(--quiet); font-weight: 550; }
 .dinner-days .today > span { color: var(--mark); font-weight: 700; }
-.dinner-days b { font-size: 1.25em; font-weight: 650; }
-.dinner-days small { display: block; color: var(--quiet); font-size: 0.75em; font-weight: 550; }
+.dinner-days > div > div { display: flex; flex-wrap: wrap; gap: var(--u); }
+.dinner-days button { min-height: var(--touch); padding: calc(0.5 * var(--u)) calc(2 * var(--u)); text-align: left; overflow-wrap: anywhere; }
+.dinner-days b { display: block; font-size: 1.1em; font-weight: 650; }
+.dinner-days small { display: block; color: var(--quiet); font-size: 0.72em; font-weight: 600; }
+.dinner-days .add { background: none; color: var(--accent); font-weight: 600; }
 
 /* Recipe */
 .recipe-part { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
@@ -912,7 +915,8 @@ body:has(.overlay.panel) > #root > .keyboard { right: max(var(--sidebar-width), 
 
   .layout:not([data-section='lists']) .lists-part { display: none; }
   .dinner-days { grid-auto-flow: row; grid-template: none; }
-  .dinner-days button:nth-child(7) { border-bottom: 2px solid var(--line); }
+  .dinner-days > div:nth-child(7) { border-bottom: 2px solid var(--line); }
+  .dinner-days > div { grid-template-columns: 5.5em minmax(0, 1fr); }
   .rail { position: fixed; z-index: 1; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 4px 4px env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--line); }
   .rail button { gap: 1px; height: 60px; border-radius: 12px; }
   .rail button[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); color: var(--accent); }

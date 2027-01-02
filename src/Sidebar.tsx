@@ -2,7 +2,7 @@ import { useContext, type ReactNode } from 'react';
 import { Stars } from './StarsCard';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
-import { DinnerLine } from './DinnerPlan';
+import { MealLines } from './DinnerPlan';
 import { eventCount, eventsOn, longDay, toDay, type Day } from './dates';
 import { EventChip } from './EventChip';
 import { Holiday } from './Holiday';
@@ -16,6 +16,7 @@ import { countTasks, tasksText } from './tasks';
 import { useChoreLog } from './useChoreLog';
 import { useList } from './useList';
 import { SchoolContext } from './useSchools';
+import type { MealKind } from './dinners';
 import type { Dinners } from './useDinners';
 import type { FamilyWeather } from './useWeather';
 import { Weather } from './Weather';
@@ -33,7 +34,7 @@ interface Props {
   timer: ReactNode;
   weather: FamilyWeather;
   dinners: Dinners;
-  onDinner: () => void;
+  onMeal: (kind: MealKind) => void;
   coming: ReactNode;
 }
 
@@ -44,8 +45,8 @@ export const NowBar = ({ backend, now, weather, timer }: Pick<Props, 'backend' |
   <div className="now-bar"><Clock now={now} /><Weather weather={weather} now={now} /><Stars backend={backend} today={toDay(now)} />{timer}</div>
 );
 
-/** Clock, weather, the timer while it runs, and today: the dinner, the events and how many tasks are left. */
-export function Sidebar({ backend, now, events, onEvent, onTasks, onStars, list, timer, weather, dinners, onDinner, coming }: Props) {
+/** Clock, weather, the timer while it runs, and today: the planned meals, the events and how many tasks are left. */
+export function Sidebar({ backend, now, events, onEvent, onTasks, onStars, list, timer, weather, dinners, onMeal, coming }: Props) {
   const { only } = useContext(OnlyContext);
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
@@ -70,7 +71,7 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, onStars, list,
           {shown > 0 && <span className="quiet">{eventCount(shown)}</span>}
         </div>
         {choreTime.on && <button className="tasks-line now" onClick={onTasks}><ChoresIcon /><b>{choreTime.on.title} now</b>{countText(choreTime.count) && <span>{countText(choreTime.count)}</span>}</button>}
-        <DinnerLine day={today} plan={dinners} onOpen={onDinner} />
+        <MealLines day={today} plan={dinners} onOpen={onMeal} />
         <div className="cards">
           {todays.map((e) => (
             <EventChip key={e.id} event={e} now={now} onClick={() => onEvent(e)} />

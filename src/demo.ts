@@ -2,7 +2,7 @@ import type { CalEvent, EventDraft, Holiday, LinkedAnswer, LinkedEvent, Place, R
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import { choreWeek, EVERY_DAY, SCHOOL_DAYS, type ChoreRecord } from './chores';
-import type { Dinner } from './dinners';
+import { toDinner, type Dinner, type MealKind } from './dinners';
 import type { ListName, Lists } from './lists';
 import type { Town } from './forecast';
 import { readNight, type Night } from './night';
@@ -184,8 +184,10 @@ if (asked('report')) {
 log.push(earlier('bonus1', '', addDays(today, -1), 'Helped a friend', 'bonus'));
 if (asked('kids')) log.push({ ...earlier('bonus2', '', today, 'Good manners', 'bonus'), person: 'kim', by: ['kim'], stars: 6 }, { ...earlier('bonus3', '', today, 'Set the table', 'bonus'), person: 'lee', by: ['lee'], stars: 2 });
 log.push({ ...routineRecord(lists.routines[0]!, 'alex', today), at: 0, checked: { s1: true, s2: true } });
-const dinnerOn = (n: number, mealId: string, name: string): Dinner => ({ id: addDays(today, n), day: addDays(today, n), mealId, name });
-let dinners = [dinnerOn(-1, 'm3', 'Chicken and rice'), dinnerOn(0, 'm1', 'Tacos'), dinnerOn(2, 'm2', 'Pizza'), dinnerOn(3, '', 'Leftovers')];
+const dinnerOn = (n: number, mealId: string, name: string, kind: MealKind = 'dinner'): Dinner => toDinner(addDays(today, n), kind, mealId, name);
+let dinners = [dinnerOn(-1, 'm3', 'Chicken and rice'), dinnerOn(0, 'm1', 'Tacos'), dinnerOn(2, 'm2', 'Pizza'), dinnerOn(3, '', 'Leftovers'),
+  // `&meals` = other meals than dinner.
+  ...(asked('meals') ? [dinnerOn(0, '', 'Oatmeal', 'breakfast'), dinnerOn(-2, '', 'Pizza take out', 'lunch'), dinnerOn(1, '', 'Bagels', 'breakfast'), dinnerOn(1, '', 'Sandwiches', 'lunch')] : [])];
 let notifyDinners: ((dinners: Dinner[]) => void) | undefined;
 const logWatchers = new Set<(records: ChoreRecord[]) => void>();
 const notifyLog = (records: ChoreRecord[]) => logWatchers.forEach((onChange) => onChange(records));

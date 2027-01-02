@@ -16,7 +16,7 @@ const box = (app: App, n: number) => step(app, n).getByRole('checkbox');
 const strip = (app: App) => app.page.locator('.timers button');
 const meal = async (app: App, name: string, link?: string) => {
   await app.open();
-  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
+  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
   await button(app, 'All meals').click();
   await inSheet(app, name).click();
   if (link !== undefined) await app.sheet().last().getByLabel('Recipe link').fill(link);
@@ -28,7 +28,7 @@ const read = async (app: App) => {
 };
 /** Plans a saved meal for an empty day in "Dinner", and opens it. */
 const plan = async (app: App, day: string, name: string) => {
-  const row = app.page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: day });
+  const row = app.page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: day }).getByRole('button').first();
   await row.click();
   await inSheet(app, name).click();
   await inSheet(app, 'Save').click();
@@ -254,21 +254,21 @@ test('the daily limit says so, and a meal with no link starts with pasted text',
 
 test('with no connection a person can cook and tick, and cannot get a recipe', async ({ app, page, context }) => {
   await app.open();
-  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
+  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
   await context.setOffline(true);
   await plan(app, 'Thu, Jan 14', 'Chicken and rice');
   if (!app.isWall) await expect(inSheet(app, 'Get recipe')).toBeDisabled();
   await inSheet(app, 'Close').click();
-  await page.getByRole('region', { name: 'Dinners' }).getByRole('button', { name: 'Today' }).click();
+  await page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: 'Today' }).getByRole('button').first().click();
   await box(app, 2).click();
   await expect(box(app, 2)).toBeChecked();
 });
 
-const dinners = (app: App) => app.page.getByRole('region', { name: 'Dinners' });
+const dinners = (app: App) => app.page.getByRole('region', { name: 'Meals' });
 const paste = async (app: App, text: string) => {
   await app.open();
-  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner', exact: true }).click();
-  await dinners(app).getByRole('button', { name: 'Thu, Jan 14' }).click();
+  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
+  await dinners(app).getByRole('group', { name: 'Thu, Jan 14' }).getByRole('button').first().click();
   await app.sheet().getByLabel('What is for dinner?').fill(text);
   await inSheet(app, 'Save').click();
 };
@@ -276,7 +276,7 @@ const paste = async (app: App, text: string) => {
 test('a pasted link becomes a dinner with a name and a recipe, with no other tap', async ({ app, page }) => {
   // Long links were cut at 60 characters before.
   await paste(app, `https://example.com/recipes/2024/easy-pho-recipe/?from=${'x'.repeat(80)}`);
-  const day = dinners(app).getByRole('button', { name: 'Thu, Jan 14' });
+  const day = dinners(app).getByRole('group', { name: 'Thu, Jan 14' }).getByRole('button').first();
   await expect(day).toContainText('Easy pho');
   if (app.isWall) return expect(day).not.toContainText('Reading');
   await expect(day).toContainText('Reading the recipe');
@@ -292,10 +292,10 @@ test('a pasted link that needs a person says so, and keeps a name that came with
   if (app.isWall) return;
   await paste(app, 'Sunday roast https://example.com/roast');
   await page.clock.runFor(2000);
-  const day = dinners(app).getByRole('button', { name: 'Thu, Jan 14' });
+  const day = dinners(app).getByRole('group', { name: 'Thu, Jan 14' }).getByRole('button').first();
   await expect(day).toContainText('Sunday roastCheck the recipe');
   await day.click();
-  await inSheet(app, 'Remove dinner').click();
+  await inSheet(app, 'Remove meal').click();
   await day.click();
   // The link can have its own field.
   await app.sheet().getByLabel(/Recipe link/).fill('https://example.com/blocked');

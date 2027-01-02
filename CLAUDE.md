@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&school`, `&noschool`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids` (with `&five` for five children), `&household`, `&rewards`, and `&routines`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&school`, `&noschool`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids` (with `&five` for five children), `&household`, `&rewards`, `&meals`, and `&routines`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -192,8 +192,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   A medal follows its own width in steps (container queries in `src/styles.css`). Its sizes are never a part of that width (`cqw`): a height that follows the width is measured wrong. A row has 5 medals at most.
   "Coming up" gives up lines for them (`useRoom` in `src/ComingUp.tsx`), and "2 more" stands next to its title. `src/starFlight.ts` lets a star fly from the tapped check to the next empty star of today on the child's medal (or to the number in Tasks), and gives a burst for a bonus:
   only on the device that marks, under one second, and not with "reduce motion". Nothing moves by itself on the wall. A gold star on gold has its edge in `--star`: the fill alone has too little contrast.
-- Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
-  so a day has one dinner. A new dinner is made in the form for a new event, with "Event / Dinner / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
+- Meals (owner, 2027-01-01): on the screen a planned meal is a "meal" and a saved dish is a "recipe". In the code they are still `Dinner` and `Meal`, as in the data. A meal has a kind: breakfast, lunch, dinner or other,
+  one of each for a day. A dinner is `dinners/{day}` with no `kind`, as before; the others are `dinners/{day}_{kind}` (`toDinner`). Words of your own ("Pizza take out") are saved on the day only, with no `mealId`, and never become a recipe;
+  the form offers the last 8 again (`recentNames`). "Today" has a line only for a planned meal.
+- Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. A new meal is made in the form for a new event, with "Event / Meal / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
 - Recipes: `readRecipe` in `functions/src/index.ts` sends the link or the pasted text to Claude Opus (owner's choice, 2026-12-22), and nothing else.
   Each reading costs money (about 6 to 15 cents), so only a tap starts one, 10 a day at most (`recipeUse/{day}`), with no automatic second try.

@@ -5,17 +5,51 @@ import { addDays, daysFrom, type Day } from './dates';
 /** `autoName` = the app made the name from a link, so the recipe reader may give a better one. */
 export interface Meal { id: string; name: string; link: string; removed: boolean; createdAt: number; autoName?: boolean }
 
-/** The ID is the day, so a day cannot have two dinners. */
+/** On the screen a `Dinner` is a meal, and a `Meal` is a recipe (owner, 2027-01-01). The names in the code stay with the data. */
+export type MealKind = 'breakfast' | 'lunch' | 'dinner' | 'other';
+/** In the order of the day. */
+export const KINDS: [MealKind, string][] = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['other', 'Other']];
+export const kindName = (kind: MealKind) => KINDS.find(([k]) => k === kind)![1];
+
+/** A planned meal. The ID has the day and the kind, so a day cannot have two dinners. */
 export interface Dinner {
-  id: Day;
-  /** The same as the ID, because Firestore cannot search a range of IDs as simply. */
+  /** The day for a dinner, which was the only kind until 2027-01-01. For the others the day and the kind: see `idOf`. */
+  id: string;
+  /** Firestore searches a range of days with this. */
   day: Day;
-  /** Empty for a fixed choice. */
+  /** None = dinner. */
+  kind?: MealKind;
+  /** Empty for a fixed choice and for words of your own, which are only for this day. */
   mealId: string;
   name: string;
 }
+export const kindOf = (dinner: Dinner): MealKind => dinner.kind ?? 'dinner';
+export const idOf = (day: Day, kind: MealKind) => (kind === 'dinner' ? day : `${day}_${kind}`);
+/** A dinner is saved with no kind, as before, so that a device with an older app reads it. */
+export const toDinner = (day: Day, kind: MealKind, mealId: string, name: string): Dinner =>
+  ({ id: idOf(day, kind), day, mealId, name, ...(kind !== 'dinner' && { kind }) });
+
+const place = (dinner: Dinner) => KINDS.findIndex(([k]) => k === kindOf(dinner));
+/** The meals of each day, in the order of the day. */
+export function byDay(dinners: Dinner[]): Map<Day, Dinner[]> {
+  const days = new Map<Day, Dinner[]>();
+  [...dinners].sort((a, b) => place(a) - place(b)).forEach((d) => days.set(d.day, [...(days.get(d.day) ?? []), d]));
+  return days;
+}
+/** The kind that a new meal of this day starts with: dinner is the common one. Null for a full day. */
+export const freeKind = (planned: Dinner[]): MealKind | null =>
+  (['dinner', 'breakfast', 'lunch', 'other'] as const).find((kind) => !planned.some((d) => kindOf(d) === kind)) ?? null;
 
 export const FIXED_CHOICES = ['Leftovers', 'Eating out'];
+const RECENT = 8;
+/** The last words of their own that the family planned, such as "Pizza take out". They are not recipes, so the plan is their only memory. */
+export function recentNames(dinners: Dinner[]): string[] {
+  const names: string[] = [];
+  [...dinners].sort((a, b) => b.day.localeCompare(a.day)).forEach(({ mealId, name }) => {
+    if (!mealId && ![...FIXED_CHOICES, ...names].some((n) => sameName(n, name))) names.push(name);
+  });
+  return names.slice(0, RECENT);
+}
 /** How long a past dinner still shows on its day. */
 const PAST_DAYS = 60;
 

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Backend } from './backend';
 import type { Day } from './dates';
-import { dinnersFrom, FIXED_CHOICES, linkIn, nameFromLink, sameName, type Dinner, type Meal } from './dinners';
+import { byDay, dinnersFrom, FIXED_CHOICES, linkIn, nameFromLink, recentNames, sameName, toDinner, type Dinner, type Meal, type MealKind } from './dinners';
 import { newItemId } from './lists';
 import { useList } from './useList';
 
 const NO_MEALS: Meal[] = [];
+const NO_DINNERS: Dinner[] = [];
 
-/** The dinner plan and the saved meals, live, with the changes that a person can make. */
+/** The planned meals and the saved recipes, live, with the changes that a person can make. */
 export function useDinners(backend: Backend, today: Day) {
   const { items, error, run } = useList(backend, 'meals');
   const meals = items ?? NO_MEALS;
@@ -15,16 +16,20 @@ export function useDinners(backend: Backend, today: Day) {
   const [loadError, setLoadError] = useState('');
   const since = dinnersFrom(today);
   useEffect(() => backend.watchDinners(since, setLoaded, setLoadError), [backend, since]);
-  // Undefined until the first load, so that no day says "not planned" by mistake.
-  const dinners = useMemo(() => loaded && new Map(loaded.map((d) => [d.day, d])), [loaded]);
+  // Undefined until the first load, so that no form says that a day is free by mistake.
+  const dinners = useMemo(() => loaded && byDay(loaded), [loaded]);
+  const recent = useMemo(() => recentNames(loaded ?? []), [loaded]);
 
-  const plan = (day: Day, mealId: string, name: string) => run(backend.saveDinners([{ id: day, day, mealId, name }], []));
+  const plan = (day: Day, kind: MealKind, mealId: string, name: string) => run(backend.saveDinners([toDinner(day, kind, mealId, name)], []));
   return {
     dinners,
+    /** The meals of one day, in the order of the day. */
+    on: (day: Day) => dinners?.get(day) ?? NO_DINNERS,
+    recent,
     meals,
     error: error || loadError,
-    /** Plans a saved meal, a fixed choice, or a new name or link, which it saves as a meal. Gives back the meal of a link. */
-    choose(day: Day, typed: string): Pick<Meal, 'id' | 'link'> | undefined {
+    /** Plans a saved recipe, a fixed choice, a new link, which it saves as a recipe, or words of your own, which stay on that day. Gives back the recipe of a link. */
+    choose(day: Day, kind: MealKind, typed: string): Pick<Meal, 'id' | 'link'> | undefined {
       const found = linkIn(typed);
       if (found) {
         const { link, rest } = found;
@@ -34,20 +39,17 @@ export function useDinners(backend: Backend, today: Day) {
         const own = rest && !meals.some((m) => sameName(m.name, rest)) ? rest.slice(0, 60) : '';
         if (known) run(backend.changeItem('meals', id, { link, removed: false }));
         else run(backend.addItem('meals', { id, name: own || name, link, removed: false, createdAt: Date.now(), autoName: !own }));
-        plan(day, id, known ? name : own || name);
+        plan(day, kind, id, known ? name : own || name);
         return { id, link };
       }
       const name = typed.trim().slice(0, 60);
       const fixed = FIXED_CHOICES.find((c) => sameName(c, name));
-      if (fixed) return void plan(day, '', fixed);
-      const meal = meals.find((m) => sameName(m.name, name));
-      const id = meal?.id ?? newItemId();
-      if (!meal) run(backend.addItem('meals', { id, name, link: '', removed: false, createdAt: Date.now() }));
-      else if (meal.removed) run(backend.changeItem('meals', id, { removed: false }));
-      plan(day, id, meal?.name ?? name);
+      const meal = fixed ? undefined : meals.find((m) => sameName(m.name, name));
+      if (meal?.removed) run(backend.changeItem('meals', meal.id, { removed: false }));
+      plan(day, kind, meal?.id ?? '', fixed ?? meal?.name ?? name);
       return undefined;
     },
-    clear: (day: Day) => run(backend.saveDinners([], [day])),
+    clear: (dinner: Dinner) => run(backend.saveDinners([], [dinner.id])),
     putBack: (dinner: Dinner) => run(backend.saveDinners([dinner], [])),
     changeMeal: (id: string, change: Partial<Omit<Meal, 'id'>>) => run(backend.changeItem('meals', id, change.name ? { ...change, autoName: false } : change)),
   };

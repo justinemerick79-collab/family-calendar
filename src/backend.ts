@@ -50,7 +50,7 @@ export interface Backend {
   removeRecord(record: Pick<ChoreRecord, 'id' | 'person' | 'choreId'>, once: boolean): Promise<void>;
   watchDinners(since: Day, onChange: (dinners: Dinner[]) => void, onError: (message: string) => void): () => void;
   /** All or nothing, so that a dinner that moves cannot get lost halfway. */
-  saveDinners(save: Dinner[], remove: Day[]): Promise<void>;
+  saveDinners(save: Dinner[], remove: string[]): Promise<void>;
   /** Reads a recipe with AI. The result comes through the list `recipeDrafts`. */
   readRecipe(request: ReadRequest): Promise<void>;
   /** The family's town for the weather. null = none. */

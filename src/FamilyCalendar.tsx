@@ -5,8 +5,8 @@ import { DEFAULT_CATEGORIES } from './categories';
 import { addDays, addMonths, daysFrom, eventsOn, format, longDay, monthDays, toDay, weekRange, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { DayView } from './DayView';
-import { AllMeals, DinnerLine, DinnerPlan, DinnerSheet } from './DinnerPlan';
-import { dinnerName, type Dinner } from './dinners';
+import { AllMeals, DinnerPlan, DinnerSheet, MealLines } from './DinnerPlan';
+import { dinnerName, type Dinner, type MealKind } from './dinners';
 import { EventSheet, LinkedSheet } from './EventSheet';
 import { isOut } from './linked';
 import { ChoreList } from './ChoreList';
@@ -46,14 +46,14 @@ import { SchoolContext, useSchools } from './useSchools';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
-type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent; isCopy?: boolean } | { kind: 'new'; day: Day; dinner?: boolean; at?: { time: string; people: string[] } } | { kind: 'dinner'; day: Day } | { kind: 'meals' } | { kind: 'settings' };
+type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent; isCopy?: boolean } | { kind: 'new'; day: Day; meal?: MealKind; at?: { time: string; people: string[] } } | { kind: 'dinner'; day: Day; meal: MealKind } | { kind: 'meals' } | { kind: 'settings' };
 
 type View = 'day' | 'week' | 'month';
 const VIEWS: [View, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
 
 const NOBODY: Person[] = [];
 /** The menu, in the owner's order (2026-12-28). */
-const PLACES = [['calendar', 'Calendar', CalendarIcon], ['chores', 'Tasks', ChoresIcon], ['dinner', 'Dinner', DinnerIcon], ['grocery', 'Groceries', GroceriesIcon], ['notes', 'Notes', NotesIcon]] as const;
+const PLACES = [['calendar', 'Calendar', CalendarIcon], ['chores', 'Tasks', ChoresIcon], ['dinner', 'Meals', DinnerIcon], ['grocery', 'Groceries', GroceriesIcon], ['notes', 'Notes', NotesIcon]] as const;
 /** The wall goes back to the calendar of everyone, or to Tasks in a chore time, after this long without a touch. */
 const BACK_MS = 3 * 60_000;
 /** Food can be in the oven for a long time between two steps. */
@@ -174,7 +174,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const openLinked = open?.kind === 'event' && open.event.linked ? linked.find(open.event.id) ?? open.event : null;
   const views = { days, events, today, now, onDay: (day: Day) => setOpen({ kind: 'day', day }), onEvent: (event: CalEvent) => setOpen({ kind: 'event', event }) };
 
-  const onDinner = (day: Day) => setOpen(dinners.dinners?.has(day) ? { kind: 'dinner', day } : { kind: 'new', day, dinner: true });
+  const onMeal = (day: Day, meal: MealKind) => setOpen({ kind: 'dinner', day, meal });
   const openList = list === 'chores' ? <ChoreList backend={backend} starsOf={starsOf} onStars={setStarsOf} /> : list === 'notes' ? <NoteList backend={backend} /> : (
     <GroceryLists
       backend={backend}
@@ -207,7 +207,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   const nowBar = sidebar.closed && <NowBar backend={backend} now={now} weather={weather} timer={timer} />;
   const sidebarButton = sidebar.wide && <button className="icon" onClick={sidebar.toggle} aria-label={sidebar.closed ? 'Show sidebar' : 'Hide sidebar'}><SidebarIcon /></button>;
   const dinnerProblem = dinners.error || recipes.error;
-  const dinnerError = dinnerProblem && <p className="banner" role="alert">Dinner: {dinnerProblem}</p>;
+  const dinnerError = dinnerProblem && <p className="banner" role="alert">Meals: {dinnerProblem}</p>;
 
   return (
     <PeopleContext value={people}>
@@ -237,13 +237,13 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           {openList}
         </main> : section === 'dinner' ? <main className="calendar board">
           <header className="toolbar">
-            <h1>Dinner</h1>
+            <h1>Meals</h1>
             {nowBar}
             <button onClick={() => setOpen({ kind: 'meals' })}>All meals</button>
             {sidebarButton}
           </header>
           {dinnerError}
-          <DinnerPlan plan={dinners} recipes={recipes} today={today} onDay={onDinner} />
+          <DinnerPlan plan={dinners} recipes={recipes} today={today} onMeal={onMeal} onAdd={(day, meal) => setOpen({ kind: 'new', day, meal })} />
         </main> : <main className="calendar">
           <header className="toolbar" data-view={view}>
             {/* Before the title: after it, the arrows would move with the length of the month. */}
@@ -285,10 +285,10 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
               : <WeekView {...views} onAdd={online ? (day) => setOpen({ kind: 'new', day }) : undefined} onNext={() => move(1)} />}
           </div>
         </main>}
-        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={!sidebar.wide && <>{list === 'chores' && <PersonPicker />}{openList}</>} onTasks={() => go('chores')} onStars={(child) => { go('chores'); setStarsOf(child); }} timer={timer} weather={weather} dinners={dinners} onDinner={() => onDinner(today)} coming={<ComingUp coming={coming} today={today} onEvent={(event) => setOpen({ kind: 'event', event, isCopy: true })} />} />}
+        {!sidebar.closed && <Sidebar backend={backend} now={now} events={todaysEvents} onEvent={views.onEvent} list={!sidebar.wide && <>{list === 'chores' && <PersonPicker />}{openList}</>} onTasks={() => go('chores')} onStars={(child) => { go('chores'); setStarsOf(child); }} timer={timer} weather={weather} dinners={dinners} onMeal={(meal) => onMeal(today, meal)} coming={<ComingUp coming={coming} today={today} onEvent={(event) => setOpen({ kind: 'event', event, isCopy: true })} />} />}
       </div>
       {open?.kind === 'day' && (
-        <DaySheet online={online} now={now} day={open.day} events={events} dinner={<DinnerLine day={open.day} plan={dinners} onOpen={open.day < today ? undefined : () => onDinner(open.day)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
+        <DaySheet online={online} now={now} day={open.day} events={events} dinner={<MealLines day={open.day} plan={dinners} onOpen={open.day < today ? undefined : (meal) => onMeal(open.day, meal)} />} onClose={close} onEvent={views.onEvent} onAdd={() => setOpen({ kind: 'new', day: open.day })} />
       )}
       {openLinked && <LinkedSheet event={openLinked} categories={categories} onGoing={(person, goes) => linked.setGoing(openLinked, person, goes)} onClose={close} />}
       {!openLinked && (open?.kind === 'event' || open?.kind === 'new') && (
@@ -303,7 +303,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           today={today}
           near={weather.town ?? undefined}
           onTasks={() => { close(); go('chores'); }}
-          asDinner={open.kind === 'new' && Boolean(open.dinner)}
+          asMeal={open.kind === 'new' ? open.meal : undefined}
           plan={dinners}
           recipes={recipes}
           run={run && {
@@ -327,9 +327,9 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           }}
         />
       )}
-      {open?.kind === 'dinner' && <DinnerSheet day={open.day} today={today} plan={dinners} recipes={recipes} onTimer={setTimerOpen} onClose={close} onRemove={() => {
-        setRemoved(dinners.dinners?.get(open.day) ?? null);
-        dinners.clear(open.day);
+      {open?.kind === 'dinner' && <DinnerSheet day={open.day} kind={open.meal} today={today} plan={dinners} recipes={recipes} onTimer={setTimerOpen} onClose={close} onChange={() => setOpen({ kind: 'new', day: open.day, meal: open.meal })} onRemove={(dinner) => {
+        setRemoved(dinner);
+        dinners.clear(dinner);
       }} />}
       {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}

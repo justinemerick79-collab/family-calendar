@@ -96,10 +96,10 @@ test('a half-typed name in Settings, or in a window above it, keeps both open', 
 test('an open dinner stays much longer than 5 minutes', async ({ app, page }) => {
   if (!app.isWall) return;
   await app.open();
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Dinner' }).click();
-  await page.locator('.board').getByRole('button', { name: /Today/ }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals' }).click();
+  await page.locator('.board').getByRole('group', { name: 'Today' }).getByRole('button').first().click();
   await expect(app.sheet()).toBeVisible();
-  await expect(app.sheet().getByRole('button', { name: 'Remove dinner' })).toBeVisible();
+  await expect(app.sheet().getByRole('button', { name: 'Remove meal' })).toBeVisible();
   await wait(app, 12);
   await expect(app.sheet()).toBeVisible();
 });

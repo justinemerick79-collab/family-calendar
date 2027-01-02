@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dinnerName, linkIn, matching, nameFromLink, readLink, type Dinner, type Meal } from '../src/dinners';
+import { byDay, dinnerName, freeKind, idOf, kindOf, linkIn, matching, nameFromLink, readLink, recentNames, toDinner, type Dinner, type Meal } from '../src/dinners';
 
 const meal = (id: string, name: string, removed = false): Meal => ({ id, name, link: '', removed, createdAt: 1 });
 const dinner = (day: string, mealId: string, name: string): Dinner => ({ id: day, day, mealId, name });
@@ -39,4 +39,28 @@ test('a link gives a name that no other meal has', () => {
   expect(nameFromLink('https://www.example.com/pho', ['pho', 'Pho (example.com)'])).toBe('Pho (example.com 2)');
   expect(nameFromLink('https://example.com/leftovers', [])).toBe('Leftovers (example.com)');
   expect(nameFromLink(`https://example.com/${'a'.repeat(200)}`, ['a'.repeat(60)]).length).toBeLessThanOrEqual(60);
+});
+
+test('a day has one meal of each kind, in the order of the day, and a dinner is saved as before', () => {
+  expect(toDinner(tue, 'dinner', 'm1', 'Tacos')).toEqual({ id: tue, day: tue, mealId: 'm1', name: 'Tacos' });
+  expect(toDinner(tue, 'lunch', '', 'Soup')).toEqual({ id: `${tue}_lunch`, day: tue, kind: 'lunch', mealId: '', name: 'Soup' });
+  expect(idOf(tue, 'other')).toBe(`${tue}_other`);
+  // A dinner from before the kinds has none.
+  expect(kindOf(dinner(tue, '', 'Leftovers'))).toBe('dinner');
+  const days = byDay([toDinner(tue, 'other', '', 'Popcorn'), dinner(tue, 'm1', 'Tacos'), toDinner(tue, 'breakfast', '', 'Oatmeal'), dinner('2027-01-13', '', 'Eating out')]);
+  expect(days.get(tue)!.map((d) => d.name)).toEqual(['Oatmeal', 'Tacos', 'Popcorn']);
+  expect(days.get('2027-01-13')).toHaveLength(1);
+});
+
+test('a new meal starts as dinner, then as the next kind that the day does not have', () => {
+  expect(freeKind([])).toBe('dinner');
+  expect(freeKind([dinner(tue, '', 'Leftovers')])).toBe('breakfast');
+  expect(freeKind([dinner(tue, '', 'Leftovers'), toDinner(tue, 'breakfast', '', 'Eggs')])).toBe('lunch');
+  expect(freeKind((['breakfast', 'lunch', 'dinner', 'other'] as const).map((k) => toDinner(tue, k, '', 'x')))).toBeNull();
+});
+
+test('the last words of their own are choices: newest first, one time each, and no recipe or fixed choice', () => {
+  const planned = [dinner('2027-01-10', '', 'Pizza take out'), dinner('2027-01-12', '', 'pizza take out'), dinner('2027-01-11', 'm1', 'Tacos'), dinner('2027-01-09', '', 'Leftovers'), toDinner('2027-01-12', 'lunch', '', 'Sandwiches')];
+  expect(recentNames(planned)).toEqual(['pizza take out', 'Sandwiches']);
+  expect(recentNames(Array.from({ length: 12 }, (_, n) => dinner(`2027-01-${10 + n}`, '', `Meal ${n}`)))).toHaveLength(8);
 });
