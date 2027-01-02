@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Backend } from './backend';
 import type { Day } from './dates';
-import { byDay, dinnersFrom, FIXED_CHOICES, linkIn, nameFromLink, recentNames, sameName, toDinner, type Dinner, type Meal, type MealKind } from './dinners';
+import { byDay, dinnersFrom, FIXED_CHOICES, lately, linkIn, nameFromLink, recentNames, sameName, toDinner, type Dinner, type Meal, type MealKind } from './dinners';
 import { newItemId } from './lists';
 import { useList } from './useList';
 
@@ -19,6 +19,7 @@ export function useDinners(backend: Backend, today: Day) {
   // Undefined until the first load, so that no form says that a day is free by mistake.
   const dinners = useMemo(() => loaded && byDay(loaded), [loaded]);
   const recent = useMemo(() => recentNames(loaded ?? []), [loaded]);
+  const latest = useMemo(() => lately(loaded ?? [], meals), [loaded, meals]);
 
   const plan = (day: Day, kind: MealKind, mealId: string, name: string) => run(backend.saveDinners([toDinner(day, kind, mealId, name)], []));
   return {
@@ -26,6 +27,8 @@ export function useDinners(backend: Backend, today: Day) {
     /** The meals of one day, in the order of the day. */
     on: (day: Day) => dinners?.get(day) ?? NO_DINNERS,
     recent,
+    /** The last different meals that were planned, for the form of a new meal. */
+    lately: latest,
     meals,
     error: error || loadError,
     /** Plans a saved recipe, a fixed choice, a new link, which it saves as a recipe, or words of your own, which stay on that day. Gives back the recipe of a link. */

@@ -469,7 +469,7 @@ export const demo: Backend = {
     // &lowlimit: the day has only two calls left.
     if (ask.includes('limit') || (asked('lowlimit') && ++asks > 2)) throw new Error('That is enough for today. Try again tomorrow.');
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (ask.includes('weather')) return { problem: 'Claude has no ideas for this request. Ask for a kind of meal or food.' };
+    if (ask.includes('weather')) return { problem: 'No ideas came for this request. Ask for a kind of meal or food.' };
     if (request.job === 'ideas') {
       const names = request.before?.length ? ['Veggie fried rice', 'Baked ziti', 'Turkey chili', 'Fish tacos'] : ['Lemon chicken and rice', 'Bean quesadillas', 'Sausage pasta', 'Egg fried rice'];
       return { ideas: names.map((name, n) => ({ name, line: `${ask}: a family dish${change && `, ${change}`}.`, minutes: 25 + 20 * n })) };

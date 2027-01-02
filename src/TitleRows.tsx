@@ -6,9 +6,10 @@ export interface TitleRow { id: string; name: string; line?: ReactNode; food?: F
 /**
  * A list of titles (owner, 2027-01-01): recipes, dishes, requests, places. Not for short fixed choices, which stay buttons in a row.
  * The mark says what a tap does, so no sentence has to: an arrow opens, a circle picks one, a square ticks several.
+ * `plain` has no mark: a tap takes the row, and the list goes away.
  * A row with `off` is only shown. `after` is a second button at the end of a line.
  */
-export function TitleRows({ kind, label, rows, chosen = [], disabled, onTap }: { kind: 'open' | 'one' | 'many'; label: string; rows: TitleRow[]; chosen?: string[]; disabled?: boolean; onTap: (id: string) => void }) {
+export function TitleRows({ kind, label, rows, chosen = [], disabled, onTap }: { kind: 'open' | 'one' | 'many' | 'plain'; label: string; rows: TitleRow[]; chosen?: string[]; disabled?: boolean; onTap: (id: string) => void }) {
   const role = kind === 'one' ? 'radio' : kind === 'many' ? 'checkbox' : undefined;
   return (
     <div className={`title-rows ${kind}`} role={kind === 'one' ? 'radiogroup' : 'group'} aria-label={label}>

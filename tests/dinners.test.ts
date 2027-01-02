@@ -1,15 +1,9 @@
 import { expect, test } from 'vitest';
-import { byDay, dinnerName, freeKind, idOf, kindOf, linkIn, matching, nameFromLink, readLink, recentNames, toDinner, type Dinner, type Meal } from '../src/dinners';
+import { byDay, dinnerName, freeKind, idOf, kindOf, lately, linkIn, nameFromLink, readLink, recentNames, toDinner, type Dinner, type Meal } from '../src/dinners';
 
 const meal = (id: string, name: string, removed = false): Meal => ({ id, name, link: '', removed, createdAt: 1 });
 const dinner = (day: string, mealId: string, name: string): Dinner => ({ id: day, day, mealId, name });
 const tue = '2027-01-12';
-
-test('typing shows the meals that match, without removed ones, A to Z', () => {
-  const meals = [meal('1', 'Tacos'), meal('2', 'Fish tacos'), meal('3', 'Pizza'), meal('4', 'Old tacos', true)];
-  expect(matching(meals, ' TACO').map((m) => m.name)).toEqual(['Fish tacos', 'Tacos']);
-  expect(matching(meals, '')).toHaveLength(3);
-});
 
 test('a dinner has the new name of its meal, and keeps its own if there is no meal', () => {
   expect(dinnerName(dinner(tue, 'a', 'Tacos'), [meal('a', 'Fish tacos', true)])).toBe('Fish tacos');
@@ -63,4 +57,16 @@ test('the last words of their own are choices: newest first, one time each, and 
   const planned = [dinner('2027-01-10', '', 'Pizza take out'), dinner('2027-01-12', '', 'pizza take out'), dinner('2027-01-11', 'm1', 'Tacos'), dinner('2027-01-09', '', 'Leftovers'), toDinner('2027-01-12', 'lunch', '', 'Sandwiches')];
   expect(recentNames(planned)).toEqual(['pizza take out', 'Sandwiches']);
   expect(recentNames(Array.from({ length: 12 }, (_, n) => dinner(`2027-01-${10 + n}`, '', `Meal ${n}`)))).toHaveLength(8);
+});
+
+test('"Lately" has the last different meals, the newest day first, and the fixed choices fill free places', () => {
+  const meals = [meal('m1', 'Tacos'), meal('m2', 'Old stew', true), meal('m3', 'Soup')];
+  const planned = [dinner('2027-01-10', 'm1', 'Tacos'), dinner('2027-01-12', '', 'Pizza take out'), dinner('2027-01-11', 'm2', 'Old stew'), dinner('2027-01-13', 'm1', 'Old name of tacos'), dinner('2027-01-09', '', 'pizza take out')];
+  // A recipe has its name of today, is there one time, and a removed recipe is no choice.
+  expect(lately(planned, meals)).toEqual([{ name: 'Tacos', mealId: 'm1' }, { name: 'Pizza take out' }, { name: 'Leftovers' }, { name: 'Eating out' }]);
+  expect(lately([], meals)).toEqual([{ name: 'Leftovers' }, { name: 'Eating out' }]);
+  // Never more than 6: with hundreds of recipes the form has a search, not a list.
+  const many = Array.from({ length: 12 }, (_, n) => dinner(`2027-01-${10 + n}`, '', `Meal ${n}`));
+  expect(lately(many, meals).map((c) => c.name)).toEqual(['Meal 11', 'Meal 10', 'Meal 9', 'Meal 8', 'Meal 7', 'Meal 6']);
+  expect(lately([dinner('2027-01-10', '', 'leftovers')], meals)).toEqual([{ name: 'leftovers' }, { name: 'Eating out' }]);
 });

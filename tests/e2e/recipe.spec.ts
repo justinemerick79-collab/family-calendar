@@ -34,6 +34,7 @@ const read = async (app: App) => {
 const plan = async (app: App, day: string, name: string) => {
   const row = app.page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: day }).getByRole('button').first();
   await row.click();
+  await app.sheet().getByLabel('Recipe, name or link').fill(name);
   await inSheet(app, name).click();
   await inSheet(app, 'Save').click();
   await row.click();
@@ -334,7 +335,7 @@ test('a recipe by hand needs no connection, shows at once, and can be planned', 
   await expect(page.getByRole('region', { name: 'Ingredients' }).getByRole('listitem')).toHaveText(['2 eggs', '1.5 cups flour']);
   await expect(steps(app).getByRole('listitem')).toHaveCount(2);
   await inSheet(app, 'Plan for a day').click();
-  await expect(app.sheet().getByLabel('What is for dinner?')).toHaveValue('Pancakes');
+  await expect(app.sheet().getByRole('group', { name: 'Chosen meal' })).toContainText('Pancakes');
   await expect(app.sheet().getByText('Replaces Tacos')).toBeVisible();
   await inSheet(app, 'Save').click();
   await expect(app.page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: 'Today' })).toContainText('Pancakes');
@@ -397,7 +398,7 @@ const paste = async (app: App, text: string) => {
   await app.open();
   await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
   await dinners(app).getByRole('group', { name: 'Thu, Jan 14' }).getByRole('button').first().click();
-  await app.sheet().getByLabel('What is for dinner?').fill(text);
+  await app.sheet().getByLabel('Recipe, name or link').fill(text);
   await inSheet(app, 'Save').click();
 };
 
@@ -425,8 +426,7 @@ test('a pasted link that needs a person says so, and keeps a name that came with
   await day.click();
   await inSheet(app, 'Remove meal').click();
   await day.click();
-  // The link can have its own field.
-  await app.sheet().getByLabel(/Recipe link/).fill('https://example.com/blocked');
+  await app.sheet().getByLabel('Recipe, name or link').fill('https://example.com/blocked');
   await inSheet(app, 'Save').click();
   await page.clock.runFor(2000);
   await expect(day).toContainText('BlockedRecipe not read');

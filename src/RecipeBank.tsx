@@ -77,7 +77,7 @@ export function RecipeBank({ backend, plan, recipes, today, openId, onOpen, onTi
   );
   return (
     <Sheet title="Recipes" onClose={onClose} action={!isWall() && <button className="primary" onClick={() => setAdding(true)}>+ Add recipe</button>}>
-      {!isWall() && <div className="row"><button onClick={() => setAsking(true)}>Ideas from Claude</button><button onClick={() => setStarting(true)}>Starter recipes</button></div>}
+      {!isWall() && <div className="row"><button onClick={() => setAsking(true)}>Generate ideas</button><button onClick={() => setStarting(true)}>Starter recipes</button></div>}
       {kept.length >= SEARCH_FROM && <label className="field">Search<input type="search" placeholder="Name or ingredient" autoComplete="off" enterKeyHint="search" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>}
       {!kept.length && <p className="quiet">No recipes yet.</p>}
       {kept.length > 0 && !found.length && <p className="quiet">No recipe with these letters.</p>}
@@ -104,7 +104,7 @@ function RecipePage({ meal, plan, recipes, today, onTimer, onPlan, onClose }: { 
   const status = recipes.statusOf(meal.id);
   const servings = servesText(recipe?.servings);
   const from = recipe?.link || meal.link;
-  const facts = [groupName(groupOf(meal)), servings, from && `From ${siteOf(from)}`, meal.made && (meal.made === 'new' ? 'Made by Claude. Not cooked yet' : 'Made by Claude'), recipe && !recipe.checkedAt && 'Not checked', status, meal.removed && 'Removed'].filter(Boolean);
+  const facts = [groupName(groupOf(meal)), servings, from && `From ${siteOf(from)}`, meal.made && (meal.made === 'new' ? 'Generated. Not cooked yet' : 'Generated'), recipe && !recipe.checkedAt && 'Not checked', status, meal.removed && 'Removed'].filter(Boolean);
   return (
     <Sheet
       title={meal.name}

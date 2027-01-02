@@ -30,11 +30,11 @@ export function StarterSheet({ backend, plan, recipes, onClose }: { backend: Bac
     const todo = STARTERS.filter((s) => ticked.includes(s.name) && !has(s.name));
     for (const [n, { name, group, line }] of todo.entries()) {
       if (closed.current) return;
-      setBusy(`Claude writes ${name} (${n + 1} of ${todo.length}).`);
+      setBusy(`Writing ${name} (${n + 1} of ${todo.length}).`);
       try {
         const request: IdeasRequest = { job: 'write', day: toDay(new Date()), ask: 'A family recipe', have: '', idea: { name, line, minutes: null } };
         const answer = await backend.askIdeas(request);
-        if (!('written' in answer)) throw new Error('problem' in answer ? answer.problem : 'Claude did not finish the answer. Try again.');
+        if (!('written' in answer)) throw new Error('problem' in answer ? answer.problem : 'The answer was not finished. Try again.');
         recipes.save(plan.addMeal({ name, link: '', group, made: 'new' }), answer.written.recipe);
         setAdded((now) => [...now, name]);
         setTicked((now) => now.filter((t) => t !== name));
@@ -54,7 +54,7 @@ export function StarterSheet({ backend, plan, recipes, onClose }: { backend: Bac
       action={<button className="primary" disabled={!online || Boolean(busy) || !open} onClick={() => void add()}>{open ? `Add ${open}` : 'Add'}</button>}>
       {problem && <p className="banner" role="alert">{problem}</p>}
       {busy && <p className="detail" role="status">{busy} This can take a minute for each recipe.</p>}
-      {!online && <p className="quiet">You are offline. Claude needs a connection.</p>}
+      {!online && <p className="quiet">You are offline. Recipes need a connection.</p>}
       {added.length > 0 && !busy && <p className="detail" role="status">{added.length === 1 ? '1 recipe is' : `${added.length} recipes are`} in your recipes.</p>}
       {RECIPE_GROUPS.map(([id, title]) => {
         const dishes = STARTERS.filter((s) => s.group === id);

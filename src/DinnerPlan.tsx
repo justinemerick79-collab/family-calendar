@@ -1,9 +1,12 @@
 import { type Day, shortDay } from './dates';
-import { dinnerName, FIXED_CHOICES, freeKind, KINDS, kindName, kindOf, linkIn, matching, planDays, readLink, sameName, siteOf, type Dinner, type Meal, type MealKind } from './dinners';
+import { useState } from 'react';
+import { byName, dinnerName, FIXED_CHOICES, freeKind, KINDS, kindName, kindOf, linkIn, planDays, sameName, siteOf, type Dinner, type MealKind } from './dinners';
+import { FoodMark, type Food } from './FoodMark';
 import { TrashIcon } from './Icons';
 import { RecipeButtons, RecipeLink } from './RecipeBank';
 import { RecipeView } from './RecipeView';
-import { groupOf } from './recipes';
+import { DateField } from './Pickers';
+import { groupOf, inBank, search, servesText } from './recipes';
 import { Sheet } from './Sheet';
 import { TitleRows, type TitleRow } from './TitleRows';
 import type { Dinners } from './useDinners';
@@ -85,54 +88,81 @@ export function DinnerSheet({ day, kind, today, plan, recipes, onTimer, onClose,
   );
 }
 
-/** A new name can have a link. A saved recipe has one already, and a pasted link is in the name. */
-const canHaveLink = (name: string, meals: Meal[]) => !linkIn(name) && !isChoice(name, meals);
-const isChoice = (name: string, meals: Meal[]) => FIXED_CHOICES.some((c) => sameName(c, name)) || meals.some((m) => !m.removed && sameName(m.name, name));
+const MANY = 6;
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-const ASK: Record<MealKind, string> = { breakfast: 'What is for breakfast?', lunch: 'What is for lunch?', dinner: 'What is for dinner?', other: 'What is the meal?' };
-
-/** The part of the form for a new item that is only for a meal. */
-export function DinnerFields({ day, kind, onKind, plan, name, onName, link, onLink }: { day: Day; kind: MealKind; onKind: (kind: MealKind) => void; plan: Dinners; name: string; onName: (name: string) => void; link: string; onLink: (link: string) => void }) {
+/** The part of the form for a new item that is only for a meal (second version, owner, 2027-01-01). One field takes a recipe, a name or a link, and the rows
+ * below it follow the letters: the last meals, then what was found. A tap on a row makes it a card with "×", so that a wrong tap has a way back in sight. */
+export function DinnerFields({ day, onDay, kind, onKind, today, plan, recipes, text, onText, picked, onPick, onIdeas }: { day: Day; onDay: (day: Day) => void; kind: MealKind; onKind: (kind: MealKind) => void; today: Day; plan: Dinners; recipes: Recipes; text: string; onText: (text: string) => void; picked: string; onPick: (picked: string) => void; onIdeas?: ((ask: string) => void) | undefined }) {
+  const [changing, setChanging] = useState(false);
   const planned = plan.on(day).find((d) => kindOf(d) === kind);
   const old = planned && dinnerName(planned, plan.meals);
-  // A chosen meal keeps the others in sight, so that a wrong tap is easy to correct.
-  const typed = isChoice(name, plan.meals) || plan.recent.some((r) => sameName(r, name)) ? '' : name;
-  const saved = matching(plan.meals, typed);
-  // Words of their own from the last weeks, which are not recipes.
-  const recent = plan.recent.filter((r) => !saved.some((m) => sameName(m.name, r)) && r.toLowerCase().includes(typed.trim().toLowerCase()));
-  // A recipe has the color of its group. Words of a person have none.
-  const choices: TitleRow[] = [
-    ...FIXED_CHOICES.map((c) => ({ id: c, name: c, food: 'own' as const })),
-    ...recent.map((r) => ({ id: r, name: r, food: 'own' as const, line: 'Used before' })),
-    ...saved.map((m) => ({ id: m.name, name: m.name, food: groupOf(m) })),
-  ];
+  const kept = plan.meals.filter((m) => !m.removed);
+  const bank = inBank(kept, (id) => Boolean(recipes.recipeOf(id) || recipes.draftOf(id)));
+  const foodOf = (name: string): Food => {
+    const meal = bank.find((m) => sameName(m.name, name));
+    return meal ? groupOf(meal) : 'own';
+  };
+  const typed = text.trim();
+  const link = linkIn(text)?.link;
+  const found = typed && !link ? search(bank, (id) => recipes.recipeOf(id)?.ingredients.map((i) => i.line) ?? [], typed).sort(byName) : [];
+  // Names with no recipe: the fixed ones, the last words of a person, and a saved name that has no recipe yet.
+  const names = typed && !link ? [...FIXED_CHOICES, ...plan.recent, ...kept.filter((m) => !bank.includes(m)).map((m) => m.name)]
+    .filter((name, n, all) => name.toLowerCase().includes(typed.toLowerCase()) && all.findIndex((other) => sameName(other, name)) === n).slice(0, 3) : [];
+  const rows: TitleRow[] = typed
+    ? [...found.slice(0, MANY).map((m) => ({ id: m.name, name: m.name, food: groupOf(m), line: servesText(recipes.recipeOf(m.id)?.servings) })), ...names.map((name) => ({ id: name, name, food: 'own' as const }))]
+    : plan.lately.map(({ name }) => ({ id: name, name, food: foodOf(name) }));
+  const site = link && siteOf(link);
   return (
     <>
-      <div className="group segmented" role="group" aria-label="Which meal">
-        {KINDS.map(([value, label]) => <button key={value} aria-pressed={kind === value} onClick={() => onKind(value)}>{label}</button>)}
-      </div>
-      {old && !sameName(old, name) && <p className="quiet">Replaces {old}</p>}
-      <label className="field">{ASK[kind]}
-        <input placeholder="Name or recipe link" maxLength={2000} autoCapitalize="sentences" autoComplete="off" enterKeyHint="done" value={name} onChange={(e) => onName(e.target.value)} />
-      </label>
-      {canHaveLink(name, plan.meals) && (
-        <label className="field">Recipe link (can be empty)
-          <input inputMode="url" autoCapitalize="none" autoComplete="off" maxLength={2000} value={link} onChange={(e) => onLink(e.target.value)} />
-        </label>
+      <button className="meal-when" aria-expanded={changing} onClick={() => setChanging(!changing)}><b>{kindName(kind)}, {day === today ? 'Today' : shortDay(day)}</b><i className="sign" aria-hidden="true" /></button>
+      {changing && (
+        <>
+          <div className="field" role="group" aria-label="Day">Day
+            <div className="when-row"><DateField label="Day" value={day} onChange={onDay} /></div>
+          </div>
+          <div className="group segmented" role="group" aria-label="Which meal">
+            {KINDS.map(([value, label]) => <button key={value} aria-pressed={kind === value} onClick={() => onKind(value)}>{label}</button>)}
+          </div>
+        </>
       )}
-      <TitleRows kind="one" label="Choices" rows={choices} chosen={choices.filter((c) => sameName(c.id, name)).map((c) => c.id)} onTap={onName} />
+      {old && !sameName(old, picked || text) && <p className="quiet">Replaces {old}</p>}
+      {picked ? (
+        <div className="meal-card" role="group" aria-label="Chosen meal">
+          <FoodMark food={foodOf(picked)} />
+          <b>{linkIn(picked) ? `Recipe from ${siteOf(linkIn(picked)!.link)}` : picked}</b>
+          <button className="icon" aria-label="Choose another meal" onClick={() => onPick('')}>×</button>
+        </div>
+      ) : (
+        <>
+          <label className="field">Recipe, name or link
+            <input maxLength={2000} autoCapitalize="sentences" autoComplete="off" value={text} onChange={(e) => onText(e.target.value)} />
+          </label>
+          {site && <TitleRows kind="plain" label="Link" rows={[{ id: text, name: isWall() ? `Use the link from ${site}` : `Get the recipe from ${site}`, food: 'own' }]} onTap={onPick} />}
+          {rows.length > 0 && (
+            <section className="meal-rows" aria-label={typed ? 'Found' : 'Lately'}>
+              <h3>{typed ? 'Found' : 'Lately'}</h3>
+              <TitleRows kind="plain" label={typed ? 'Found' : 'Lately'} rows={rows} onTap={onPick} />
+              {found.length > MANY && <p className="quiet">{count(found.length - MANY, 'more recipe')}</p>}
+            </section>
+          )}
+          {typed && !link && !rows.some((row) => sameName(row.name, typed)) && (
+            <TitleRows kind="plain" label="A name" rows={[{ id: typed, name: `Use "${typed.slice(0, 60)}"`, line: 'A name with no recipe', food: 'own' }]} onTap={onPick} />
+          )}
+          {onIdeas && !link && <TitleRows kind="open" label="Ideas" rows={[{ id: 'ideas', name: typed ? `Generate ideas for "${typed.slice(0, 60)}"` : 'Generate ideas' }]} onTap={() => onIdeas(typed)} />}
+        </>
+      )}
     </>
   );
 }
 
-/** Plans what the form says, and reads a new link. Gives back the problem to correct, or nothing. */
-export function saveDinner({ day, kind, today, plan, recipes, name, link, online }: { day: Day; kind: MealKind; today: Day; plan: Dinners; recipes: Recipes; name: string; link: string; online: boolean }): string {
-  // Words in a hidden field do not count.
-  const page = canHaveLink(name, plan.meals) ? readLink(link) : '';
-  if (page === null) return 'Use a link that starts with https.';
-  if (!name.trim() && !page) return 'Write what the meal is, or choose one.';
+/** Plans what the form says, and reads a new link. Gives back the problem to correct, or nothing. `name` is the chosen row, or the letters in the field. */
+export function saveDinner({ day, kind, today, plan, recipes, name, online }: { day: Day; kind: MealKind; today: Day; plan: Dinners; recipes: Recipes; name: string; online: boolean }): string {
+  if (!name.trim()) return 'Write what the meal is, or choose one.';
+  // A link of another kind, such as `javascript:`, is never saved.
+  if (/^\s*((javascript|data|vbscript|file):|[a-z][\w+.-]*:\/\/)/i.test(name) && !linkIn(name)) return 'Use a link that starts with https.';
   if (day < today) return 'Choose today or a later day.';
-  const added = plan.choose(day, kind, `${name} ${page}`);
+  const added = plan.choose(day, kind, name);
   // The wall saves a link and does not read it.
   if (added && online && !isWall() && !recipes.recipeOf(added.id) && !recipes.draftOf(added.id)) recipes.read(added);
   return '';

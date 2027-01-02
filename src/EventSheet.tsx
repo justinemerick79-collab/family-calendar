@@ -11,6 +11,7 @@ import { ColorChoice } from './ColorChoice';
 import { canCount, daysText, planId, type Plan } from './coming';
 import { daysBetween, eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm, timeZone } from './dates';
 import { DinnerFields, saveDinner } from './DinnerPlan';
+import { IdeasSheet } from './Ideas';
 import type { RunTime } from './grocery';
 import { useUnsaved } from './left';
 import { newEventId } from './lists';
@@ -80,6 +81,8 @@ interface Props {
   /** The family's town: places near it come first. */
   near: PlaceSearch['near'];
   onTasks: () => void;
+  /** Opens a timer of a recipe step, for a recipe that the ideas window shows. */
+  onTimer: (id: string) => void;
   /** A new item starts as this meal. A person can change it to an event, and back. */
   asMeal: MealKind | undefined;
   /** The recipe that a person wants to plan, from the recipe bank. */
@@ -102,10 +105,10 @@ interface Props {
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, onTasks, asMeal, mealName, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
+export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, onTasks, onTimer, asMeal, mealName, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
   const [event, setEvent] = useState(tapped);
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
-  const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : { ...newForm(day, new Date(), at), title: mealName ?? '' }));
+  const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
   // The form before a person changed it.
   const [start, setStart] = useState(form);
   const [what, setWhat] = useState<'event' | 'meal' | 'birthday' | 'chores'>(asMeal ? 'meal' : 'event');
@@ -118,7 +121,9 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
   const [birthStart, setBirthStart] = useState(birth);
   const [gifts, setGifts] = useState('');
   const [giftsStart, setGiftsStart] = useState('');
-  const [link, setLink] = useState('');
+  // The meal that a person chose in the form of a meal: a name or a link. The letters in its field are the title of the form.
+  const [picked, setPicked] = useState(mealName ?? '');
+  const [ideasFor, setIdeasFor] = useState<string | null>(null);
   // Set when the whole series is being edited.
   const [series, setSeries] = useState<CalEvent | null>(null);
   const [id] = useState(() => event?.id ?? newEventId());
@@ -126,7 +131,7 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
   // The address of a tapped place is on its way.
   const [waits, setWaits] = useState(false);
   const [error, setError] = useState('');
-  useUnsaved([form, link, gifts, birth], [start, '', giftsStart, birthStart]);
+  useUnsaved([form, picked, gifts, birth], [start, mealName ?? '', giftsStart, birthStart]);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -232,24 +237,24 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
     </div>
   );
   if (step === 'form' && what === 'meal') {
-    const chosen = { day: form.startDay, kind, plan, name: form.title, link };
+    const chosen = { day: form.startDay, kind, today, plan, recipes };
     return (
       <Sheet
         key="panel"
         title="New meal"
         onClose={onClose}
         action={<button className="primary" disabled={!plan.dinners} onClick={() => {
-          const problem = saveDinner({ ...chosen, today, recipes, online });
+          const problem = saveDinner({ ...chosen, name: picked || form.title, online });
           if (problem) setError(problem);
           else onClose();
         }}>Save</button>}
       >
-        {choice}
+        {/* From the Meals screen a person said already that it is a meal. */}
+        {!asMeal && choice}
         {alert}
-        <div className="field" role="group" aria-label="Day">Day
-          <div className="when-row"><DateField label="Day" value={form.startDay} onChange={(d) => setForm(moveStart(form, d, form.startTime))} /></div>
-        </div>
-        <DinnerFields {...chosen} onKind={setKind} onName={(title) => setForm({ ...form, title })} onLink={setLink} />
+        <DinnerFields {...chosen} onDay={(d) => setForm(moveStart(form, d, form.startTime))} onKind={setKind} text={form.title} onText={(title) => setForm({ ...form, title })} picked={picked} onPick={setPicked}
+          onIdeas={online && !isWall() ? setIdeasFor : undefined} />
+        {ideasFor !== null && <IdeasSheet backend={backend} plan={plan} recipes={recipes} today={today} start={ideasFor} onTimer={onTimer} onClose={() => setIdeasFor(null)} onSaved={(_id: string, name: string) => { setIdeasFor(null); setPicked(name); }} />}
       </Sheet>
     );
   }

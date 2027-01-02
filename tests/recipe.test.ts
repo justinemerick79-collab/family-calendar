@@ -68,7 +68,7 @@ test('each failure saves no recipe and says what happened', () => {
   expect(toOutcome(answer(found([]), 'end_turn', notOpened('a new code')), input)).toEqual({ problem: 'This link cannot be read. Check the address.' });
   expect(toOutcome(answer({ ...found([]), found: false }), input)).toEqual({ problem: 'The reader found no recipe on this page. Some pages show the recipe only in a browser.' });
   expect(toOutcome(answer({ ...found([]), found: false }), { link: '', text: 'Hello' })).toEqual({ problem: 'No recipe found in this text.' });
-  expect(toOutcome(answer(found(['2 cups flour']), 'refusal'), input)).toEqual({ problem: 'Claude refused to read this recipe.' });
+  expect(toOutcome(answer(found(['2 cups flour']), 'refusal'), input)).toEqual({ problem: 'The AI refused to read this recipe.' });
   expect(toOutcome(answer(found(['2 cups flour']), 'max_tokens'), input)).toEqual({ problem: 'This recipe is too long for the reader. Paste only the recipe.' });
   for (const stop of ['pause_turn', 'schema_enforcement_failed'] as const) {
     expect(toOutcome(answer(found(['2 cups flour']), stop), input)).toEqual({ problem: 'The recipe reader did not finish. Try again.' });
@@ -100,8 +100,8 @@ test('only a web page or a text of normal size goes to the AI, with nothing else
 });
 
 test('a failed call to Claude says why, from the kind of error only', () => {
-  expect(whyFailed({ name: 'APIConnectionTimeoutError' })).toContain('did not answer in time');
-  expect(whyFailed({ name: 'APIConnectionError' })).toContain('could not reach Claude');
+  expect(whyFailed({ name: 'APIConnectionTimeoutError' })).toContain('did not come in time');
+  expect(whyFailed({ name: 'APIConnectionError' })).toContain('could not reach the AI service');
   expect(whyFailed({ name: 'Error', status: 401, type: 'authentication_error' })).toContain('key');
   expect(whyFailed({ name: 'Error', status: 429, type: 'rate_limit_error' })).toContain('too many requests');
   expect(whyFailed({ name: 'Error', status: 400, type: 'billing_error' })).toContain('no credit');

@@ -3,7 +3,7 @@ import { form, isToday, list, parse, RECIPE_FORM, text, WRONG_DAY } from './reci
 import { MAX_ASK, MAX_HAVE, RECIPE_GROUPS, type Idea, type IdeasAnswer, type IdeasRequest, type Written } from './types.js';
 
 const IDEAS = 4;
-const NOT_FINISHED = 'Claude did not finish the answer. Try again.';
+const NOT_FINISHED = 'The answer was not finished. Try again.';
 const MAX_WRITTEN = 12_000;
 const IDEAS_FORM = form({ ideas: list(form({ name: text, line: text, minutes: { type: ['number', 'null'] } })) });
 
@@ -59,7 +59,7 @@ const last = (answer: Pick<Anthropic.Message, 'content'>) => answer.content.filt
 
 /** Turns the answer of the AI into ideas or a recipe, or into a message that a person can act on. */
 export function toIdeasAnswer(answer: Pick<Anthropic.Message, 'stop_reason' | 'content'>, job: IdeasRequest['job']): IdeasAnswer {
-  if (answer.stop_reason !== 'end_turn') return { problem: answer.stop_reason === 'refusal' ? 'Claude refused this request.' : NOT_FINISHED };
+  if (answer.stop_reason !== 'end_turn') return { problem: answer.stop_reason === 'refusal' ? 'The AI refused this request.' : NOT_FINISHED };
   if (job === 'ideas') {
     let ideas: Idea[] = [];
     try {
@@ -69,11 +69,11 @@ export function toIdeasAnswer(answer: Pick<Anthropic.Message, 'stop_reason' | 'c
     } catch {
       return { problem: NOT_FINISHED };
     }
-    return ideas.length ? { ideas } : { problem: 'Claude has no ideas for this request. Ask for a kind of meal or food.' };
+    return ideas.length ? { ideas } : { problem: 'No ideas came for this request. Ask for a kind of meal or food.' };
   }
   const found = parse(last(answer));
   if (!found) return { problem: NOT_FINISHED };
-  if (!found.found || !found.ingredients.length || !found.steps.length) return { problem: 'Claude wrote no recipe for this request. Ask for a kind of meal or food.' };
+  if (!found.found || !found.ingredients.length || !found.steps.length) return { problem: 'No recipe came for this request. Ask for a kind of meal or food.' };
   const group = RECIPE_GROUPS.some(([id]) => id === found.group) ? found.group! : 'other';
   const written: Written = {
     name: String(found.title ?? '').trim().slice(0, 60) || 'New recipe',

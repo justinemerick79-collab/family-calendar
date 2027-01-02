@@ -20,10 +20,11 @@ type Job<R = IdeasRequest> = R extends unknown ? Omit<R, 'day' | 'ask' | 'have'>
 
 /** Ideas and recipes from Claude. Each button that asks costs money, so only a tap asks, and nothing is saved before "Save recipe".
  * Only on phones and laptops: the wall only cooks. */
-export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, onSaved }: { backend: Backend; plan: Dinners; recipes: Recipes; today: Day; onTimer: (id: string) => void; onClose: () => void; onSaved: (id: string) => void }) {
+export function IdeasSheet({ backend, plan, recipes, today, start = '', onTimer, onClose, onSaved }: { backend: Backend; plan: Dinners; recipes: Recipes; today: Day; start?: string; onTimer: (id: string) => void; onClose: () => void; onSaved: (id: string, name: string) => void }) {
   const online = useOnline();
   const { items: prompts = NONE, run } = useList(backend, 'recipePrompts');
-  const [ask, setAsk] = useState('');
+  // The words that a person typed in the form of a meal. Nothing is sent before "Get ideas".
+  const [ask, setAsk] = useState(start);
   const [have, setHave] = useState('');
   const [change, setChange] = useState('');
   const [ideas, setIdeas] = useState<Idea[]>();
@@ -31,7 +32,7 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   // An answer that is not saved yet is lost with the window, and it was paid for.
-  useUnsaved([Boolean(ideas), Boolean(written), ask, have], [false, false, '', '']);
+  useUnsaved([Boolean(ideas), Boolean(written), ask, have], [false, false, start, '']);
 
   const send = async (job: string, request: Job) => {
     if (!ask.trim()) return setProblem('Write what you want to cook, or choose a request.');
@@ -57,18 +58,19 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
       const old = tooMany(prompts, id);
       if (old.length) run(backend.removeItems('recipePrompts', old));
     }
-    void send('Claude looks for ideas.', { job: 'ideas', ...(ideas && { before: ideas.map((i) => i.name) }), ...(change.trim() && { change }) });
+    void send('Looking for ideas.', { job: 'ideas', ...(ideas && { before: ideas.map((i) => i.name) }), ...(change.trim() && { change }) });
   };
   const save = () => {
     if (!written) return;
-    const id = plan.addMeal({ name: freeName(written.name, '', plan.meals.map((m) => m.name)), link: '', group: written.group, made: 'new' });
+    const name = freeName(written.name, '', plan.meals.map((m) => m.name));
+    const id = plan.addMeal({ name, link: '', group: written.group, made: 'new' });
     recipes.save(id, written.recipe);
-    onSaved(id);
+    onSaved(id, name);
   };
 
   const alert = problem && <p className="banner" role="alert">{problem}</p>;
   const wait = busy && <p className="detail" role="status">{busy} This can take a minute.</p>;
-  const offline = !online && <p className="quiet">You are offline. Claude needs a connection.</p>;
+  const offline = !online && <p className="quiet">You are offline. Ideas need a connection.</p>;
   const changeField = (label: string, hint: string) => (
     <label className="field">{label}<input placeholder={hint} maxLength={MAX_ASK} autoComplete="off" value={change} onChange={(e) => setChange(e.target.value)} /></label>
   );
@@ -77,13 +79,13 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
     const servings = servesText(written.recipe.servings);
     return (
       <Sheet title={written.name} onClose={onClose} action={<button className="primary" disabled={Boolean(busy)} onClick={save}>Save recipe</button>}>
-        <ul className="recipe-facts" aria-label="About this recipe">{[groupName(written.group), servings, 'Made by Claude. Not cooked yet'].filter(Boolean).map((fact) => <li key={fact as string}>{fact}</li>)}</ul>
+        <ul className="recipe-facts" aria-label="About this recipe">{[groupName(written.group), servings, 'Generated. Not cooked yet'].filter(Boolean).map((fact) => <li key={fact as string}>{fact}</li>)}</ul>
         <div className="row"><button disabled={Boolean(busy)} onClick={() => { setWritten(undefined); setProblem(''); }}>Back to the ideas</button></div>
         {alert}
         {wait}
         {offline}
         {changeField('Change it', 'No mushrooms, or ready in 30 minutes')}
-        <div className="row"><button disabled={!online || Boolean(busy) || !change.trim()} onClick={() => void send('Claude writes the recipe again.', { job: 'change', written, change })}>Change recipe</button></div>
+        <div className="row"><button disabled={!online || Boolean(busy) || !change.trim()} onClick={() => void send('Writing the recipe again.', { job: 'change', written, change })}>Change recipe</button></div>
         {/* Another recipe starts with no ticks. */}
         <RecipeView key={JSON.stringify(written.recipe.steps)} name={written.name} recipe={{ ...written.recipe, id: 'idea', checkedAt: 0 }} day={today} onTimer={onTimer} />
       </Sheet>
@@ -100,7 +102,7 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
         <ul className="ideas" aria-label="Ideas">
           {ideas.map((idea) => (
             <li key={idea.name}>
-              <button disabled={!online || Boolean(busy)} onClick={() => void send(`Claude writes the recipe for ${idea.name}.`, { job: 'write', idea })}>
+              <button disabled={!online || Boolean(busy)} onClick={() => void send(`Writing the recipe for ${idea.name}.`, { job: 'write', idea })}>
                 <b>{idea.name}</b>{idea.minutes && <small>{timeText(idea.minutes)}</small>}<span>{idea.line}</span>
               </button>
             </li>
@@ -113,7 +115,7 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
   }
   const before = askedBefore(prompts);
   return (
-    <Sheet title="Ask Claude" onClose={onClose} help={<Help about="Ask Claude">Claude gets only the words on this page. Each request costs a few cents.</Help>} action={<button className="primary" disabled={!online || Boolean(busy)} onClick={getIdeas}>Get ideas</button>}>
+    <Sheet title="Generate ideas" onClose={onClose} help={<Help about="Generate ideas">The words on this page go to Claude, an AI service of Anthropic, and nothing else. Each request costs a few cents.</Help>} action={<button className="primary" disabled={!online || Boolean(busy)} onClick={getIdeas}>Get ideas</button>}>
       {alert}
       {wait}
       {offline}

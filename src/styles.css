@@ -749,6 +749,8 @@ p.dinner-line { min-height: 0; padding: 0; }
 .title-line small { display: block; color: var(--quiet); font-size: 0.88em; font-weight: 500; }
 .title-line .sign { flex: none; display: grid; place-content: center; width: 1.5em; height: 1.5em; border: 2px solid var(--edge); border-radius: 50%; font-style: normal; font-weight: 750; line-height: 1; }
 .title-rows.many .sign { order: -1; border-radius: 0.4em; }
+.title-rows.plain { grid-template-columns: minmax(0, 1fr); }
+.title-rows.plain .sign { display: none; }
 .title-rows.open .sign { border: 0; color: var(--quiet); font-size: 1.5em; }
 .title-rows.open .sign::before { content: '›' / ''; }
 .title-line > [aria-checked='true'] { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); }
@@ -772,7 +774,16 @@ p.dinner-line { min-height: 0; padding: 0; }
 .ideas b { font-size: 1.15em; font-weight: 700; }
 .ideas small { color: var(--accent); font-weight: 650; }
 .ideas span { grid-column: 1 / -1; color: var(--quiet); font-weight: 500; }
-.asked h3 { margin: 0 0 var(--u); font-size: 1rem; color: var(--quiet); }
+/* The form of a new meal (DinnerPlan.tsx): the meal and the day in one line, one field, and the chosen meal as a card. */
+.meal-when { display: flex; align-items: center; gap: var(--u); width: 100%; min-height: var(--touch); padding: var(--u) calc(1.5 * var(--u)); border-radius: var(--round); background: var(--raised); text-align: left; }
+.meal-when b { flex: 1; font-size: 1.15em; font-weight: 700; }
+.meal-when .sign { font-style: normal; font-size: 1.4em; color: var(--quiet); }
+.meal-when .sign::before { content: '›' / ''; display: block; rotate: 90deg; }
+.meal-when[aria-expanded='true'] .sign { rotate: 180deg; }
+.meal-card { display: flex; align-items: center; gap: calc(1.5 * var(--u)); padding: var(--u); border: 2px solid var(--accent); border-radius: var(--round); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.meal-card b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 1.15em; font-weight: 700; }
+.meal-card .icon { font-size: 1.5em; line-height: 1; }
+.meal-rows h3, .asked h3 { margin: 0 0 var(--u); font-size: 1rem; color: var(--quiet); }
 .recipe-group h3 { display: flex; align-items: baseline; gap: 0.6em; margin: 0 0 var(--u); }
 .recipe-group h3 small { color: var(--quiet); font-weight: 600; }
 .timer-step { display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 1.2rem 0.5rem 0.6rem; border-radius: var(--round-group); }

@@ -14,7 +14,7 @@ const bank = async (app: App, options = '') => {
 };
 const asking = async (app: App, options = '') => {
   await bank(app, options);
-  await inSheet(app, 'Ideas from Claude').click();
+  await inSheet(app, 'Generate ideas').click();
 };
 const axe = async (app: App) => {
   const { violations } = await new AxeBuilder({ page: app.page }).analyze();
@@ -23,7 +23,7 @@ const axe = async (app: App) => {
 
 test('the wall does not ask Claude', async ({ app }) => {
   await bank(app);
-  await expect(inSheet(app, 'Ideas from Claude')).toHaveCount(app.isWall ? 0 : 1);
+  await expect(inSheet(app, 'Generate ideas')).toHaveCount(app.isWall ? 0 : 1);
 });
 
 test('a request gives four ideas, an idea gives a recipe, and only Save keeps it', async ({ app, page }) => {
@@ -41,7 +41,7 @@ test('a request gives four ideas, an idea gives a recipe, and only Save keeps it
   expect(calls).toEqual([]);
   await app.sheet().last().getByLabel(/^What we have at home/).fill('chicken, rice');
   await inSheet(app, 'Get ideas').click();
-  await expect(app.sheet().last().getByRole('status')).toContainText('Claude looks for ideas.');
+  await expect(app.sheet().last().getByRole('status')).toContainText('Looking for ideas.');
   await expect(inSheet(app, 'Get ideas')).toBeDisabled();
   await page.clock.runFor(2000);
   await expect(ideas(app)).toHaveCount(4);
@@ -59,10 +59,10 @@ test('a request gives four ideas, an idea gives a recipe, and only Save keeps it
   await expect(app.sheet().last().getByLabel(/^Change the ideas/)).toHaveValue('');
 
   await ideas(app).nth(1).getByRole('button').click();
-  await expect(app.sheet().last().getByRole('status')).toContainText('Claude writes the recipe for Baked ziti.');
+  await expect(app.sheet().last().getByRole('status')).toContainText('Writing the recipe for Baked ziti.');
   await page.clock.runFor(2000);
   await expect(app.sheet().last().getByRole('heading', { name: 'Baked ziti' })).toBeVisible();
-  await expect(facts(app)).toHaveText(['Mains', 'Serves 4', 'Made by Claude. Not cooked yet']);
+  await expect(facts(app)).toHaveText(['Mains', 'Serves 4', 'Generated. Not cooked yet']);
   const list = app.sheet().last().getByRole('region', { name: 'Ingredients' }).getByRole('listitem');
   await expect(list).toHaveCount(4);
   await expect(inSheet(app, 'Change recipe')).toBeDisabled();
@@ -81,9 +81,9 @@ test('a request gives four ideas, an idea gives a recipe, and only Save keeps it
   await inSheet(app, 'Save recipe').click();
   // The saved recipe opens in the bank.
   await expect(app.sheet().last().getByRole('heading', { name: 'Baked ziti' })).toBeVisible();
-  await expect(facts(app)).toHaveText(['Mains', 'Serves 4', 'Made by Claude. Not cooked yet']);
+  await expect(facts(app)).toHaveText(['Mains', 'Serves 4', 'Generated. Not cooked yet']);
   await inSheet(app, 'We cooked it').click();
-  await expect(facts(app)).toHaveText(['Mains', 'Serves 4', 'Made by Claude']);
+  await expect(facts(app)).toHaveText(['Mains', 'Serves 4', 'Generated']);
   await expect(inSheet(app, 'We cooked it')).toHaveCount(0);
   await inSheet(app, 'Close').click();
   await expect(app.sheet().getByRole('region', { name: 'Mains' }).locator('.title-line b')).toHaveText(['Baked ziti']);
@@ -118,14 +118,14 @@ test('a request that is not about food, the daily limit and no connection each s
   await ask.fill('What is the weather tomorrow?');
   await inSheet(app, 'Get ideas').click();
   await page.clock.runFor(2000);
-  await expect(alert(app)).toHaveText('Claude has no ideas for this request. Ask for a kind of meal or food.');
+  await expect(alert(app)).toHaveText('No ideas came for this request. Ask for a kind of meal or food.');
   await expect(ask).toHaveValue('What is the weather tomorrow?');
   await ask.fill('past the limit');
   await inSheet(app, 'Get ideas').click();
   await expect(alert(app)).toHaveText('That is enough for today. Try again tomorrow.');
   await context.setOffline(true);
   await expect(inSheet(app, 'Get ideas')).toBeDisabled();
-  await expect(app.sheet().last().getByText('You are offline. Claude needs a connection.')).toBeVisible();
+  await expect(app.sheet().last().getByText('You are offline. Ideas need a connection.')).toBeVisible();
 });
 
 test('a starter set: Claude writes each ticked dish, and a dish that is there cannot be ticked', async ({ app, page }) => {
@@ -145,9 +145,9 @@ test('a starter set: Claude writes each ticked dish, and a dish that is there ca
   await expect(sheet.getByRole('checkbox', { checked: true })).toHaveCount(2);
   expect(calls).toEqual([]);
   await inSheet(app, 'Add 2').click();
-  await expect(sheet.getByRole('status')).toContainText('Claude writes Pancakes (1 of 2).');
+  await expect(sheet.getByRole('status')).toContainText('Writing Pancakes (1 of 2).');
   await page.clock.runFor(2000);
-  await expect(sheet.getByRole('status')).toContainText('Claude writes Banana bread (2 of 2).');
+  await expect(sheet.getByRole('status')).toContainText('Writing Banana bread (2 of 2).');
   await page.clock.runFor(2000);
   await expect(sheet.getByRole('status')).toHaveText('2 recipes are in your recipes.');
   expect(calls).toEqual(['askIdeas write', 'askIdeas write']);
@@ -157,7 +157,7 @@ test('a starter set: Claude writes each ticked dish, and a dish that is there ca
   await inSheet(app, 'Close').click();
   await expect(app.sheet().getByRole('region', { name: 'Breakfast' }).locator('.title-line b')).toHaveText(['Pancakes']);
   await inSheet(app, 'Banana bread').click();
-  await expect(facts(app)).toHaveText(['Baking and desserts', 'Serves 4', 'Made by Claude. Not cooked yet']);
+  await expect(facts(app)).toHaveText(['Baking and desserts', 'Serves 4', 'Generated. Not cooked yet']);
   await expect(app.sheet().last().getByRole('list', { name: 'Instructions' }).getByRole('listitem')).toHaveCount(3);
 });
 
@@ -222,4 +222,28 @@ test('a recipe is a row with the color of its group, and a long name wraps', asy
   await expect(row).toBeVisible();
   expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('"Generate ideas" in the form of a meal takes the typed words, sends nothing by itself, and gives the saved recipe back', async ({ app, page }) => {
+  await app.open();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
+  await page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: 'Thu, Jan 14' }).getByRole('button').first().click();
+  if (app.isWall) return expect(inSheet(app, 'Generate ideas')).toHaveCount(0);
+  await expect(inSheet(app, 'Generate ideas')).toBeVisible();
+  await app.sheet().getByLabel('Recipe, name or link').fill('pasta bake');
+  await inSheet(app, 'Generate ideas for "pasta bake"').click();
+  await expect(app.sheet().last().getByLabel('What do you want to cook?')).toHaveValue('pasta bake');
+  // The tap on the row costs nothing: only "Get ideas" asks.
+  await page.clock.runFor(3000);
+  await expect(app.sheet().last().getByRole('status')).toHaveCount(0);
+  await expect(app.sheet().last().getByRole('list', { name: 'Ideas' })).toHaveCount(0);
+  await inSheet(app, 'Get ideas').click();
+  await page.clock.runFor(2000);
+  await ideas(app).nth(1).getByRole('button').click();
+  await page.clock.runFor(2000);
+  const name = (await app.sheet().last().getByRole('heading', { level: 2 }).textContent())!;
+  await inSheet(app, 'Save recipe').click();
+  await expect(app.sheet().getByRole('group', { name: 'Chosen meal' })).toContainText(name);
+  await inSheet(app, 'Save').click();
+  await expect(page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: 'Thu, Jan 14' })).toContainText(name);
 });

@@ -305,6 +305,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           today={today}
           near={weather.town ?? undefined}
           onTasks={() => { close(); go('chores'); }}
+          onTimer={setTimerOpen}
           asMeal={open.kind === 'new' ? open.meal : undefined}
           mealName={open.kind === 'new' ? open.named : undefined}
           plan={dinners}

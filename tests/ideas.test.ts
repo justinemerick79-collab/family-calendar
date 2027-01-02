@@ -43,8 +43,8 @@ test('the answer becomes four ideas at most, a recipe, or a reason', () => {
   const ideas = Array.from({ length: 6 }, (_, n) => ({ name: ` Idea ${n} `, line: 'Good.', minutes: n ? 20.4 : 0 }));
   const found = toIdeasAnswer(answer({ ideas }), 'ideas');
   expect(found).toEqual({ ideas: [{ name: 'Idea 0', line: 'Good.', minutes: null }, ...[1, 2, 3].map((n) => ({ name: `Idea ${n}`, line: 'Good.', minutes: 20 }))] });
-  expect(toIdeasAnswer(answer({ ideas: [] }), 'ideas')).toEqual({ problem: 'Claude has no ideas for this request. Ask for a kind of meal or food.' });
-  expect(toIdeasAnswer(answer({ ideas }, 'refusal'), 'ideas')).toEqual({ problem: 'Claude refused this request.' });
+  expect(toIdeasAnswer(answer({ ideas: [] }), 'ideas')).toEqual({ problem: 'No ideas came for this request. Ask for a kind of meal or food.' });
+  expect(toIdeasAnswer(answer({ ideas }, 'refusal'), 'ideas')).toEqual({ problem: 'The AI refused this request.' });
   expect(toIdeasAnswer(answer({ ideas }, 'max_tokens'), 'ideas')).toHaveProperty('problem');
   expect(toIdeasAnswer({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ideas":' }] } as Parameters<typeof toIdeasAnswer>[0], 'ideas')).toHaveProperty('problem');
 
@@ -52,7 +52,7 @@ test('the answer becomes four ideas at most, a recipe, or a reason', () => {
   // A group that is not in the list goes to Other. A recipe from Claude has no link and no marks.
   expect(toIdeasAnswer(answer(recipe), 'write')).toEqual({ written: { ...written, group: 'other' } });
   expect(toIdeasAnswer(answer({ ...recipe, group: 'mains' }), 'change')).toEqual({ written });
-  expect(toIdeasAnswer(answer({ ...recipe, found: false }), 'write')).toEqual({ problem: 'Claude wrote no recipe for this request. Ask for a kind of meal or food.' });
+  expect(toIdeasAnswer(answer({ ...recipe, found: false }), 'write')).toEqual({ problem: 'No recipe came for this request. Ask for a kind of meal or food.' });
   expect(toIdeasAnswer(answer({ ...recipe, steps: [] }), 'write')).toHaveProperty('problem');
 });
 

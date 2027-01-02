@@ -51,6 +51,19 @@ export function recentNames(dinners: Dinner[]): string[] {
   });
   return names.slice(0, RECENT);
 }
+export interface Choice { name: string; mealId?: string }
+/** "Lately" in the form of a new meal (owner, 2027-01-01): the last different meals that were planned, the newest day first. The fixed choices fill free places.
+ * A removed recipe is no choice. The form never lists all recipes: there can be hundreds. */
+export function lately(dinners: Dinner[], meals: Meal[], count = 6): Choice[] {
+  const found: Choice[] = [];
+  const add = (choice: Choice) => found.length < count && !found.some((c) => sameName(c.name, choice.name)) && found.push(choice);
+  [...dinners].sort((a, b) => b.day.localeCompare(a.day)).forEach((dinner) => {
+    const meal = meals.find((m) => m.id === dinner.mealId);
+    if (!meal?.removed) add(meal ? { name: meal.name, mealId: meal.id } : { name: dinner.name });
+  });
+  FIXED_CHOICES.forEach((name) => add({ name }));
+  return found;
+}
 /** How long a past dinner still shows on its day. */
 const PAST_DAYS = 60;
 
@@ -60,9 +73,6 @@ export const planDays = (today: Day) => daysFrom(today, 14);
 const key = (name: string) => name.trim().toLowerCase();
 export const sameName = (a: string, b: string) => key(a) === key(b);
 export const byName = (a: Meal, b: Meal) => a.name.localeCompare(b.name);
-
-/** The meals to choose from while a person types. */
-export const matching = (meals: Meal[], typed: string) => meals.filter((m) => !m.removed && key(m.name).includes(key(typed))).sort(byName);
 
 /** A meal that got a new name has it on all its dinners. */
 export const dinnerName = (dinner: Dinner, meals: Meal[]) => meals.find((m) => m.id === dinner.mealId)?.name ?? dinner.name;

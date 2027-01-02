@@ -20,19 +20,19 @@ const NOT_OPENED: Record<string, string> = {
   unavailable: 'The page reader is not available now. Try again in a minute.',
 };
 const STOPPED: Record<string, string> = {
-  refusal: 'Claude refused to read this recipe.',
+  refusal: 'The AI refused to read this recipe.',
   max_tokens: 'This recipe is too long for the reader. Paste only the recipe.',
   model_context_window_exceeded: 'This page is too long for the reader. Paste only the recipe.',
 };
 
 /** Why the call to Claude failed, from the kind of error only: its text can hold what the family pasted. */
 export function whyFailed(error: { name?: string; status?: number; type?: string | null }): string {
-  if (error.name === 'APIConnectionTimeoutError') return 'Claude did not answer in time. Try again, or paste only the recipe.';
+  if (error.name === 'APIConnectionTimeoutError') return 'The answer did not come in time. Try again, or paste only the recipe.';
   if (error.status === 401 || error.status === 403) return 'The key of the recipe reader was refused. The owner must set a new one.';
   if (error.status === 429) return 'The recipe reader got too many requests. Try again in a minute.';
   if (error.type === 'billing_error') return 'The account of the recipe reader has no credit. The owner must add some.';
-  if (error.status === 529 || error.type === 'overloaded_error' || (error.status ?? 0) >= 500) return 'Claude is busy now. Try again in a few minutes.';
-  return error.name === 'APIConnectionError' ? 'The recipe reader could not reach Claude. Try again.' : NOT_AVAILABLE;
+  if (error.status === 529 || error.type === 'overloaded_error' || (error.status ?? 0) >= 500) return 'The AI service is busy now. Try again in a few minutes.';
+  return error.name === 'APIConnectionError' ? 'The recipe reader could not reach the AI service. Try again.' : NOT_AVAILABLE;
 }
 
 export const text = { type: 'string' };
