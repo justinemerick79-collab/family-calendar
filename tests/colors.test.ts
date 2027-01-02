@@ -71,6 +71,25 @@ test('the mark of a recipe group has a contrast of 4.5:1 or more on its own tint
   expect(weak).toEqual([]);
 });
 
+test('a recipe is readable on its tints: the ingredients, a finished step, the next step and a timer', () => {
+  const weak: string[] = [];
+  const card = shareOf(/\.ingredients \{[^}]*color-mix\(in srgb, var\(--fresh\) (\d+)%/);
+  const done = shareOf(/\.steps \.check\[aria-checked='true'\] \.box \{[^}]*color-mix\(in srgb, var\(--fresh\) (\d+)%/);
+  const next = shareOf(/\.steps \.next \.check \{ background: color-mix\(in srgb, var\(--accent\) (\d+)%/);
+  const timer = shareOf(/\.step-start \{ background: color-mix\(in srgb, var\(--timer\) (\d+)%/);
+  for (const [look, start] of LOOKS) {
+    const token = tokens(start);
+    const on = (color: string, share: number) => mix(token(color), share, token('panel'));
+    const pairs: [string, Color, Color, number][] = [
+      ['amount', token('fresh'), on('fresh', card), 4.5], ['ingredient', token('text'), on('fresh', card), 4.5], ['ingredient that is ready', token('quiet'), on('fresh', card), 4.5],
+      ['tick of an ingredient', token('panel'), token('fresh'), 3], ['check of a step', token('fresh'), on('fresh', done), 3],
+      ['next step', token('text'), on('accent', next), 4.5], ['timer of a step', token('text'), on('timer', timer), 4.5],
+    ];
+    for (const [name, a, b, least] of pairs) if (contrast(a, b) < least) weak.push(`${look} ${name}: ${contrast(a, b).toFixed(2)}`);
+  }
+  expect(weak).toEqual([]);
+});
+
 test('words on the page have a contrast of 4.5:1 or more in each season, light and dark', () => {
   const seasons = new Set(daysFrom('2027-01-01', 365).map(seasonOf));
   expect(seasons.size).toBe(20);

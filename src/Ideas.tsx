@@ -85,7 +85,7 @@ export function IdeasSheet({ backend, plan, recipes, today, onTimer, onClose, on
         {changeField('Change it', 'No mushrooms, or ready in 30 minutes')}
         <div className="row"><button disabled={!online || Boolean(busy) || !change.trim()} onClick={() => void send('Claude writes the recipe again.', { job: 'change', written, change })}>Change recipe</button></div>
         {/* Another recipe starts with no ticks. */}
-        <RecipeView key={JSON.stringify(written.recipe.steps)} all name={written.name} recipe={{ ...written.recipe, id: 'idea', checkedAt: 0 }} day={today} onTimer={onTimer} />
+        <RecipeView key={JSON.stringify(written.recipe.steps)} name={written.name} recipe={{ ...written.recipe, id: 'idea', checkedAt: 0 }} day={today} onTimer={onTimer} />
       </Sheet>
     );
   }

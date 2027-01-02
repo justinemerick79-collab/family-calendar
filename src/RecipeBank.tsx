@@ -122,7 +122,7 @@ function RecipePage({ meal, plan, recipes, today, onTimer, onPlan, onClose }: { 
         </div>
       )}
       {!recipe && <p className="quiet">{isWall() ? 'This recipe is not read yet. Get it on a phone.' : meal.link ? 'The ingredients and steps are not read yet.' : 'This recipe has no ingredients and steps yet.'}</p>}
-      {recipe && <RecipeView key={recipe.id} all name={meal.name} recipe={recipe} day={today} onTimer={onTimer} />}
+      {recipe && <RecipeView key={recipe.id} name={meal.name} recipe={recipe} day={today} onTimer={onTimer} />}
       {changing && <ChangeRecipe meal={meal} recipes={recipes} others={plan.meals.filter((m) => m.id !== meal.id)} onClose={() => setChanging(false)} onChange={(change) => plan.changeMeal(meal.id, change)} />}
     </Sheet>
   );

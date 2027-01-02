@@ -43,24 +43,53 @@ const axe = async (app: App) => {
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
 };
 
-test('one tap shows the steps, and the ingredients have no boxes', async ({ app, page }) => {
+test('one tap shows the ingredients and the steps on one page, and with no tick every step looks the same', async ({ app, page }) => {
   await cook(app);
   await axe(app);
-  await expect(step(app, 1)).toBeInViewport({ ratio: 1 });
+  await expect(app.sheet().getByRole('heading', { name: 'Ingredients' })).toBeInViewport({ ratio: 1 });
   await expect(steps(app).getByRole('listitem')).toHaveCount(6);
+  // No tabs, and nothing to tick first: no step is faded or has the frame, and no title counts.
+  await expect(app.sheet().locator('.segmented')).toHaveCount(0);
+  await expect(steps(app).locator('.next')).toHaveCount(0);
+  await expect(steps(app).getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await expect(app.sheet().getByRole('heading', { name: 'Instructions' })).toHaveText('Instructions');
+  await expect(app.sheet().getByRole('heading', { name: 'Ingredients' })).toHaveText('IngredientsServes 4');
   await expect(app.sheet().getByRole('button', { name: /^(Cook|Move|Clear|Leftovers|Eating out|Pizza)$/ })).toHaveCount(0);
   await expect(app.sheet().getByRole('textbox')).toHaveCount(0);
   await expect(step(app, 4)).toContainText('½ cup tomato sauce');
   await expect(step(app, 4).locator('b')).toHaveText(['tomato sauce']);
-  await inSheet(app, 'Ingredients').click();
   const list = app.sheet().getByRole('region', { name: 'Ingredients' });
   await expect(list.getByRole('listitem')).toHaveCount(8);
-  await expect(app.sheet().getByRole('checkbox')).toHaveCount(0);
-  await axe(app);
+  await expect(list.getByRole('checkbox')).toHaveCount(8);
   await inSheet(app, 'Close').click();
   await tonight(app);
   await expect(step(app, 1)).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Ingredients' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Ingredients' })).toBeVisible();
+});
+
+test('a tick on an ingredient and on a step stays for 4 hours, and the titles count only then', async ({ app, page }) => {
+  await cook(app);
+  const list = app.sheet().getByRole('region', { name: 'Ingredients' });
+  await list.getByRole('checkbox', { name: '1 pound ground beef' }).click();
+  await list.getByRole('checkbox', { name: '12 corn tortillas' }).click();
+  await expect(app.sheet().getByRole('heading', { name: 'Ingredients' })).toHaveText('Ingredients2 of 8 ready');
+  await box(app, 1).click();
+  await expect(app.sheet().getByRole('heading', { name: 'Instructions' })).toHaveText('InstructionsStep 2 of 6');
+  await expect(steps(app).locator('.next')).toHaveText(/^2Add 1 pound/);
+  await axe(app);
+  // A tick out of order: the step that is next is the first open one.
+  await box(app, 3).click();
+  await expect(steps(app).locator('.next')).toHaveText(/^2Add 1 pound/);
+  await inSheet(app, 'Close').click();
+  await page.clock.fastForward(3 * 3600_000);
+  await tonight(app);
+  await expect(list.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await expect(steps(app).getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await inSheet(app, 'Close').click();
+  await page.clock.fastForward(2 * 3600_000);
+  await tonight(app);
+  await expect(app.sheet().getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await expect(app.sheet().getByRole('heading', { name: 'Instructions' })).toHaveText('Instructions');
 });
 
 test('a tick brings the next open step to the top, and a second tap takes it away', async ({ app, page }) => {
@@ -68,13 +97,13 @@ test('a tick brings the next open step to the top, and a second tap takes it awa
   if (app.isWall) await page.setViewportSize({ width: 3440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await cook(app);
-  /** The space between the tabs and a step. */
+  /** The space between the top of the page of the window and a step. */
   const below = async (n: number) => {
-    const [tabs, item] = [await app.sheet().locator('.recipe-tabs').boundingBox(), await step(app, n).boundingBox()];
-    return item!.y - tabs!.y - tabs!.height;
+    const [body, item] = [await app.sheet().locator('.sheet-body').boundingBox(), await step(app, n).boundingBox()];
+    return item!.y - body!.y;
   };
-  // Exactly at the edge of the tabs, where a browser can round by a part of a pixel.
-  const isNext = (n: number) => expect.poll(() => below(n).then((space) => space > -1 && space < 30)).toBe(true);
+  // Near the top edge, where a browser can round by a part of a pixel.
+  const isNext = (n: number) => expect.poll(() => below(n).then((space) => space > -1 && space < 40)).toBe(true);
   await box(app, 1).click();
   await box(app, 2).click();
   await isNext(3);
@@ -196,9 +225,7 @@ test('a reading is checked, corrected and saved, and only then the steps show', 
   for (let i = 0; i < 3; i++) await inSheet(app, 'Close').click();
 
   await plan(app, 'Thu, Jan 14', 'Chicken and rice');
-  await inSheet(app, 'Ingredients').click();
-  await expect(app.sheet().getByRole('listitem')).toHaveText(['6 bone-in chicken thighs', '2 cups long-grain rice', '2 tablespoons olive oil']);
-  await inSheet(app, 'Instructions').click();
+  await expect(app.sheet().getByRole('region', { name: 'Ingredients' }).getByRole('listitem')).toHaveText(['6 bone-in chicken thighs', '2 cups long-grain rice', '2 tablespoons olive oil']);
   await step(app, 4).getByRole('button', { name: 'Start 90 min timer' }).click();
   await expect(step(app, 4)).toContainText('1:30:00');
 });
@@ -219,7 +246,7 @@ test('a recipe that needs a check has no steps yet, and Discard keeps the old on
   await plan(app, 'Thu, Jan 14', 'Chicken and rice');
   await expect(inSheet(app, 'Check recipe')).toBeVisible();
   await expect(steps(app)).toHaveCount(0);
-  await expect(inSheet(app, 'Ingredients')).toHaveCount(0);
+  await expect(app.sheet().getByRole('region', { name: 'Ingredients' })).toHaveCount(0);
 });
 
 /** Opens "+ Add recipe" in the recipe bank. */

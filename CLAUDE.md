@@ -200,7 +200,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   the form offers the last 8 again (`recentNames`). "Today" has a line only for a planned meal.
 - The recipe bank (owner, 2027-01-01): "Recipes" on the Meals screen (`src/RecipeBank.tsx`, rules in `src/recipes.ts`, pure). It lists only real recipes: a `Meal` with a link, a recipe or a reading that waits (`inBank`). A name with none is hidden, **never deleted**.
   A recipe has a group (`RECIPE_GROUPS` in `functions/src/types.ts`): the reader gives it, and a group that a parent chose stays. From 12 recipes there is a search of names and ingredients. "+ Add recipe" is a link (its only field), pasted text, or typed by hand with no AI (`fromLines`).
-  A tap on a recipe shows its ingredients and steps on one page (`RecipeView` with `all`); a planned meal keeps the two tabs. The wall reads, cooks and plans from the bank, and adds or changes nothing.
+  A tap on a recipe shows its ingredients and steps on one page (`RecipeView`). The wall reads, cooks and plans from the bank, and adds or changes nothing.
   A failed reading says why (`NOT_OPENED`, `STOPPED` and `whyFailed` in `functions/src/recipe.ts`), from the kind of failure only. The next step is always pasted text.
 - Ideas from Claude (owner, 2027-01-01): "Ideas from Claude" in the recipe bank, not on the wall (`src/Ideas.tsx`; `src/prompts.ts`, pure, has the ready-made requests). A request gives 4 ideas, a tap on an idea gives a full recipe, and "Change it" writes it again.
   Each of these is one paid call, so only a tap starts one, and **nothing is saved before "Save recipe"**: the answer lives in the open window. It is a second job of `readRecipe` (a request with `job`), so that still only one function has the AI key.
@@ -217,8 +217,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - The function saves a recipe as `recipes/{meal}` by itself (`checkedAt: 0`, "Not checked" while cooking). If a line has a mark, or there is a recipe
   already, it waits in `recipeDrafts/{meal}` until a parent saves it (`needsCheck`). Only a saved recipe can be cooked. The wall only cooks.
 - A meal from a link gets a name from the link, then from the reader. `autoName` on the meal allows this; a name that a person typed always stays.
-- The recipe is in the pop-out of the dinner (`src/RecipeView.tsx`), with the tabs "Instructions" and "Ingredients". There is no "Cook" button and no large view (owner, 2026-12-25).
-  It is one list with all steps, not one step at a time. A tick scrolls to the next open step. The ticks are in `src/cooking.ts`, on this device, for 4 hours.
+- The recipe is one page everywhere (`src/RecipeView.tsx`; owner, 2027-01-01, before that a planned meal had two tabs): the ingredients in a green card, then the steps as a numbered path. There is no "Cook" button and no large view (owner, 2026-12-25).
+  It is one list with all steps, not one step at a time. **A tick is never needed:** with none, every step looks the same. After a tick, a finished step fades, the first open one has a frame, and the page scrolls to the next open step.
+  An ingredient has a tick too ("on the counter"). All ticks are in `src/cooking.ts`, on this device, for 4 hours. Two columns do not fit a panel at the size that a person reads from the stove (tried 2027-01-01).
   A step says "Time is up" until a person clears it. `src/ingredients.ts` (pure, no AI) finds the ingredient words, which are bold.
 - While a dinner is open, the wall waits 60 minutes before it goes back, and automatic updates wait.
   Tests use the made-up reader in `demo.ts`, so QA never costs money.
