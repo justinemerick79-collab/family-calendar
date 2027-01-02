@@ -1,7 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { MAX_PASTE, READING_MS, RECIPE_GROUPS, type ReadRecipe, type ReadRequest, type RecipeDraft, type RecipeGroup } from './types.js';
 
-export const DAILY_LIMIT = 10;
+/** Readings and ideas together (owner, 2027-01-01). */
+export const DAILY_LIMIT = 20;
 const MAX_LINK = 250;
 const MAX_INGREDIENTS = 60;
 const MAX_STEPS = 40;
@@ -34,11 +35,11 @@ export function whyFailed(error: { name?: string; status?: number; type?: string
   return error.name === 'APIConnectionError' ? 'The recipe reader could not reach Claude. Try again.' : NOT_AVAILABLE;
 }
 
-const text = { type: 'string' };
+export const text = { type: 'string' };
 const textOrNull = { type: ['string', 'null'] };
-const form = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const list = (items: unknown) => ({ type: 'array', items });
-const RECIPE_FORM = form({
+export const form = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export const list = (items: unknown) => ({ type: 'array', items });
+export const RECIPE_FORM = form({
   found: { type: 'boolean' },
   title: text,
   group: { type: 'string', enum: RECIPE_GROUPS.map(([id]) => id) },
@@ -79,11 +80,16 @@ export function cleanLink(link: string): string | null {
   return url.href;
 }
 
+export const WRONG_DAY = 'The date of this device is not correct.';
+/** Somewhere on earth it is now this day. The day is the ID of the counter, so it must be real. */
+export function isToday(value: unknown, now: number): value is string {
+  const day = typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) ? Date.parse(value) : NaN;
+  return Math.abs(day + 43_200_000 - now) < 2 * 86_400_000;
+}
+
 /** What is wrong with a request, or the cleaned request. */
 export function checkRequest(request: ReadRequest, now: number): { problem: string } | { link: string; text: string } {
-  const day = typeof request.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(request.day) ? Date.parse(request.day) : NaN;
-  // Somewhere on earth it is now this day.
-  if (!(Math.abs(day + 43_200_000 - now) < 2 * 86_400_000)) return { problem: 'The date of this device is not correct.' };
+  if (!isToday(request.day, now)) return { problem: WRONG_DAY };
   if (typeof request.text === 'string') {
     const pasted = request.text.trim();
     if (!pasted) return { problem: 'Paste the recipe first.' };
@@ -124,8 +130,8 @@ export function toOutcome(answer: Pick<Anthropic.Message, 'stop_reason' | 'conte
 /** The owner's rule: a recipe is saved by itself, unless a line has a mark or it would replace a recipe. */
 export const needsCheck = ({ ingredients, steps }: ReadRecipe, hasOld: boolean) => hasOld || [...ingredients, ...steps].some((x) => x.check);
 
-type Found = { found: boolean; title?: string; group?: RecipeGroup; servings: string | null; ingredients: ReadRecipe['ingredients']; steps: ReadRecipe['steps'] };
-function parse(json: string | undefined): Found | null {
+export type Found = { found: boolean; title?: string; group?: RecipeGroup; servings: string | null; ingredients: ReadRecipe['ingredients']; steps: ReadRecipe['steps'] };
+export function parse(json: string | undefined): Found | null {
   try {
     const found = JSON.parse(json ?? '') as Found;
     return Array.isArray(found.ingredients) && Array.isArray(found.steps) ? found : null;

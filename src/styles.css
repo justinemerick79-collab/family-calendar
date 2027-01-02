@@ -721,6 +721,16 @@ p.dinner-line { min-height: 0; padding: 0; }
 .recipe-facts { display: flex; flex-wrap: wrap; gap: var(--u); padding: 0; list-style: none; }
 .recipe-facts li { padding: 0.25em 0.8em; border-radius: 2em; background: color-mix(in srgb, var(--accent) 13%, var(--panel)); color: var(--accent); font-weight: 650; }
 .recipe-title { margin: 0; font-size: 1.3rem; }
+/* Ideas from Claude: each idea is one large button with its name, its time and one line. */
+.ideas { display: grid; gap: var(--u); padding: 0; list-style: none; }
+.ideas button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1em 1em; padding: calc(1.5 * var(--u)) calc(2 * var(--u)); text-align: left; background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.ideas b { font-size: 1.15em; font-weight: 700; }
+.ideas small { color: var(--accent); font-weight: 650; }
+.ideas span { grid-column: 1 / -1; color: var(--quiet); font-weight: 500; }
+.asked h3 { margin: 0 0 var(--u); font-size: 1rem; color: var(--quiet); }
+.asked ul { display: grid; gap: var(--u); padding: 0; list-style: none; }
+.asked li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--u); }
+.asked li > :first-child { text-align: left; overflow-wrap: anywhere; }
 .ingredients.all { padding: calc(2 * var(--u)) calc(2.5 * var(--u)) var(--u); border-radius: var(--round-group); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
 .ingredients.all li p { padding: 0.5rem 0; border-color: color-mix(in srgb, var(--accent) 16%, var(--panel)); font-size: 1.25rem; }
 .ingredients.all li:last-child p { border-bottom: 0; }

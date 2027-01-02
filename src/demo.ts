@@ -173,6 +173,7 @@ const lists: { [N in ListName]: Lists[N][] } = {
   // For the search of the bank, which reads the ingredients too.
   ...(asked('recipes') ? [{ id: 'b7', servings: '', link: 'https://example.com/7', checkedAt: 1, ingredients: [line('4 cups chicken stock', '4 cups', 'chicken stock'), line('1 can tomatoes', '1 can', 'tomatoes')], steps: [{ text: 'Simmer 15 minutes, then blend.', minutes: 15 }] }] : [])],
   recipeDrafts: [],
+  recipePrompts: asked('recipes') ? [{ id: 'a-soup-for-a-cold-day', text: 'A soup for a cold day', usedAt: 2 }, { id: 'dinner-with-ground-beef', text: 'Dinner with ground beef', usedAt: 1 }] : [],
   notes: [{ id: 'n1', text: 'Wifi for guests is on the fridge.\nSpare key: ask next door.', updatedAt: 1 }],
 };
 // Two parts of the screen can watch the same list, as with Firestore.
@@ -459,6 +460,21 @@ export const demo: Backend = {
     const meal = lists.meals.find((m) => m.id === id);
     if (meal?.autoName) await demo.changeItem('meals', id, { name: 'Chicken pho', autoName: false });
     if (meal && !meal.group) await demo.changeItem('meals', id, { group: 'soups' });
+  },
+  // The made-up Claude: four ideas, and the recipe of the reader with the name of the idea. "no rice" takes the rice out.
+  async askIdeas(request) {
+    console.debug('askIdeas', request.job);
+    const { ask, change = '' } = request;
+    if (ask.includes('limit')) throw new Error('That is enough for today. Try again tomorrow.');
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (ask.includes('weather')) return { problem: 'Claude has no ideas for this request. Ask for a kind of meal or food.' };
+    if (request.job === 'ideas') {
+      const names = request.before?.length ? ['Veggie fried rice', 'Baked ziti', 'Turkey chili', 'Fish tacos'] : ['Lemon chicken and rice', 'Bean quesadillas', 'Sausage pasta', 'Egg fried rice'];
+      return { ideas: names.map((name, n) => ({ name, line: `${ask}: a family dish${change && `, ${change}`}.`, minutes: 25 + 20 * n })) };
+    }
+    const without = /^no (\w+)/i.exec(change)?.[1]?.toLowerCase();
+    const from = request.job === 'change' ? request.written : { name: request.idea.name, group: 'mains' as const, recipe: { ...READ, ingredients: READ.ingredients.map(({ check: _, ...i }) => i) } };
+    return { written: { ...from, recipe: { ...from.recipe, ingredients: from.recipe.ingredients.filter((i) => !without || !i.line.includes(without)) } } };
   },
   watchTown(onChange) {
     notifyTown = onChange;

@@ -3,8 +3,8 @@ import { addDays, daysFrom, type Day } from './dates';
 
 /** A meal that the family makes. `removed` hides it from the choices and keeps the name for its dinners. */
 /** `autoName` = the app made the name from a link, so the recipe reader may give a better one. */
-/** `group` = its place in the recipe bank. None = Other. */
-export interface Meal { id: string; name: string; link: string; removed: boolean; createdAt: number; autoName?: boolean; group?: RecipeGroup }
+/** `group` = its place in the recipe bank. None = Other. `made` = Claude wrote it: 'new' until the family says that they cooked it. */
+export interface Meal { id: string; name: string; link: string; removed: boolean; createdAt: number; autoName?: boolean; group?: RecipeGroup; made?: 'new' | 'cooked' }
 
 /** On the screen a `Dinner` is a meal, and a `Meal` is a recipe (owner, 2027-01-01). The names in the code stay with the data. */
 export type MealKind = 'breakfast' | 'lunch' | 'dinner' | 'other';

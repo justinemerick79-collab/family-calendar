@@ -80,6 +80,10 @@ service cloud.firestore {
     match /recipes/{id} {
       allow read, write: if isFamily();
     }
+    // The requests that the family typed for ideas from Claude, so that they can ask again.
+    match /recipePrompts/{id} {
+      allow read, write: if isFamily();
+    }
     // Only the function writes a reading. How often it was used today (recipeUse) stays closed.
     match /recipeDrafts/{id} {
       allow read, delete: if isFamily();

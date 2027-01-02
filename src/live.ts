@@ -1,7 +1,7 @@
 import { signOut } from 'firebase/auth';
 import { collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { READING_MS, type CalEvent, type Holiday, type LinkedAnswer, type Place, type PlaceSearch, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
+import { READING_MS, type CalEvent, type Holiday, type IdeasAnswer, type IdeasRequest, type LinkedAnswer, type Place, type PlaceSearch, type ReadRequest, type SaveRequest, type SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
@@ -30,7 +30,10 @@ const linked = call<{ id: string; isNew: boolean; timeZone: string }, LinkedAnsw
 const get = call<{ id: string }, { event: CalEvent }>('getEvent');
 const save = call<SaveRequest, unknown>('saveEvent');
 const remove = call<{ id: string }, unknown>('deleteEvent');
-const read = call<ReadRequest, unknown>('readRecipe', READING_MS, true);
+const read = call<ReadRequest | IdeasRequest, unknown>('readRecipe', READING_MS, true);
+/** Refused by the function: its message says why. Any other failure has only a technical word. */
+const readerError = (error: unknown) =>
+  (/internal|unavailable|deadline|not-found/.test((error as { code?: string }).code ?? '') ? new Error('The recipe reader is not available now. Try again later.') : error);
 const places = call<PlaceSearch, { places: Place[] }>('findPlaces', 12_000);
 const address = call<{ id: string }, { address: string }>('getPlace', 12_000);
 const categoriesDoc = doc(db, 'settings/categories');
@@ -141,14 +144,9 @@ export const live: Backend = {
     return batch.commit();
   },
   readRecipe: async (request) => {
-    try {
-      await read(request);
-    } catch (error) {
-      // Refused by the function: its message says why. Any other failure has only a technical word.
-      if (/internal|unavailable|deadline|not-found/.test((error as { code?: string }).code ?? '')) throw new Error('The recipe reader is not available now. Try again later.');
-      throw error;
-    }
+    await read(request).catch((error: unknown) => { throw readerError(error); });
   },
+  askIdeas: (request) => read(request).then((answer) => answer as IdeasAnswer, (error: unknown) => { throw readerError(error); }),
   watchTown: (onChange) =>
     onSnapshot(
       townDoc,

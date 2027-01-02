@@ -50,7 +50,7 @@ export function useDinners(backend: Backend, today: Day) {
       return undefined;
     },
     /** A new recipe in the bank. Gives back its ID. */
-    addMeal(fields: Pick<Meal, 'name' | 'link'> & Partial<Pick<Meal, 'autoName' | 'group'>>): string {
+    addMeal(fields: Pick<Meal, 'name' | 'link'> & Partial<Pick<Meal, 'autoName' | 'group' | 'made'>>): string {
       const id = newItemId();
       run(backend.addItem('meals', { id, removed: false, createdAt: Date.now(), ...fields }));
       return id;

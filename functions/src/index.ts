@@ -11,8 +11,9 @@ import { HOLIDAYS_URL, readHolidays } from './holidays.js';
 import { hasFixedIds, readLinkedCalendar } from './linkedCalendar.js';
 import { isTimeZone } from './repeat.js';
 import { addressUrl, SEARCH_URL, toAddress, toPlaces, toSearch } from './places.js';
-import { checkRequest, mayRead, needsCheck, toOutcome, toRequest, whyFailed } from './recipe.js';
-import { freeName, READING_MS, type PlaceSearch, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
+import { checkIdeas, toIdeasAnswer, toIdeasRequest } from './ideas.js';
+import { checkRequest, DAILY_LIMIT, mayRead, needsCheck, toOutcome, toRequest, whyFailed } from './recipe.js';
+import { freeName, READING_MS, type IdeasAnswer, type IdeasRequest, type PlaceSearch, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
 
 initializeApp();
 
@@ -300,12 +301,45 @@ const alone = (name: string) => onCall(async (request) => {
 const [a, b, c, d, e, f, g, h, i, j] = Object.keys(calls).map(alone);
 export { a as listEvents, b as listComingUp, c as listHolidays, d as listSchoolDays, e as listLinkedEvents, f as findPlaces, g as getPlace, h as getEvent, i as saveEvent, j as deleteEvent };
 
+const ENOUGH = 'That is enough for today. Try again tomorrow.';
+
+/** Ideas and recipes from Claude. Nothing is saved here: the answer goes back to the device, and a parent saves a recipe there. */
+async function askIdeas(data: IdeasRequest): Promise<IdeasAnswer> {
+  const input = checkIdeas(data, Date.now());
+  if ('problem' in input) return input;
+  const use = getFirestore().doc(`recipeUse/${input.day}`);
+  const may = await getFirestore().runTransaction(async (change) => {
+    const count = Number((await change.get(use)).get('count') ?? 0);
+    if (count < DAILY_LIMIT) change.set(use, { count: count + 1 });
+    return count < DAILY_LIMIT;
+  });
+  if (!may) throw new HttpsError('resource-exhausted', ENOUGH);
+  try {
+    const ai = new Anthropic({ apiKey: anthropicKey.value().trim(), maxRetries: 0, timeout: READING_MS - 20_000 });
+    const message = await ai.messages.create(toIdeasRequest(input));
+    logger.info('Ideas asked', { job: input.job, stop: message.stop_reason, input: message.usage.input_tokens, output: message.usage.output_tokens });
+    return toIdeasAnswer(message, input.job);
+  } catch (error) {
+    return { problem: whyFailed(kindOf(error)) };
+  }
+}
+
+/** Only the kind of failure: the full error can hold the text that the family typed or pasted. The SDK gives its errors no name of their own. */
+function kindOf(error: unknown) {
+  const name = error instanceof Anthropic.APIConnectionTimeoutError ? 'APIConnectionTimeoutError' : error instanceof Anthropic.APIConnectionError ? 'APIConnectionError' : (error as Error).name;
+  const kind = { name, ...(error instanceof Anthropic.APIError && { status: error.status, type: error.type }) };
+  logger.error('Recipe reader failed', kind);
+  return kind;
+}
+
 /**
  * Reads one recipe with AI, which costs money. The result, or the reason for a failure, goes to recipeDrafts, so a person can close
  * the app and find it later.
  */
 export const readRecipe = onCall({ secrets: [anthropicKey], timeoutSeconds: READING_MS / 1000 }, async (request) => {
   await requireFamily(request);
+  // The second job of this function, so that still only one function has the AI key.
+  if ((request.data as Partial<IdeasRequest> | undefined)?.job) return askIdeas(request.data as IdeasRequest);
   const input = (request.data ?? {}) as ReadRequest;
   if (!isId(input.mealId)) throw new HttpsError('invalid-argument', 'The meal id is not valid.');
   const startedAt = Date.now();
@@ -328,7 +362,7 @@ export const readRecipe = onCall({ secrets: [anthropicKey], timeoutSeconds: READ
     }
     return may;
   });
-  if (answer === 'limit') throw new HttpsError('resource-exhausted', 'That is enough for today. Try again tomorrow.');
+  if (answer === 'limit') throw new HttpsError('resource-exhausted', ENOUGH);
   // Another tap or the other phone started it. Its result will appear on this phone too.
   if (answer === 'busy') return { ok: true };
 
@@ -361,12 +395,7 @@ export const readRecipe = onCall({ secrets: [anthropicKey], timeoutSeconds: READ
     });
     return { ok: true };
   } catch (error) {
-    // Only the kind of failure: the full error can hold the text that the family pasted.
-    // The SDK gives its errors no name of their own.
-    const name = error instanceof Anthropic.APIConnectionTimeoutError ? 'APIConnectionTimeoutError' : error instanceof Anthropic.APIConnectionError ? 'APIConnectionError' : (error as Error).name;
-    const kind = { name, ...(error instanceof Anthropic.APIError && { status: error.status, type: error.type }) };
-    logger.error('Recipe reader failed', kind);
-    await save({ state: 'failed', problem: whyFailed(kind) });
+    await save({ state: 'failed', problem: whyFailed(kindOf(error)) });
     return { ok: false };
   }
 });

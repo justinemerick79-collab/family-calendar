@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { freeName, MAX_PASTE, RECIPE_GROUPS, type RecipeGroup } from '../functions/src/types';
+import type { Backend } from './backend';
 import type { Day } from './dates';
 import { FIXED_CHOICES, nameFromLink, readLink, sameName, siteOf, type Meal } from './dinners';
+import { IdeasSheet } from './Ideas';
 import { useUnsaved } from './left';
 import { RecipeSheet } from './Recipe';
 import { fromLines, grouped, groupName, groupOf, inBank, search, SEARCH_FROM } from './recipes';
@@ -50,9 +52,10 @@ const Groups = ({ group, onGroup }: { group: RecipeGroup; onGroup: (group: Recip
 );
 
 /** The recipe bank: every real recipe, in groups. A tap shows the recipe. `openId` is with the owner, so that the wall waits while a person cooks. */
-export function RecipeBank({ plan, recipes, today, openId, onOpen, onTimer, onPlan, onClose }: { plan: Dinners; recipes: Recipes; today: Day; openId: string | null; onOpen: (id: string | null) => void; onTimer: (id: string) => void; onPlan: (name: string) => void; onClose: () => void }) {
+export function RecipeBank({ backend, plan, recipes, today, openId, onOpen, onTimer, onPlan, onClose }: { backend: Backend; plan: Dinners; recipes: Recipes; today: Day; openId: string | null; onOpen: (id: string | null) => void; onTimer: (id: string) => void; onPlan: (name: string) => void; onClose: () => void }) {
   const [typed, setTyped] = useState('');
   const [adding, setAdding] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [showRemoved, setShowRemoved] = useState(false);
   const all = inBank(plan.meals, (id) => Boolean(recipes.recipeOf(id) || recipes.draftOf(id)));
   const kept = all.filter((m) => !m.removed);
@@ -67,6 +70,7 @@ export function RecipeBank({ plan, recipes, today, openId, onOpen, onTimer, onPl
   );
   return (
     <Sheet title="Recipes" onClose={onClose} action={!isWall() && <button className="primary" onClick={() => setAdding(true)}>+ Add recipe</button>}>
+      {!isWall() && <div className="row"><button onClick={() => setAsking(true)}>Ideas from Claude</button></div>}
       {kept.length >= SEARCH_FROM && <label className="field">Search<input type="search" placeholder="Name or ingredient" autoComplete="off" enterKeyHint="search" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>}
       {!kept.length && <p className="quiet">No recipes yet.</p>}
       {kept.length > 0 && !found.length && <p className="quiet">No recipe with these letters.</p>}
@@ -78,6 +82,7 @@ export function RecipeBank({ plan, recipes, today, openId, onOpen, onTimer, onPl
       ))}
       {removed.length > 0 && (showRemoved ? rows(removed) : <div className="row"><button onClick={() => setShowRemoved(true)}>Show removed</button></div>)}
       {adding && <AddRecipe plan={plan} recipes={recipes} onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); onOpen(id); }} />}
+      {asking && <IdeasSheet backend={backend} plan={plan} recipes={recipes} today={today} onTimer={onTimer} onClose={() => setAsking(false)} onSaved={(id) => { setAsking(false); onOpen(id); }} />}
       {open && <RecipePage meal={open} plan={plan} recipes={recipes} today={today} onTimer={onTimer} onPlan={() => onPlan(open.name)} onClose={() => onOpen(null)} />}
     </Sheet>
   );
@@ -91,7 +96,7 @@ function RecipePage({ meal, plan, recipes, today, onTimer, onPlan, onClose }: { 
   const status = recipes.statusOf(meal.id);
   const servings = recipe?.servings && (/^\d/.test(recipe.servings) ? `Serves ${recipe.servings.replace(/ servings?$/i, '')}` : recipe.servings);
   const from = recipe?.link || meal.link;
-  const facts = [groupName(groupOf(meal)), servings, from && `From ${siteOf(from)}`, recipe && !recipe.checkedAt && 'Not checked', status, meal.removed && 'Removed'].filter(Boolean);
+  const facts = [groupName(groupOf(meal)), servings, from && `From ${siteOf(from)}`, meal.made && (meal.made === 'new' ? 'Made by Claude. Not cooked yet' : 'Made by Claude'), recipe && !recipe.checkedAt && 'Not checked', status, meal.removed && 'Removed'].filter(Boolean);
   return (
     <Sheet
       title={meal.name}
@@ -105,6 +110,7 @@ function RecipePage({ meal, plan, recipes, today, onTimer, onPlan, onClose }: { 
           <button className="primary" onClick={onPlan}>Plan for a day</button>
           {(!recipe || draft) && <RecipeButtons meal={meal} recipes={recipes} />}
           <RecipeLink link={meal.link} />
+          {meal.made === 'new' && !isWall() && <button onClick={() => plan.changeMeal(meal.id, { made: 'cooked' })}>We cooked it</button>}
         </div>
       )}
       {!recipe && <p className="quiet">{isWall() ? 'This recipe is not read yet. Get it on a phone.' : meal.link ? 'The ingredients and steps are not read yet.' : 'This recipe has no ingredients and steps yet.'}</p>}

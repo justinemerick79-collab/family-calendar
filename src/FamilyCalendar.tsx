@@ -334,7 +334,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         setRemoved(dinner);
         dinners.clear(dinner);
       }} />}
-      {open?.kind === 'meals' && <RecipeBank plan={dinners} recipes={recipes} today={today} openId={open.id} onOpen={(id) => setOpen({ kind: 'meals', id })} onTimer={setTimerOpen} onPlan={(named) => setOpen({ kind: 'new', day: today, meal: 'dinner', named })} onClose={close} />}
+      {open?.kind === 'meals' && <RecipeBank backend={backend} plan={dinners} recipes={recipes} today={today} openId={open.id} onOpen={(id) => setOpen({ kind: 'meals', id })} onTimer={setTimerOpen} onPlan={(named) => setOpen({ kind: 'new', day: today, meal: 'dinner', named })} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
       {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} schools={schools} linked={linked} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}

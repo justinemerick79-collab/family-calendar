@@ -113,6 +113,17 @@ export interface RecipeDraft { id: string; state: 'reading' | 'failed' | 'ready'
 /** Has a link or pasted text. `day` is today for the family, because the server does not know the time zone. */
 export interface ReadRequest { mealId: string; day: string; link?: string; text?: string }
 
+/** An idea for a meal from Claude: a name, one line about it, and how long it takes. */
+export interface Idea { name: string; line: string; minutes: number | null }
+/** A recipe that Claude wrote. Nothing is saved until a parent taps "Save recipe". */
+export interface Written { name: string; group: RecipeGroup; recipe: ReadRecipe }
+/** What the family asks Claude for (owner, 2027-01-01). Only these words go to Claude: `ask` is the request, `have` is what is in the house,
+ * `change` is what must be different. Never a name of the family, the calendar or the town. */
+export type IdeasRequest = { day: string; ask: string; have: string; change?: string } & ({ job: 'ideas'; before?: string[] } | { job: 'write'; idea: Idea } | { job: 'change'; written: Written });
+export type IdeasAnswer = { ideas: Idea[] } | { written: Written } | { problem: string };
+export const MAX_ASK = 300;
+export const MAX_HAVE = 600;
+
 /** After this long, a reading has failed. The function stops itself a little earlier. */
 export const READING_MS = 180_000;
 export const MAX_PASTE = 30_000;

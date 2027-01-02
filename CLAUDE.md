@@ -199,10 +199,14 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   A recipe has a group (`RECIPE_GROUPS` in `functions/src/types.ts`): the reader gives it, and a group that a parent chose stays. From 12 recipes there is a search of names and ingredients. "+ Add recipe" is a link (its only field), pasted text, or typed by hand with no AI (`fromLines`).
   A tap on a recipe shows its ingredients and steps on one page (`RecipeView` with `all`); a planned meal keeps the two tabs. The wall reads, cooks and plans from the bank, and adds or changes nothing.
   A failed reading says why (`NOT_OPENED`, `STOPPED` and `whyFailed` in `functions/src/recipe.ts`), from the kind of failure only. The next step is always pasted text.
+- Ideas from Claude (owner, 2027-01-01): "Ideas from Claude" in the recipe bank, not on the wall (`src/Ideas.tsx`; `src/prompts.ts`, pure, has the ready-made requests). A request gives 4 ideas, a tap on an idea gives a full recipe, and "Change it" writes it again.
+  Each of these is one paid call, so only a tap starts one, and **nothing is saved before "Save recipe"**: the answer lives in the open window. It is a second job of `readRecipe` (a request with `job`), so that still only one function has the AI key.
+  `functions/src/ideas.ts` (pure) builds the request. To Claude go **only** the request, "What we have at home", the change and the recipe to change: never a name, the calendar, the town or another recipe. Claude opens no page for it.
+  Firestore `recipePrompts` keeps the last 20 requests that a person typed, with an ID from the words. A saved recipe has `made: 'new'` on its `Meal` ("Made by Claude. Not cooked yet") until "We cooked it". The demo has a made-up Claude.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. A new meal is made in the form for a new event, with "Event / Meal / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
 - Recipes: `readRecipe` in `functions/src/index.ts` sends the link or the pasted text to Claude Opus (owner's choice, 2026-12-22), and nothing else.
-  Each reading costs money (about 6 to 15 cents), so only a tap starts one, 10 a day at most (`recipeUse/{day}`), with no automatic second try.
+  Each reading costs money (about 6 to 15 cents), so only a tap starts one, 20 a day at most together with the ideas (`recipeUse/{day}`), with no automatic second try.
   Taps that start one: "Get recipe", "Save" on a meal with a new or unread link, and "Add" for a dinner that is a link (owner's choice, 2026-12-24).
   The request, the reading of the answer and the comparison with the page are in `functions/src/recipe.ts` (pure). Many large recipe sites refuse AI
   readers: the answer is pasted text, never a way around the block. The key is `ANTHROPIC_API_KEY` in Google's secret store, typed in by the owner.

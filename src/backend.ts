@@ -1,4 +1,4 @@
-import type { CalEvent, Holiday, LinkedAnswer, Place, PlaceSearch, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
+import type { CalEvent, Holiday, IdeasAnswer, IdeasRequest, LinkedAnswer, Place, PlaceSearch, ReadRequest, SaveRequest, SchoolDate } from '../functions/src/types';
 import type { Category } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Plan } from './coming';
@@ -53,6 +53,8 @@ export interface Backend {
   saveDinners(save: Dinner[], remove: string[]): Promise<void>;
   /** Reads a recipe with AI. The result comes through the list `recipeDrafts`. */
   readRecipe(request: ReadRequest): Promise<void>;
+  /** Ideas or a recipe from Claude. Costs money, so only a tap may call it. Nothing is saved. */
+  askIdeas(request: IdeasRequest): Promise<IdeasAnswer>;
   /** The family's town for the weather. null = none. */
   watchTown(onChange: (town: Town | null) => void): () => void;
   saveTown(town: Town | null): Promise<void>;
