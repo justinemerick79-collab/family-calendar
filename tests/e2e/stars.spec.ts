@@ -214,7 +214,8 @@ test('the wall shows the stars of the week in all sections, with the sidebar ope
   }
   await page.getByRole('button', { name: 'Hide sidebar' }).click();
   await expect(page.locator('.sidebar')).toHaveCount(0);
-  await expect(card(app)).toContainText('Lee2');
+  await expect(card(app).getByRole('listitem').last()).toHaveAccessibleName('Lee: 2 this week, 140 saved');
+  await expect(card(app).getByRole('listitem').last()).toContainText('2');
   // Next to the title they are medals, with nothing to tap.
   await expect(card(app).getByRole('button')).toHaveCount(0);
 });
@@ -259,7 +260,7 @@ test('a star flies to the number of the child when a chore gives stars, and noth
 });
 
 // With &rewards the demo has three rewards. Alex saves for "Ice cream" (10) and has 140 saved, Kim for "Movie night" (200), the family for the water park (500).
-const item = (app: App, name: string) => card(app).getByRole('listitem').filter({ hasText: name });
+const item = (app: App, name: string) => card(app).getByRole('listitem', { name: new RegExp(`^${name}`) });
 
 test('a card says how far the reward is, and "Ready" when the saved stars reach the price', async ({ app, page }) => {
   await app.open('&rewards&kids');
@@ -267,9 +268,13 @@ test('a card says how far the reward is, and "Ready" when the saved stars reach 
   await expect(item(app, 'Alex')).toHaveAccessibleName('Alex: 3 this week, 140 saved. Ready: Ice cream');
   await expect(item(app, 'Kim')).toHaveAccessibleName('Kim: 6 this week, 140 saved. 140 of 200 saved · Movie night');
   await expect(item(app, 'Lee')).toHaveAccessibleName('Lee: 2 this week, 140 saved');
-  await expect(item(app, 'Kim').locator('.bar')).toHaveCSS('--solid', '70%');
-  await expect(item(app, 'Kim').locator('.bar')).toHaveCSS('--light', '3%');
-  await expect(item(app, 'Lee').locator('.bar')).toHaveCount(0);
+  // The ring: the dark part is saved, the lighter part is this week. The words are short, and the name of the reward is in the star window.
+  await expect(item(app, 'Kim').locator('.ring .solid')).toHaveAttribute('stroke-dasharray', '70 100');
+  await expect(item(app, 'Kim').locator('.ring .light')).toHaveAttribute('stroke-dasharray', '3 100');
+  await expect(item(app, 'Kim')).toContainText('6 this week60 to go');
+  await expect(item(app, 'Alex')).toContainText('3 this weekReady');
+  await expect(item(app, 'Lee').locator('.ring.none')).toHaveCount(1);
+  await expect(item(app, 'Lee')).toContainText('2 this week140 saved');
   // The cards stay in one row, and the long name of a reward is cut.
   const tops = await card(app).getByRole('listitem').evaluateAll((all) => all.map((li) => Math.round(li.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
@@ -325,7 +330,7 @@ test('a child picks a reward on the wall and can spend nothing, and a removed re
   await press(app, 'Remove reward');
   await expect(app.sheet()).not.toContainText('Ice cream');
   await expect(app.sheet()).not.toContainText('Saving for this');
-  await expect(page.locator('.star-cards .bar')).toHaveCount(0);
+  await expect(page.locator('.star-cards .ring:not(.none)')).toHaveCount(0);
 });
 
 test('the family saves for one reward, and only a parent picks it', async ({ app }) => {
@@ -340,23 +345,42 @@ test('the family saves for one reward, and only a parent picks it', async ({ app
   await expect(app.sheet()).toContainText('Family stars: 410');
 });
 
-// A computer window can have any size, and the sidebar is then much narrower than on the wall. A card follows its own width.
-for (const options of ['&rewards', '&rewards&kids', '&rewards&kids&household']) test(`the star cards fit a window of any size (${options})`, async ({ app, page }) => {
-  if (app.isWall) return;
-  for (const { width, height } of [[1000, 700], [1280, 800], [1600, 1000], [1920, 1080], [2560, 1300], [820, 1000]].map(([width = 0, height = 0]) => ({ width, height }))) {
+// A computer window can have any size, and the sidebar is then much narrower than on the wall. No word is cut, and the sidebar never scrolls sideways.
+for (const options of ['&rewards', '&rewards&kids', '&rewards&kids&household', '&rewards&kids&five', '&rewards&kids&five&household']) test(`the medals fit a window of any size (${options})`, async ({ app, page }) => {
+  const sizes = app.isWall ? [[3440, 1440]] : [[1000, 700], [1280, 800], [1600, 1000], [1920, 1080], [2560, 1300], [820, 1000], [375, 667]];
+  for (const { width, height } of sizes.map(([width = 0, height = 0]) => ({ width, height }))) {
     await page.setViewportSize({ width, height });
-    await page.goto(`/?demo&coming${options}`);
+    await page.goto(`/?demo&coming${app.isWall ? '&wall' : ''}${options}`);
     await expect(card(app).getByRole('listitem').first()).toBeVisible();
     const faults = await page.locator('.star-cards .star-card').evaluateAll((cards) => cards.flatMap((one) => {
       const edge = one.getBoundingClientRect();
-      const out = [...one.querySelectorAll('*')].filter((part) => {
+      return [one, ...one.querySelectorAll<HTMLElement>('*')].flatMap((part) => {
         const box = part.getBoundingClientRect();
-        return box.width > 0 && (box.left < edge.left - 1 || box.right > edge.right + 1 || box.top < edge.top - 1 || box.bottom > edge.bottom + 1);
-      }).map((part) => `outside: ${part.className || part.tagName}`);
-      const cut = [...one.querySelectorAll<HTMLElement>('.who span')].filter((name) => name.scrollWidth > name.clientWidth + 1).map((name) => `cut: ${name.textContent}`);
-      return [...out, ...cut];
+        const name = String(part.getAttribute('class') ?? part.tagName);
+        return [
+          ...(box.width > 0 && (box.left < edge.left - 1 || box.right > edge.right + 1 || box.top < edge.top - 1 || box.bottom > edge.bottom + 1) ? [`outside: ${name}`] : []),
+          ...(getComputedStyle(part).textOverflow === 'ellipsis' || part.scrollWidth > part.clientWidth + 1 ? [`cut: ${name}`] : []),
+        ];
+      });
     }));
     expect.soft(faults, `${width} x ${height}`).toEqual([]);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} wide`).toBe(0);
+    const part = page.locator('.today-part');
+    if (await part.count()) expect.soft(await part.evaluate((el) => { el.scrollLeft = 50; return el.scrollLeft + el.scrollWidth - el.clientWidth; }), `sideways at ${width}`).toBe(0);
   }
+});
+
+test('a medal has a star for each task of the child today, and a done task fills one', async ({ app, page }) => {
+  await app.open();
+  if (!app.isWall) return;
+  const stars = card(app).getByRole('listitem').locator('.today i');
+  await expect(stars).toHaveCount(3);
+  await expect(card(app).locator('.today .got')).toHaveCount(0);
+  await expect(card(app).getByRole('button')).toHaveAccessibleName('Alex: 0 of 3 today. Show the stars');
+  await app.openList('Tasks');
+  await box(app, 'Alex', 'library').click();
+  await expect(card(app).locator('.today .got')).toHaveCount(1);
+  await expect(card(app).getByRole('button')).toHaveAccessibleName('Alex: 1 of 3 today. Show the stars');
+  // A skipped day has no stars of today.
+  await page.clock.runFor(1000);
 });

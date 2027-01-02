@@ -174,6 +174,10 @@ export function savingOf(settings: StarSettings | undefined, prizes: Prize[] | u
 }
 export const savingText = ({ prize, saved, ready }: Saving) => (ready ? `Ready: ${prize.text}` : `${saved} of ${prize.stars} saved · ${prize.text}`);
 /** The two parts of the bar in percent: what is saved, and the stars of this week, which stop at the end of the bar. */
+/** The short words on a medal. They are from a fixed list, so they wrap and are never cut. Only saved stars count for "to go". */
+export const medalText = (saving: Saving | null, saved: number | null) =>
+  saving ? (saving.ready ? 'Ready' : `${saving.prize.stars - saving.saved} to go`) : saved === null ? null : `${saved} saved`;
+
 export function barOf({ prize, saved, week }: Saving): { solid: number; light: number } {
   const solid = Math.min(100, (saved / prize.stars) * 100);
   return { solid, light: Math.min(100 - solid, (week / prize.stars) * 100) };

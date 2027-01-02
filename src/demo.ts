@@ -129,6 +129,8 @@ const lists: { [N in ListName]: Lists[N][] } = {
     { id: 'alex', name: 'Alex', kind: 'child', color: 3, removed: false, createdAt: 2 },
     // More children, for the stars: see &kids.
     ...(asked('kids') ? [{ id: 'kim', name: 'Kim', kind: 'child' as const, color: 1, removed: false, createdAt: 3 }, { id: 'lee', name: 'Lee', kind: 'child' as const, color: 7, removed: false, createdAt: 4 }] : []),
+    // Five children, for the width of the medals: see &five (with &kids).
+    ...(asked('five') ? [{ id: 'mia', name: 'Mia', kind: 'child' as const, color: 3, removed: false, createdAt: 5 }, { id: 'noa', name: 'Noa', kind: 'child' as const, color: 5, removed: false, createdAt: 6 }] : []),
   ],
   schools: hasSchools ? [
     { id: 'sch1', name: 'Hill School', people: ['alex'], link: 'https://example.com/dates.ics', answers: {}, weekly: { weekday: 3, time: '14:25', from: addDays(today, -90), to: addDays(today, 150) }, days: {}, createdAt: 1 },

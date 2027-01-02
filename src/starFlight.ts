@@ -1,10 +1,12 @@
-/** The moment when a child earns stars: a star flies from the tapped check to the child's number, and a bonus gives a short burst around it.
+/** The moment when a child earns stars: a star flies from the tapped check to the child's medal or number, and a bonus gives a short burst around it.
  * It only answers a touch on this device, and ends in under a second: nothing moves by itself on the wall. The stars are not part of React,
  * because they live for a moment above all other parts. `.flying-star` in `src/styles.css` has the shape. */
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** The number in Tasks if it shows, or the card in the sidebar. */
-const numberOf = (child: string) =>
-  (document.querySelector(`.list [data-stars="${CSS.escape(child)}"] .star`) ?? document.querySelector(`[data-stars="${CSS.escape(child)}"] .star`))?.getBoundingClientRect();
+/** The next empty star of today on the child's medal, or the number in Tasks, or a small medal next to the title. */
+const numberOf = (child: string) => {
+  const of = `[data-stars="${CSS.escape(child)}"]`;
+  return (document.querySelector(`.star-cards ${of} .today i:not(.got)`) ?? document.querySelector(`.list ${of} .star`) ?? document.querySelector(`${of} .star`))?.getBoundingClientRect();
+};
 
 function star(x: number, y: number, frames: Keyframe[], ms: number) {
   const el = document.createElement('i');

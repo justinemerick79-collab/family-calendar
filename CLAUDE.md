@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids`, `&household`, `&rewards`, and `&routines`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids` (with `&five` for five children), `&household`, `&rewards`, and `&routines`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -165,7 +165,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   So a deleted chore, or a chore time that was removed from the calendar, is gone from the report. A chore counts only if it was marked on its chore day. A skipped chore or day is not missed.
   A parent corrects a day that is over with "Mark as done" (not on the wall; that is not a lock): the normal record of that chore and day with `corrected: true`. It gives the stars of the chore, and **no** bonus. The demo has `&report`.
 - Rewards to save for (owner, 2026-12-31): Firestore `rewards` is one list for the family, each with a price in stars. In the code it is a `Prize`; a `Reward` is one that was paid. `settings/stars.saving` has the prize that each child
-  saves for, and one for the household. A star card then shows a bar: the solid part is the balance, the lighter part the stars of this week. **Only the balance makes it "Ready"**, and only a parent gives it ("Give reward" on a phone):
+  saves for, and one for the household. The medal of a child then has a ring around the badge: the dark part is the balance, the lighter part the stars of this week. **Only the balance makes it "Ready"**, and only a parent gives it ("Give reward" on a phone):
   that is a normal paid reward in `starBook` with the ID of the prize, and the pick ends. A pick spends nothing, so a child may pick on the wall; the family's pick is a parent's. A removed prize is only marked.
   `savingOf` and `barOf` in `src/stars.ts` (pure) have the rules. A save of `saving` names only its own picks (`merge`), so a device with an older app does not remove them. The demo has `&rewards`.
 - On the screen, "tasks" are routines and chores together (owner, 2026-12-27). In the code the list is still `chores`.
@@ -187,9 +187,9 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Star bonuses (owner, 2026-12-31): `settings/stars` has two numbers for each child. `bonusChanges` in `src/stars.ts` (pure) says which bonus records to save and to remove: one for all chores of a chore
   time (`allDone_{child}_{day}`), one for all daily tasks of a week (`weekBonus_{child}_{Monday}`). Tasks (`src/ChoreList.tsx`) does it on the device that marks, and only when the events of today are known:
   with no events, no day is a chore day. A bonus follows the checks on its day or in its week, and then stays. Extra stars have a number (1 to 10). The demo has more children with `&kids`.
-- Star cards (owner, 2026-12-31): the stars are made for the children to look at, so gold is loud and only for stars. `src/StarsCard.tsx` shows a card for each child under "Today", and a medal next to the title
-  while the sidebar is closed. A tap on a card opens the stars of that child in Tasks. A card follows its own width, not the number of children (container queries in `src/styles.css`): the badge and the number, then the name and a few words, then all words, then the stars of the days.
-  So the cards fit the wall's sidebar and a small computer window, in one row (two columns on a phone).
+- Star cards (owner, 2026-12-31): the stars are made for the children to look at, so gold is loud and only for stars. `src/StarsCard.tsx` shows a medal for each child under "Today", and a small one next to the title
+  while the sidebar is closed (second version, owner, 2027-01-01: the cards scrolled sideways and cut their words). A medal has the ring, a star for each task of the child today (`tasksOf` in `src/tasks.ts`, the count of "3 tasks left today" without "Anyone"), and two short lines. A tap on a card opens the stars of that child in Tasks. **A medal never cuts a word and the sidebar never scrolls sideways:** all words are from a short fixed list (`medalText`) and wrap, and the names of the child and the reward are only in the star window.
+  A medal follows its own width in steps (container queries in `src/styles.css`). Its sizes are never a part of that width (`cqw`): a height that follows the width is measured wrong. A row has 5 medals at most.
   "Coming up" gives up lines for them (`useRoom` in `src/ComingUp.tsx`), and "2 more" stands next to its title. `src/starFlight.ts` lets a star fly from the tapped check to the number, and gives a burst for a bonus:
   only on the device that marks, under one second, and not with "reduce motion". Nothing moves by itself on the wall. A gold star on gold has its edge in `--star`: the fill alone has too little contrast.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,

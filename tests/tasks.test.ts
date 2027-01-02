@@ -4,8 +4,8 @@ import { choreDays, choreTimeAt, choreTimes, countChores, countText, isChoreTime
 import { EVERY_DAY, offRecord, readChore, recordId, turnFor, type ChoreRecord, type StoredChore } from '../src/chores';
 import type { Person } from '../src/lists';
 import { routineRecord, type Routine } from '../src/routines';
-import { balanceOf, barOf, bonusChanges, householdBalance, isMissing, partsOf, prizesOf, readStars, savingOf, savingText, totalsFor, weeksToClose, type BonusFacts, type BookEntry, type Prize } from '../src/stars';
-import { countTasks, tasksText } from '../src/tasks';
+import { balanceOf, barOf, medalText, bonusChanges, householdBalance, isMissing, partsOf, prizesOf, readStars, savingOf, savingText, totalsFor, weeksToClose, type BonusFacts, type BookEntry, type Prize } from '../src/stars';
+import { countTasks, tasksOf, tasksText } from '../src/tasks';
 
 const today = '2026-12-28';
 const person = (id: string, removed = false): Person => ({ id, name: id, kind: 'child', color: 1, removed, createdAt: 1 });
@@ -29,6 +29,16 @@ test('the tasks of a skipped day do not count, and one person sees their own and
   expect(count([offRecord('alex', today)])).toEqual({ left: 2, all: 2 });
   expect(count([], people[0]!)).toEqual({ left: 2, all: 2 });
   expect(count([], people[1]!)).toEqual({ left: 4, all: 4 });
+});
+
+test('a medal has a star for each task of the child today, the done ones first, and none for "Anyone" or a skipped day', () => {
+  const of = (records: ChoreRecord[], child = 'alex') => tasksOf({ chores, routines: [routine], people, log: new Map(records.map((r) => [r.id, r])), hasSchool: () => true }, child, today);
+  expect(of([])).toEqual([false, false, false]);
+  expect(of([done('table', 'alex')])).toEqual([true, false, false]);
+  // "cat" is for anyone: the child who did it has no star of today for it.
+  expect(of([done('cat', 'alex')])).toEqual([false, false, false]);
+  expect(of([offRecord('alex', today)])).toEqual([]);
+  expect(of([], 'sam')).toEqual([false]);
 });
 
 test('the words of the line', () => {
@@ -206,4 +216,6 @@ test('a card says how far the reward is, and only saved stars make it ready', ()
   expect(savingOf(undefined, prizes, 'a', 50, 0)).toBeNull();
   expect(savingOf(settings, undefined, 'a', 50, 0)).toBeNull();
   expect(prizesOf(prizes).map((p) => p.id)).toEqual(['ice', 'movie']);
+  // The words of a medal: what is left counts from the saved stars only.
+  expect([medalText(a, 18), medalText(b, 12), medalText(null, 140), medalText(null, null)]).toEqual(['7 to go', 'Ready', '140 saved', null]);
 });
