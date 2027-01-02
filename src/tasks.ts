@@ -1,4 +1,4 @@
-import { ANYONE, checksOf, isOff, turnFor, type Chore, type ChoreRecord, type HasSchool, type IsChoreDay } from './chores';
+import { ANYONE, isOff, type Chore, type ChoreRecord, type HasSchool, type IsChoreDay, turnsFor } from './chores';
 import type { Day } from './dates';
 import type { Person } from './lists';
 import { routinesFor, type Routine } from './routines';
@@ -13,7 +13,7 @@ export function countTasks({ chores, routines, people, log, hasSchool, isChoreDa
 }
 
 const doneFor = ({ chores, routines, people, log, hasSchool, isChoreDay }: Tasks, person: string, today: Day) => [
-  ...chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log, hasSchool, isChoreDay) ?? []).map((t) => t.done),
+  ...turnsFor(chores, people, person, today, log, hasSchool, isChoreDay).map((t) => t.done),
   ...routinesFor(routines, person, today, log, hasSchool).map((t) => t.full),
 ];
 

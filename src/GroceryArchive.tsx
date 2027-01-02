@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Backend } from './backend';
-import { formatTime, toDay, toTime, type Day } from './dates';
-import { inOrder, isTooOld, shortDay, type ArchivedList, type Grocery, type GroceryList } from './grocery';
+import { formatTime, toDay, toTime, type Day, shortDay } from './dates';
+import { inOrder, isTooOld, type ArchivedList, type Grocery, type GroceryList } from './grocery';
 import { itemCount, ListChoice } from './GroceryForms';
 import { Sheet } from './Sheet';
 import { useList } from './useList';

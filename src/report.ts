@@ -1,3 +1,4 @@
+import { childrenOf } from './lists';
 import { checksOf, isOff, recordId, type Chore, type ChoreRecord } from './chores';
 import type { Day } from './dates';
 import type { Person } from './lists';
@@ -28,7 +29,7 @@ function stateOf(chore: Chore, child: string, day: Day, today: Day, log: Map<str
  */
 export function weekReport(chores: Chore[], people: Person[], log: Map<string, ChoreRecord>, choreDays: Day[], today: Day): ChildReport[] {
   const days = [...choreDays].sort();
-  return people.filter((p) => p.kind === 'child' && !p.removed).sort((a, b) => a.createdAt - b.createdAt).map((child) => ({
+  return childrenOf(people).sort((a, b) => a.createdAt - b.createdAt).map((child) => ({
     child,
     days: days.map((day) => ({
       day,

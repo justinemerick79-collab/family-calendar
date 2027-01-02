@@ -1,3 +1,5 @@
+import { childrenOf } from './lists';
+import { messageOf } from './backend';
 import { useContext, useState } from 'react';
 import type { Backend } from './backend';
 import { COLORS, colorOf, SHOW_CATEGORIES, type Category } from './categories';
@@ -49,7 +51,7 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
       );
       onClose();
     } catch (e) {
-      setError(`Not saved. ${e instanceof Error ? e.message : e}`);
+      setError(`Not saved. ${messageOf(e)}`);
     }
   }
 
@@ -109,7 +111,7 @@ export function SettingsSheet({ backend, town, night, holidays, schools, linked,
 /** Who spends the stars. The wall does not offer it, because the children use the wall. */
 function StarSetting({ backend }: { backend: Backend }) {
   const settings = useStars(backend);
-  const hasChildren = useContext(PeopleContext).some((p) => p.kind === 'child' && !p.removed);
+  const hasChildren = childrenOf(useContext(PeopleContext)).length > 0;
   if (!settings || !hasChildren) return null;
   const choices: [SpendFrom, string][] = [['child', 'By each child'], ['household', 'By the household']];
   return (

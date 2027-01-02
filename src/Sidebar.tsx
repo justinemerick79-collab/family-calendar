@@ -49,9 +49,8 @@ export function Sidebar({ backend, now, events, onEvent, onTasks, onStars, list,
   const { only } = useContext(OnlyContext);
   const today = toDay(now);
   const all = eventsOn(events ?? [], today);
-  // Finished events make way for what is still to come.
   const choreTime = useContext(ChoreTimeContext);
-  // The chore time that is on stands first, as its own line.
+  // Finished events make way for what is still to come. The chore time that is on stands first, as its own line.
   const todays = all.filter((e) => (e.allDay || new Date(e.end) > now) && e.id !== choreTime.on?.id);
   // It is still an event of the day.
   const shown = todays.length + (choreTime.on && all.includes(choreTime.on) ? 1 : 0);

@@ -1,5 +1,5 @@
 import type { CalEvent } from '../functions/src/types';
-import { ANYONE, checksOf, isForChoreTime, isOff, turnFor, type Chore, type ChoreRecord, type HasSchool, type IsChoreDay } from './chores';
+import { ANYONE, isForChoreTime, isOff, type Chore, type ChoreRecord, type HasSchool, type IsChoreDay, turnsFor } from './chores';
 import { format, formatTime, timeRange, toDay, toTime, type Day } from './dates';
 import type { Person } from './lists';
 
@@ -33,7 +33,7 @@ export interface ChoreCount { done: number; all: number }
 export function countChores(chores: Chore[], people: Person[], log: Map<string, ChoreRecord>, hasSchool: HasSchool, today: Day, isChoreDay: IsChoreDay): ChoreCount {
   const present = people.filter((p) => !p.removed && !isOff(p.id, today, log)).map((p) => p.id);
   const done = [...present, ANYONE].flatMap((person) =>
-    chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log, hasSchool, isChoreDay) ?? []).filter((t) => isForChoreTime(t, today)).map((t) => t.done));
+    turnsFor(chores, people, person, today, log, hasSchool, isChoreDay).filter((t) => isForChoreTime(t, today)).map((t) => t.done));
   return { done: done.filter(Boolean).length, all: done.length };
 }
 

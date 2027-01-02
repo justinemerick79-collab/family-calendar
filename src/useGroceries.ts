@@ -1,3 +1,4 @@
+import { timeZone } from './dates';
 import { useEffect, useRef } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import type { Backend } from './backend';
@@ -11,7 +12,6 @@ const SURE_MS = 30_000;
 /** Events that were loaded longer ago can have an old day. */
 const NEW_MS = 2 * 60_000;
 
-const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
  * The grocery lists and their items. `isOpen` = a person looks at them, so nothing ends now.

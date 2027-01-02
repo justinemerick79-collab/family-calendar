@@ -9,7 +9,7 @@ import type { FamilyWeather } from './useWeather';
 import { isWall } from './wall';
 import { chanceText, degrees, skyIcon, skyWords, weatherAt, type Town } from './forecast';
 
-const shortDay = (day: string) => format(day, { weekday: 'long' });
+const dayName = (day: string) => format(day, { weekday: 'long' });
 
 /** The weather next to the clock. A tap opens the hours and the days. */
 export function Weather({ weather: { town, weather, failed, again }, now }: { weather: FamilyWeather; now: Date }) {
@@ -55,7 +55,7 @@ export function Weather({ weather: { town, weather, failed, again }, now }: { we
               <ul className="weather-days">
                 {shown.days.map((d) => (
                   <li key={d.day}>
-                    <span>{shortDay(d.day)}</span>
+                    <span>{dayName(d.day)}</span>
                     <SkyIcon sky={skyIcon(d.code)} /><span className="sr-only">{skyWords(d.code)}</span>
                     <small>{chanceText(d.chance)}</small>
                     <b><span className="sr-only">High </span>{degrees(d.high)}</b>

@@ -10,7 +10,7 @@ Decisions below were made by the owner (2026-12-21). Do not change one without a
 ## Layout
 - Rail (132px), calendar (about 2372px), sidebar (840px), with 24px around and between them (owner, 2026-12-29). The widths are `--rail-width` and `--sidebar-width` in `src/styles.css`.
   The rail opens a list in the large area; the clock and today's events stay, except behind an open form panel (owner, 2026-12-25).
-  A button in the title bar closes the sidebar. The clock, weather and timers then stand next to the title (owner, 2026-12-25). The choice is saved on the device (`src/useSidebar.ts`). Rail added 2026-12-22 with the redesign.
+  A button in the title bar closes the sidebar. The clock, weather, star medals and timers then stand next to the title (owner, 2026-12-25; medals 2026-12-31). The choice is saved on the device (`src/useSidebar.ts`). Rail added 2026-12-22 with the redesign.
 - Big touch targets, text readable across a room, high contrast. Phones collapse to one column.
 
 ## Data
@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids` (with `&five` for five children), `&household`, `&rewards`, and `&routines`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&school`, `&noschool`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids` (with `&five` for five children), `&household`, `&rewards`, and `&routines`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -190,7 +190,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Star cards (owner, 2026-12-31): the stars are made for the children to look at, so gold is loud and only for stars. `src/StarsCard.tsx` shows a medal for each child under "Today", and a small one next to the title
   while the sidebar is closed (second version, owner, 2027-01-01: the cards scrolled sideways and cut their words). A medal has the ring, a star for each task of the child today (`tasksOf` in `src/tasks.ts`, the count of "3 tasks left today" without "Anyone"), and two short lines. A tap on a card opens the stars of that child in Tasks. **A medal never cuts a word and the sidebar never scrolls sideways:** all words are from a short fixed list (`medalText`) and wrap, and the names of the child and the reward are only in the star window.
   A medal follows its own width in steps (container queries in `src/styles.css`). Its sizes are never a part of that width (`cqw`): a height that follows the width is measured wrong. A row has 5 medals at most.
-  "Coming up" gives up lines for them (`useRoom` in `src/ComingUp.tsx`), and "2 more" stands next to its title. `src/starFlight.ts` lets a star fly from the tapped check to the number, and gives a burst for a bonus:
+  "Coming up" gives up lines for them (`useRoom` in `src/ComingUp.tsx`), and "2 more" stands next to its title. `src/starFlight.ts` lets a star fly from the tapped check to the next empty star of today on the child's medal (or to the number in Tasks), and gives a burst for a bonus:
   only on the device that marks, under one second, and not with "reduce motion". Nothing moves by itself on the wall. A gold star on gold has its edge in `--star`: the fill alone has too little contrast.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. Firestore `dinners/{day}` has the day as its ID,
   so a day has one dinner. A new dinner is made in the form for a new event, with "Event / Dinner / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an

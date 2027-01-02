@@ -1,6 +1,7 @@
+import { shortDay } from './dates';
 import { useEffect, useRef, useState } from 'react';
 import type { Day } from './dates';
-import { isShopping, itemsIn, listName, NEEDS, newFor, newText, readTyped, runTime, shortDay, type Grocery, type GroceryList } from './grocery';
+import { isShopping, itemsIn, listName, NEEDS, newFor, newText, readTyped, runTime, type Grocery, type GroceryList } from './grocery';
 import { AddItem, alreadyOn, itemCount, type Notice } from './GroceryForms';
 import { TrashIcon } from './Icons';
 import type { Groceries } from './useGroceries';

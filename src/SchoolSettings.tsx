@@ -1,3 +1,4 @@
+import { messageOf } from './backend';
 import { useContext, useState } from 'react';
 import type { SchoolDate } from '../functions/src/types';
 import type { Backend } from './backend';
@@ -16,7 +17,6 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 const weekdayName = (n: number) => format(addDays('2026-12-20', n), { weekday: 'long' });
 const short = (day: Day) => format(day, { month: 'short', day: 'numeric', year: 'numeric' });
 const rangeText = ({ from, to }: { from: Day; to: Day }) => (from === to ? short(from) : `${short(from)} – ${short(to)}`);
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The "Schools" part of Settings. */
 export function SchoolSettings({ backend, family }: { backend: Backend; family: FamilySchools }) {
@@ -220,7 +220,7 @@ function AddDays({ today, onAdd }: { today: Day; onAdd: (days: OwnDay[]) => void
   const [text, setText] = useState('');
   const [message, setMessage] = useState('');
   // What was typed here is lost if the window closes by itself.
-  useUnsaved([name, text], ['', '']);
+  useUnsaved([name, text]);
 
   const add = () => {
     if (!isPaste) {

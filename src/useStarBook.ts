@@ -1,3 +1,4 @@
+import { childrenOf } from './lists';
 import { useContext, useEffect, useMemo } from 'react';
 import type { Backend } from './backend';
 import { choreWeek } from './chores';
@@ -15,7 +16,7 @@ export function useStarBook(backend: Backend, today: Day) {
   const settings = useStars(backend);
   const book = useList(backend, 'starBook').items;
   const { records } = useChoreLog(backend, today);
-  const children = useMemo(() => people.filter((p) => p.kind === 'child' && !p.removed).map((p) => p.id), [people]);
+  const children = useMemo(() => childrenOf(people).map((p) => p.id), [people]);
   const week = choreWeek(today);
   const lastWeek = addDays(week, -7);
   const start = settings?.start;

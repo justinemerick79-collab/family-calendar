@@ -4,7 +4,7 @@ import { ChoreTimeContext } from './useChoreTime';
 import { useStarBook } from './useStarBook';
 import type { Backend } from './backend';
 import { AllTasks } from './AllTasks';
-import { ANYONE, checksOf, choreWeek, inOrder, isForChoreTime, isOff, offRecord, readChore, recordId, turnFor, type Chore, type ChoreRecord, type StoredChore, type Turn } from './chores';
+import { ANYONE, choreWeek, inOrder, isForChoreTime, isOff, offRecord, readChore, recordId, type Chore, type ChoreRecord, type StoredChore, type Turn, turnsFor } from './chores';
 import { ChoreGroup } from './ChoreGroup';
 import { ChoreSheet } from './ChoreSheet';
 import { timeRange, toDay } from './dates';
@@ -70,7 +70,7 @@ export function ChoreList({ backend, starsOf, onStars: setStarsOf }: { backend: 
   const present = people.filter((p) => !p.removed);
   const groups = present.filter((p) => isFor([p.id], only)).sort((a, b) => Number(b.kind === 'child') - Number(a.kind === 'child') || byAge(a, b));
   const turnsOf = (person: string) =>
-    chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log, hasSchool, isChoreDay) ?? []).sort(inOrder(now));
+    turnsFor(chores, people, person, today, log, hasSchool, isChoreDay).sort(inOrder(now));
   const off = present.filter((p) => isOff(p.id, today, log)).map((p) => p.id);
   const setOff = (ids: string[]) => {
     ids.filter((id) => !off.includes(id)).forEach((id) => run(backend.saveRecord(offRecord(id, today), false)));

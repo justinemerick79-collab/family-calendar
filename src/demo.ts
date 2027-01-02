@@ -8,7 +8,7 @@ import type { Town } from './forecast';
 import { readNight, type Night } from './night';
 import type { StarSettings } from './stars';
 import { routineRecord } from './routines';
-import { addDays, formFromEvent, moveStart, startOfWeek, toDate, toDay, toDraft, type Day } from './dates';
+import { addDays, formFromEvent, moveStart, startOfWeek, toDate, toDay, toDraft, type Day, timeZone } from './dates';
 import { datesOf, weekday } from './repeat';
 
 /** Made-up events in memory, for checking screens without signing in: `npm run dev`, then open /?demo. */
@@ -89,7 +89,7 @@ const READ: ReadRecipe = {
 };
 
 const steps = (...texts: string[]) => texts.map((text, i) => ({ id: `s${i + 1}`, text, picture: '' }));
-const hasSchools = new URLSearchParams(location.search).has('school');
+const hasSchools = asked('school');
 const lists: { [N in ListName]: Lists[N][] } = {
   // Rewards to save for: see &rewards.
   rewards: asked('rewards') ? [['ice', 'Ice cream', 10], ['movie', 'Movie night', 200], ['park', 'A day at the water park with the whole family', 500]].map(([id, text, price], i) => ({ id: id as string, text: text as string, stars: price as number, createdAt: i, removed: false })) : [],
@@ -135,7 +135,7 @@ const lists: { [N in ListName]: Lists[N][] } = {
   schools: hasSchools ? [
     { id: 'sch1', name: 'Hill School', people: ['alex'], link: 'https://example.com/dates.ics', answers: {}, weekly: { weekday: 3, time: '14:25', from: addDays(today, -90), to: addDays(today, 150) }, days: {}, createdAt: 1 },
   ] : [],
-  calendars: new URLSearchParams(location.search).has('linked') ? [
+  calendars: asked('linked') ? [
     { id: 'hockey', name: 'Hockey', people: ['sam'], colorId: '7', link: 'https://example.com/hockey.ics', shown: true, byTime: false, createdAt: 1 },
     { id: 'soccer', name: 'Soccer', people: ['alex', 'sam'], colorId: '10', link: 'https://example.com/soccer.ics', shown: true, byTime: false, createdAt: 2 },
   ] : [],
@@ -228,7 +228,7 @@ function madeUpWeather() {
   const hours = Array.from({ length: 9 * 24 }, (_, i) => i);
   const rains = (i: number) => i >= 16 && i < 21;
   return {
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezone: timeZone(),
     current: { time: Date.now() / 1000, temperature_2m: 41.6, weather_code: 2, is_day: 1 },
     hourly: {
       time: hours.map((i) => first + i * 3600),

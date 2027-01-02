@@ -1,7 +1,8 @@
+import { messageOf } from './backend';
 import { useEffect, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
-import { toDay, type Day } from './dates';
-import { endOf, isSame, listName, NEEDS, readTyped, runTime, shortDay, type Grocery, type GroceryList } from './grocery';
+import { toDay, type Day, shortDay } from './dates';
+import { endOf, isSame, listName, NEEDS, readTyped, runTime, type Grocery, type GroceryList } from './grocery';
 import { useUnsaved } from './left';
 import { DateField } from './Pickers';
 import { Sheet } from './Sheet';
@@ -177,7 +178,7 @@ export function DeleteList({ list, lists, count, online, readEvent, onClose, onD
     try {
       await onDelete(keepItems, repeats ? null : event ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(messageOf(e));
       setBusy(false);
     }
   };

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { CalEvent } from '../functions/src/types';
 import { eventColor } from './eventColor';
-import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, pastLast, type Day } from './dates';
+import { addDays, dayOfMonth, eventDays, eventsOn, format, longDay, pastLast, type Day, eventCount } from './dates';
 import { EventChip } from './EventChip';
 import { Holiday, useDayName } from './Holiday';
 import { goingOf, isOut, linesOf } from './linked';
@@ -44,7 +44,7 @@ export function MonthView({ days, month, events, today, now, onDay, onEvent }: P
           const before = n % 7 ? linesOf(inOrder(addDays(day, -1)), most(room), only).visible : [];
           const bars = visible.filter(isBar).length;
           const lines = visible.length < list.length ? 1 : linesEach(room, bars, visible.length - bars);
-          const label = `${longDay(day)}, ${going.length} event${going.length === 1 ? '' : 's'}${nameOf(day, 'month') && `, ${nameOf(day, 'month')}`}`;
+          const label = `${longDay(day)}, ${eventCount(going.length)}${nameOf(day, 'month') && `, ${nameOf(day, 'month')}`}`;
           return (
             <div key={day} className={`cell${day.startsWith(month) ? '' : ' outside'}${day === today ? ' today' : day < today ? ' past' : ''}`} onClick={() => onDay(day)}>
               <div className="cell-top">

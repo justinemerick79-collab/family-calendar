@@ -6,7 +6,7 @@ import type { Backend } from './backend';
 import { DEFAULT_CATEGORIES } from './categories';
 import type { ChoreRecord } from './chores';
 import type { Dinner } from './dinners';
-import { toDay } from './dates';
+import { toDay, timeZone } from './dates';
 import { clearSavedComing } from './useComing';
 import { clearSavedLinked } from './useLinked';
 import { clearSavedSchools } from './useSchools';
@@ -57,7 +57,6 @@ async function tryLink<T>(path: string, link: string, isSaved: boolean, readIt: 
     void (isSaved ? updateDoc(place, { newLink: deleteField() }) : deleteDoc(place)).catch(() => {});
   }
 }
-const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export const live: Backend = {
   listEvents: async (from, to) => (await list({ from, to })).events,

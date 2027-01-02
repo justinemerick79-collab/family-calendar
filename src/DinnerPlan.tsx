@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { format, type Day } from './dates';
+import { type Day, shortDay } from './dates';
 import { byName, dinnerName, FIXED_CHOICES, linkIn, matching, planDays, readLink, sameName, siteOf, type Meal } from './dinners';
 import { TrashIcon } from './Icons';
 import { useUnsaved } from './left';
@@ -11,7 +11,6 @@ import { useOnline } from './useOnline';
 import type { Recipes } from './useRecipes';
 import { isWall } from './wall';
 
-const shortDay = (day: Day) => format(day, { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** What is for dinner on one day, in "Today" and on the day's sheet. Without `onOpen` it is only text, and a past day with no dinner has none. */
 export function DinnerLine({ day, plan, onOpen }: { day: Day; plan: Dinners; onOpen?: (() => void) | undefined }) {

@@ -147,10 +147,14 @@ function lastDate(chore: Chore, today: Day, isOn: (day: Day) => boolean): Day | 
   return null;
 }
 
-/** Its place in PARTS. */
+/** The turns of one person today: one for each chore that they check and that is due. */
+export const turnsFor = (chores: Chore[], people: Person[], person: string, today: Day, log: Map<string, ChoreRecord>, hasSchool?: HasSchool, isChoreDay?: IsChoreDay) =>
+  chores.filter((c) => checksOf(c, people).includes(person)).flatMap((c) => turnFor(c, person, today, log, hasSchool, isChoreDay) ?? []);
+
 /** On the chore board: a chore for chore time, and a one-time task with the date of today. All others are for the day, with no time. */
 export const isForChoreTime = (turn: Turn, today: Day) => turn.chore.when === 'time' || (turn.chore.when === 'once' && turn.chore.date === today);
 
+/** Its place in PARTS. */
 export const partNow = (now: Date) => (now.getHours() < 12 ? 1 : now.getHours() < 17 ? 2 : 3);
 export const isLater = (turn: Turn, now: Date) =>
   !turn.late && PARTS.findIndex(([part]) => part === turn.chore.part) > partNow(now);

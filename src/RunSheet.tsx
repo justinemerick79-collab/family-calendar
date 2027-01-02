@@ -1,7 +1,8 @@
+import { messageOf } from './backend';
 import { useState } from 'react';
 import type { PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
-import { formProblem, moveStart, newForm, toDraft, type Day, type EventForm } from './dates';
+import { formProblem, moveStart, newForm, toDraft, type Day, type EventForm, timeZone } from './dates';
 import { eventTitle, listName, type Grocery, type GroceryList, type RunTime } from './grocery';
 import { useUnsaved } from './left';
 import { newEventId } from './lists';
@@ -33,11 +34,11 @@ export function RunSheet({ backend, online, near, today, list, items, onClose, o
     try {
       const problem = formProblem(form);
       if (problem) throw new Error(problem);
-      const draft = toDraft(form, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      const draft = toDraft(form, timeZone());
       await backend.saveEvent({ id, isNew: true, draft });
       onSaved({ id, ...draft }, chosen, form.people, openedAt);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(messageOf(e));
       setBusy(false);
     }
   }

@@ -1,9 +1,10 @@
+import { messageOf } from './backend';
 import { useContext, useState } from 'react';
 import type { LinkedAnswer } from '../functions/src/types';
 import type { Backend } from './backend';
 import { SHOW_CATEGORIES, type Category } from './categories';
 import { ColorChoice } from './ColorChoice';
-import { eventDays, format, formatTime, toDay, toTime } from './dates';
+import { eventDays, formatTime, toDay, toTime, shortDay } from './dates';
 import { useUnsaved } from './left';
 import type { LinkedCalendar } from './linked';
 import { newItemId } from './lists';
@@ -13,7 +14,6 @@ import type { FamilyLinked } from './useLinked';
 
 type Fields = Omit<LinkedCalendar, 'id' | 'createdAt'>;
 const NEW: Fields = { name: '', people: [], colorId: null, link: '', shown: true, byTime: false };
-const short = (at: Date) => format(toDay(at), { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** The "Linked calendars" part of Settings. */
 export function LinkedSettings({ backend, categories, family }: { backend: Backend; categories: Category[]; family: FamilyLinked }) {
@@ -23,7 +23,7 @@ export function LinkedSettings({ backend, categories, family }: { backend: Backe
   const state = (c: LinkedCalendar) => {
     const at = copyOf(c)?.at;
     if (!c.shown) return 'Hidden';
-    return at ? `Updated ${toDay(new Date(at)) === toDay(new Date()) ? '' : `${short(new Date(at))}, `}${formatTime(toTime(new Date(at)))}` : 'Not read yet';
+    return at ? `Updated ${toDay(new Date(at)) === toDay(new Date()) ? '' : `${shortDay(toDay(new Date(at)))}, `}${formatTime(toTime(new Date(at)))}` : 'Not read yet';
   };
   return (
     <section className="setting" aria-label="Linked calendars">
@@ -85,7 +85,7 @@ function LinkedForm({ backend, categories, calendar, onClose, onSave, onRemove }
       setAnswer(found);
       set({ link: link.trim(), byTime: found.byTime });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(messageOf(e));
     } finally {
       setReading(false);
     }
@@ -110,7 +110,7 @@ function LinkedForm({ backend, categories, calendar, onClose, onSave, onRemove }
       {answer && (
         <div role="status">
           <p>{answer.isCut ? `Only the first ${answer.events.length} events show.` : answer.events.length ? `Found ${answer.events.length} event${answer.events.length === 1 ? '' : 's'}.` : 'This calendar has no events now.'}{next.length > 0 && ' Next:'}</p>
-          {next.map((e) => <p key={e.key} className="quiet">{e.allDay ? format(e.start, { weekday: 'short', month: 'short', day: 'numeric' }) : `${short(new Date(e.start))}, ${formatTime(toTime(new Date(e.start)))}`}: {e.title}</p>)}
+          {next.map((e) => <p key={e.key} className="quiet">{e.allDay ? shortDay(e.start) : `${shortDay(toDay(new Date(e.start)))}, ${formatTime(toTime(new Date(e.start)))}`}: {e.title}</p>)}
           {answer.byTime && <p>If a game moves, it shows as going again.</p>}
         </div>
       )}

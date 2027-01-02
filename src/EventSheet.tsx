@@ -1,3 +1,4 @@
+import { messageOf } from './backend';
 import { useContext, useEffect, useState } from 'react';
 import type { CalEvent, PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
@@ -8,7 +9,7 @@ import { CakeIcon } from './Icons';
 import { countText, isChoreTime } from './choreTime';
 import { ColorChoice } from './ColorChoice';
 import { canCount, daysText, planId, type Plan } from './coming';
-import { daysBetween, eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm } from './dates';
+import { daysBetween, eventDays, formFromEvent, formProblem, longDay, moveStart, newForm, timeRange, toDraft, toSeriesForm, type Day, type EventForm, timeZone } from './dates';
 import { DinnerFields, saveDinner } from './DinnerPlan';
 import type { RunTime } from './grocery';
 import { useUnsaved } from './left';
@@ -95,7 +96,6 @@ interface Props {
   onDeleted: (id: string, plan?: string) => void;
 }
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
@@ -183,7 +183,7 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
     run(async () => {
       const problem = birthdayProblem(birthday, today, before);
       if (problem) throw new Error(problem);
-      const draft = birthdayDraft(birthday, today, Intl.DateTimeFormat().resolvedOptions().timeZone, before, series ?? undefined);
+      const draft = birthdayDraft(birthday, today, timeZone(), before, series ?? undefined);
       const target = series?.id ?? id;
       await backend.saveEvent({ id: target, isNew: !event, draft });
       onChanged([], { ...draft, id: target }, planFor(target));
@@ -195,7 +195,7 @@ export function EventSheet({ backend, online, categories, tapped, isCopy, day, a
       const saved = series ? toSeriesForm(whole, event!, series) : whole;
       const problem = formProblem(saved);
       if (problem) throw new Error(problem);
-      const draft = toDraft(saved, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      const draft = toDraft(saved, timeZone());
       // Only a new one gets the mark. Later saves leave it alone.
       if (what === 'chores') draft.list = 'chores';
       // Send the repeat rule only when it must change: a new rule replaces the old one.

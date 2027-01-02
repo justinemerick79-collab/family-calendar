@@ -71,7 +71,7 @@ const DRAWINGS = {
 /** The turn of a drawing in degrees, and its size. Without them it stands straight at 0.9. */
 type Item = keyof typeof DRAWINGS | [keyof typeof DRAWINGS, turn: number, size: number];
 
-/** They stand in this order, as many as there is room for. The rail starts with the third. */
+/** They stand in this order in the rail. */
 const ROWS: Record<Season, Item[]> = {
   january: [['snowman', 0, 1.1], ['snowflake', 0, 0.75], ['mitten', -8, 0.9], ['pine', 0, 1.1], ['snowflake', 15, 0.6], 'mug'],
   february: [['bird', 0, 0.95], ['snowflake', 0, 0.7], 'mug', ['pine', 0, 1.05], ['mitten', 10, 0.8], ['snowflake', 15, 0.6]],

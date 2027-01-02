@@ -1,3 +1,4 @@
+import { messageOf } from './backend';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Backend } from './backend';
 import { fromOtherRanges, readSavedEvents, saveEvents } from './savedEvents';
@@ -25,7 +26,7 @@ export function useEvents(backend: Backend, days: Day[]) {
       saveEvents(`${first}/${last}`, events);
       setError(null);
     } catch (e) {
-      if (mine === latest.current) setError(e instanceof Error ? e.message : String(e));
+      if (mine === latest.current) setError(messageOf(e));
     }
   }, [backend, first, last]);
 

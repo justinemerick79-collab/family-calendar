@@ -65,7 +65,7 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
   const spend = (n: number, text: string, prize?: string) => {
     if (!stars) return;
     const parts = together ? partsOf(n, Object.fromEntries(stars.children.map((id) => [id, balanceOf(stars.book, id)]))) : { [child.id]: n };
-    if (parts) onSpend({ id: crypto.randomUUID(), kind: 'spent', stars: n, text, day: today, from: who, parts, at: Date.now(), ...(prize && { prize }) });
+    if (parts) onSpend({ id: newItemId(), kind: 'spent', stars: n, text, day: today, from: who, parts, at: Date.now(), ...(prize && { prize }) });
   };
   // The rewards that took stars of this child, newest first.
   const rewards = (stars?.book ?? []).filter((e): e is Reward => e.kind === 'spent' && (e.parts[child.id] ?? 0) > 0).sort((a, b) => b.at - a.at);
@@ -162,7 +162,7 @@ export function StarSheet({ child, records, goals, today, onClose, onRecord, onR
       )}
       {open === 'bonus' && (
         <BonusForm onAdd={(text, n) => {
-          onRecord({ id: crypto.randomUUID(), choreId: '', person: child.id, by: [child.id], due: today, doneOn: today, state: 'bonus', stars: n, text, at: Date.now() });
+          onRecord({ id: newItemId(), choreId: '', person: child.id, by: [child.id], due: today, doneOn: today, state: 'bonus', stars: n, text, at: Date.now() });
           setOpen(null);
         }} />
       )}
@@ -211,13 +211,13 @@ function PrizeForm({ prize, onSave }: { prize: Prize | null; onSave: (prize: Pri
   const [text, setText] = useState(prize?.text ?? '');
   const [typed, setTyped] = useState(prize ? String(prize.stars) : '');
   const stars = /^\d{1,3}$/.test(typed) ? Number(typed) : 0;
-  const save = (removed: boolean) => onSave({ id: prize?.id ?? newItemId(), createdAt: prize?.createdAt ?? Date.now(), text: text.trim(), stars, removed });
+  const save = () => onSave({ id: prize?.id ?? newItemId(), createdAt: prize?.createdAt ?? Date.now(), text: text.trim(), stars, removed: false });
   return (
     <div className="star-form" ref={bringIntoView}>
       <label className="field">Reward<input value={text} maxLength={40} onChange={(e) => setText(e.target.value)} /></label>
       <label className="field">Stars<input inputMode="numeric" value={typed} maxLength={3} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))} /></label>
       <div className="row">
-        <button className="primary" disabled={!text.trim() || stars < 1 || stars > MAX_PRICE} onClick={() => save(false)}>Save reward</button>
+        <button className="primary" disabled={!text.trim() || stars < 1 || stars > MAX_PRICE} onClick={save}>Save reward</button>
         {prize && <button className="danger" onClick={() => onSave({ ...prize, removed: true })}>Remove reward</button>}
       </div>
     </div>

@@ -1,5 +1,5 @@
 {
   "gzipKb": 373,
-  "reason": "Size on 2026-12-28. Since 356 KB: more ways to repeat an event, routines with drawings, school days, the place search, and linked calendars with \"Not going\".",
-  "sweptAt": "c3af21be6af98703b844869e041f0dc6a1d98307"
+  "reason": "Size on 2027-01-01, after the sweep. Since 2026-12-28: colors by person, grocery lists and runs, chore time and the board, the week report, the star balance, bonuses, rewards and ring medals. The limit stays at 373 KB.",
+  "sweptAt": "ef3b501697e010fb3289b19fb4bfbe8b397ac494"
 }

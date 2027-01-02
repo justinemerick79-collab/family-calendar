@@ -43,6 +43,10 @@ export function monthDays(day: Day): Day[] {
 }
 
 export const format = (day: Day, options: Intl.DateTimeFormatOptions) => toDate(day).toLocaleDateString('en-US', options);
+/** "Thu, Jan 14". */
+export const shortDay = (day: Day) => format(day, { weekday: 'short', month: 'short', day: 'numeric' });
+/** The time zone of this device, which a new event gets. */
+export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** "Wednesday, January 13" */
 export const longDay = (day: Day) => format(day, { weekday: 'long', month: 'long', day: 'numeric' });

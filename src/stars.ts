@@ -1,4 +1,5 @@
-import { checksOf, choreWeek, isForChoreTime, isOff, isOnDay, recordId, turnFor, type Chore, type ChoreRecord, type HasSchool, type IsChoreDay } from './chores';
+import { childrenOf } from './lists';
+import { checksOf, choreWeek, isForChoreTime, isOff, isOnDay, recordId, type Chore, type ChoreRecord, type HasSchool, type IsChoreDay, turnsFor } from './chores';
 import type { Person } from './lists';
 import { addDays, daysFrom, type Day } from './dates';
 import { isFull } from './routines';
@@ -37,10 +38,9 @@ export const starsByDay = (records: ChoreRecord[], person: string, week: Day) =>
 
 /** The bonus numbers of one child. 0 or nothing = no bonus. */
 export interface Bonuses { allDone?: number; weekBonus?: number }
-/** Firestore `settings/stars`. */
 export type SpendFrom = 'child' | 'household';
-/** `start` = the first Monday that counts for the balance, or null until a device sets it. */
-/** `saving` = the ID of the reward that each child saves for, and the household under `household`. Empty or nothing = none. */
+/** Firestore `settings/stars`. `start` = the first Monday that counts for the balance, or null until a device sets it.
+ * `saving` = the ID of the reward that each child saves for, and the household under `household`. Empty or nothing = none. */
 export interface StarSettings { children: Record<string, Bonuses>; spendFrom: SpendFrom; start: Day | null; saving: Record<string, string> }
 export const MAX_BONUS = 10;
 const bonusNumber = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? Math.min(value, MAX_BONUS) : 0);
@@ -71,8 +71,7 @@ export interface BonusFacts {
 /** All chores of the child on the chore board are done today. A skipped chore is not open, and a child who skips the day has none. */
 function allDone({ chores, people, log, hasSchool, isChoreDay, today }: BonusFacts, child: string): boolean {
   if (!isChoreDay(today)) return false;
-  const turns = chores.filter((c) => checksOf(c, people).includes(child))
-    .flatMap((c) => turnFor(c, child, today, log, hasSchool, isChoreDay) ?? []).filter((t) => isForChoreTime(t, today));
+  const turns = turnsFor(chores, people, child, today, log, hasSchool, isChoreDay).filter((t) => isForChoreTime(t, today));
   return turns.length > 0 && turns.every((t) => t.done);
 }
 
@@ -94,7 +93,7 @@ export function bonusChanges(facts: BonusFacts): { save: ChoreRecord[]; remove: 
   const week = choreWeek(today);
   const save: ChoreRecord[] = [];
   const remove: ChoreRecord[] = [];
-  people.filter((p) => p.kind === 'child' && !p.removed).forEach(({ id }) => {
+  childrenOf(people).forEach(({ id }) => {
     const numbers = paused.includes(id) ? {} : settings.children[id] ?? {};
     const follow = (recordId: string, stars: number, earned: boolean, due: Day, text: string) => {
       const has = log.get(recordId);
@@ -143,7 +142,7 @@ export function partsOf(stars: number, balances: Record<string, number>): Record
   return Object.fromEntries(Object.entries(parts).filter(([, n]) => n > 0));
 }
 
-/** The finished weeks from the start that the book must have, for these children. */
+/** The finished weeks from the start that the book must have. */
 export function weeksToClose(start: Day | null, today: Day): Day[] {
   const weeks: Day[] = [];
   for (let week = start; week && week < choreWeek(today); week = addDays(week, 7)) weeks.push(week);
@@ -173,11 +172,11 @@ export function savingOf(settings: StarSettings | undefined, prizes: Prize[] | u
   return prize ? { prize, saved, week, ready: saved >= prize.stars } : null;
 }
 export const savingText = ({ prize, saved, ready }: Saving) => (ready ? `Ready: ${prize.text}` : `${saved} of ${prize.stars} saved · ${prize.text}`);
-/** The two parts of the bar in percent: what is saved, and the stars of this week, which stop at the end of the bar. */
 /** The short words on a medal. They are from a fixed list, so they wrap and are never cut. Only saved stars count for "to go". */
 export const medalText = (saving: Saving | null, saved: number | null) =>
   saving ? (saving.ready ? 'Ready' : `${saving.prize.stars - saving.saved} to go`) : saved === null ? null : `${saved} saved`;
 
+/** The two parts of the ring in percent: what is saved, and the stars of this week, which stop at the end. */
 export function barOf({ prize, saved, week }: Saving): { solid: number; light: number } {
   const solid = Math.min(100, (saved / prize.stars) * 100);
   return { solid, light: Math.min(100 - solid, (week / prize.stars) * 100) };

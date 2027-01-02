@@ -3,7 +3,7 @@ import type { CalEvent } from '../functions/src/types';
 import { ageOn } from './birthdays';
 import { eventColor } from './eventColor';
 import { comingUp, daysText, type Coming } from './coming';
-import { eventDays, format, type Day } from './dates';
+import { eventDays, type Day, shortDay } from './dates';
 import { CakeIcon } from './Icons';
 import { isFor, OnlyContext, PeopleContext } from './People';
 import { Sheet } from './Sheet';
@@ -73,7 +73,7 @@ function Line({ coming: { event, days }, onOpen }: { coming: Coming; onOpen: () 
     <button className="coming-line" onClick={onOpen}>
       {event.birthday ? <CakeIcon /> : <i style={{ background: eventColor(event.people, people).dot }} />}
       <span className="clamp">{event.title}{age && `, turns ${age}`}</span>
-      <small>{daysText(days)}<span>{format(first, { weekday: 'short', month: 'short', day: 'numeric' })}</span></small>
+      <small>{daysText(days)}<span>{shortDay(first)}</span></small>
     </button>
   );
 }

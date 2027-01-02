@@ -1,8 +1,9 @@
+import { messageOf } from './backend';
 import { useState } from 'react';
 import type { PlaceSearch } from '../functions/src/types';
 import type { Backend } from './backend';
-import { toDay, type Day } from './dates';
-import { inOrder, isShopping, itemsIn, listName, NEEDS, openIn, runTime, shortDay, type Grocery, type GroceryList } from './grocery';
+import { toDay, type Day, shortDay } from './dates';
+import { inOrder, isShopping, itemsIn, listName, NEEDS, openIn, runTime, type Grocery, type GroceryList } from './grocery';
 import { GroceryArchive } from './GroceryArchive';
 import { GroceryCard } from './GroceryCard';
 import { DeleteList, EditList, itemCount, ListChoice, NewList } from './GroceryForms';
@@ -50,7 +51,7 @@ export function GroceryLists({ backend, groceries, now, online, near, wide, show
 
   if (!items || !lists) return <section className="list" aria-label="Groceries" aria-busy="true">{error && <p className="banner" role="alert">{error}</p>}</section>;
 
-  const failed = (e: unknown) => setProblem(e instanceof Error ? e.message : String(e));
+  const failed = (e: unknown) => setProblem(messageOf(e));
   const start = async (list: GroceryList | null) => {
     setStarting(list?.id ?? '');
     setProblem('');

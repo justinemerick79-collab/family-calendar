@@ -1,5 +1,5 @@
 import type { CalEvent, EventDraft } from '../functions/src/types';
-import { addDays, eventDays, format, formatTime, formFromEvent, moveStart, newForm, pad, toDate, toDay, toDraft, toTime, type Day } from './dates';
+import { addDays, eventDays, formatTime, formFromEvent, moveStart, newForm, pad, toDate, toDay, toDraft, toTime, type Day, shortDay } from './dates';
 
 /** `list` = the ID of its list. With none, or with a list that is gone, it is in "Items we need". */
 export interface Grocery { id: string; text: string; done: boolean; createdAt: number; list?: string | null }
@@ -41,7 +41,6 @@ export const NEEDS = 'Items we need';
 const DAYS = 7;
 export const endOf = (today: Day) => addDays(today, DAYS);
 
-export const shortDay = (day: Day) => format(day, { weekday: 'short', month: 'short', day: 'numeric' });
 const runName = (day: Day) => `Grocery run, ${shortDay(day)}`;
 const nameOf = (list: GroceryList) => list.name || (list.run ? runName(list.run.day) : 'Grocery list');
 const isTimed = (run: Run | null): run is Run & { start: string } => Boolean(run?.start?.includes('T'));

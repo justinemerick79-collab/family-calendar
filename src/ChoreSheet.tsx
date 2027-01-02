@@ -1,8 +1,9 @@
+import { childrenOf } from './lists';
 import { useContext, useState, type ReactNode } from 'react';
 import { nextText } from './choreTime';
 import { ChoreTimeContext } from './useChoreTime';
 import { EVERY_DAY, PARTS, sameDays, SCHOOL_DAYS, type Chore, type StoredChore } from './chores';
-import { format, type Day } from './dates';
+import { type Day, shortDay } from './dates';
 import { DayButtons, daysText, SchoolDaysNote } from './Days';
 import { useUnsaved } from './left';
 import { PeopleContext, Who } from './People';
@@ -13,7 +14,7 @@ const WHEN: [Chore['when'], string][] = [['time', 'At chore time'], ['once', 'On
 export function scheduleOf({ when, date, days, part }: Chore): string {
   if (when === 'time') return 'At chore time';
   const on = when === 'week' ? 'Any time this week'
-    : when === 'once' ? (date ? format(date, { weekday: 'short', month: 'short', day: 'numeric' }) : 'No date')
+    : when === 'once' ? (date ? shortDay(date) : 'No date')
     : daysText(days);
   return part === 'any' ? on : `${on}, ${PARTS.find(([p]) => p === part)![1].toLowerCase()}`;
 }
@@ -36,7 +37,7 @@ export function ChoreSheet({ chore, what, today, isOld, onClose, onSave, onRemov
   useUnsaved([text, people, when, date, days, part, stars]);
   const { times } = useContext(ChoreTimeContext);
   // Only children have stars, and a child can take a chore for anyone.
-  const children = useContext(PeopleContext).filter((p) => p.kind === 'child' && !p.removed);
+  const children = childrenOf(useContext(PeopleContext));
   const givesStars = children.some((p) => people.length === 0 || people.includes(p.id));
   const ready = text.trim() !== '' && (when !== 'days' || days.length > 0);
   const save = () => {

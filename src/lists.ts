@@ -22,3 +22,6 @@ export type ListName = keyof Lists;
 export const newItemId = () => crypto.randomUUID();
 // Google event ids allow 0-9 and a-v; hex digits fit.
 export const newEventId = () => newItemId().replaceAll('-', '');
+
+/** The children of the family. Stars, bonuses and the week report are for them only. */
+export const childrenOf = (people: Person[]) => people.filter((p) => p.kind === 'child' && !p.removed);

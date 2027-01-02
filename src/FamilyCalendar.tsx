@@ -54,7 +54,7 @@ const VIEWS: [View, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Mo
 const NOBODY: Person[] = [];
 /** The menu, in the owner's order (2026-12-28). */
 const PLACES = [['calendar', 'Calendar', CalendarIcon], ['chores', 'Tasks', ChoresIcon], ['dinner', 'Dinner', DinnerIcon], ['grocery', 'Groceries', GroceriesIcon], ['notes', 'Notes', NotesIcon]] as const;
-/** The wall goes back to the calendar of everyone after this long without a touch. */
+/** The wall goes back to the calendar of everyone, or to Tasks in a chore time, after this long without a touch. */
 const BACK_MS = 3 * 60_000;
 /** Food can be in the oven for a long time between two steps. */
 const COOK_BACK_MS = 60 * 60_000;
@@ -276,7 +276,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           {online && shown.error && (
             <p className="banner" role="alert">
               {shown.events ? 'Could not refresh. Showing the last events loaded.' : 'Could not load events.'} {shown.error}{' '}
-              <button onClick={() => void (loaded.refresh(), todays.refresh())}>Try again</button>
+              <button onClick={refresh}>Try again</button>
             </p>
           )}
           <div className="view" {...swipe} aria-busy={!shown.events}>

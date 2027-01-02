@@ -1,3 +1,4 @@
+import { childrenOf } from './lists';
 import { useContext, type ReactNode } from 'react';
 import type { Backend } from './backend';
 import { choreWeek, readChore } from './chores';
@@ -29,7 +30,7 @@ export function Stars({ backend, today, onOpen }: { backend: Backend; today: Day
   const week = choreWeek(today);
   // A number that is not known yet is not 0.
   if (!records || !goals) return null;
-  const children = people.filter((p) => p.kind === 'child' && !p.removed && !goalFor(goals, p.id, week)?.paused);
+  const children = childrenOf(people).filter((p) => !goalFor(goals, p.id, week)?.paused);
   if (children.length === 0) return null;
   const together = settings?.spendFrom === 'household';
   const family = book && together ? householdBalance(book, all) : null;

@@ -75,3 +75,6 @@ export interface Backend {
   listChoreLog(from: Day, to: Day): Promise<ChoreRecord[]>;
   signOut(): void;
 }
+
+/** What a failed call says, for the screen. */
+export const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

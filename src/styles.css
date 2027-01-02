@@ -539,7 +539,6 @@ button.routine-title[aria-expanded='false'] small { margin-left: auto; }
 .cards:empty, .row:empty { display: none; }
 .chore-line small { display: block; color: var(--quiet); }
 .star { flex: none; width: 1.15em; height: 1.15em; color: var(--star); }
-/* The stars are a thin line at the lower edge, so that it never goes behind the words. */
 /* Gold is for stars only, and loud: the children look for their number. */
 .star-row { width: 100%; display: flex; align-items: center; gap: var(--u); padding: 0 calc(2 * var(--u)); text-align: left; background: var(--star-card); }
 .star-row .star { width: 1.5em; height: 1.5em; color: var(--star-bar); }
@@ -562,9 +561,9 @@ button.routine-title[aria-expanded='false'] small { margin-left: auto; }
 .star-week .star { color: var(--star-empty); }
 .star-week .got { background: var(--star-card); }
 .star-week .got .star { color: var(--star-bar); }
-/* A star that flies to a number: see src/starFlight.ts. */
+/* A star that flies to a medal or a number: see src/starFlight.ts. */
 /* A gold star on gold has its edge in the darker gold: the fill alone has too little contrast in the light look. */
-:is(.star-card .count, .star-row, .star-total, .star-card .days .got, .star-week .got) .star { stroke: var(--star); stroke-width: 1.5; }
+:is(.star-card .count, .star-row, .star-total, .star-week .got) .star { stroke: var(--star); stroke-width: 1.5; }
 .flying-star { position: fixed; z-index: 100; width: 2.2rem; height: 2.2rem; pointer-events: none; background: var(--star-bar); clip-path: polygon(50% 5%, 61% 37%, 95% 38%, 68% 58%, 79% 92%, 50% 72%, 21% 92%, 32% 58%, 5% 38%, 39% 37%); }
 .star-lines li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: var(--touch); padding: 0.3rem 0; border-bottom: 2px solid var(--line); }
 .star-lines span { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
