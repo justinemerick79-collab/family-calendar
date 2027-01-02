@@ -49,6 +49,12 @@ export function useDinners(backend: Backend, today: Day) {
       plan(day, kind, meal?.id ?? '', fixed ?? meal?.name ?? name);
       return undefined;
     },
+    /** A new recipe in the bank. Gives back its ID. */
+    addMeal(fields: Pick<Meal, 'name' | 'link'> & Partial<Pick<Meal, 'autoName' | 'group'>>): string {
+      const id = newItemId();
+      run(backend.addItem('meals', { id, removed: false, createdAt: Date.now(), ...fields }));
+      return id;
+    },
     clear: (dinner: Dinner) => run(backend.saveDinners([], [dinner.id])),
     putBack: (dinner: Dinner) => run(backend.saveDinners([dinner], [])),
     changeMeal: (id: string, change: Partial<Omit<Meal, 'id'>>) => run(backend.changeItem('meals', id, change.name ? { ...change, autoName: false } : change)),

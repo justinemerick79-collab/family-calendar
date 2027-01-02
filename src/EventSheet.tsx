@@ -82,6 +82,8 @@ interface Props {
   onTasks: () => void;
   /** A new item starts as this meal. A person can change it to an event, and back. */
   asMeal: MealKind | undefined;
+  /** The recipe that a person wants to plan, from the recipe bank. */
+  mealName?: string | undefined;
   plan: Dinners;
   recipes: Recipes;
   /** For a grocery run: how many items are left in its list. */
@@ -100,10 +102,10 @@ interface Props {
 
 type Step = 'details' | 'edit-which' | 'delete-which' | 'form';
 
-export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, onTasks, asMeal, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
+export function EventSheet({ backend, online, categories, tapped, isCopy, day, at, today, near, onTasks, asMeal, mealName, plan, recipes, run: grocery, counted, onDone, onClose, onChanged, onDeleted }: Props) {
   const [event, setEvent] = useState(tapped);
   const [step, setStep] = useState<Step>(event ? 'details' : 'form');
-  const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : newForm(day, new Date(), at)));
+  const [form, setForm] = useState<EventForm>(() => (event ? formFromEvent(event) : { ...newForm(day, new Date(), at), title: mealName ?? '' }));
   // The form before a person changed it.
   const [start, setStart] = useState(form);
   const [what, setWhat] = useState<'event' | 'meal' | 'birthday' | 'chores'>(asMeal ? 'meal' : 'event');

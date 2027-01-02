@@ -6,10 +6,12 @@ import type { Recipe } from './lists';
 import { TimerButton } from './Timer';
 import { leftOf, startTimer, stopTimer, useTimers } from './timers';
 
-/** The recipe of one dinner: its steps, or its ingredients. Each step can be ticked, and can have its own timer below its words. */
-export function RecipeView({ name, recipe, day, onTimer }: { name: string; recipe: Recipe; day: Day; onTimer: (id: string) => void }) {
+/** A recipe to cook from. Each step can be ticked, and can have its own timer below its words.
+ * In a planned meal it has two tabs, the steps first (owner, 2026-12-25). With `all`, in the recipe bank, the ingredients and the steps stand on one page (owner, 2027-01-01). */
+export function RecipeView({ name, recipe, day, all, onTimer }: { name: string; recipe: Recipe; day: Day; all?: boolean; onTimer: (id: string) => void }) {
   const [tab, setTab] = useState<'steps' | 'ingredients'>('steps');
   useScreenOn();
+  if (all) return <><Ingredients recipe={recipe} title /><h3 className="recipe-title">Instructions</h3><Steps name={name} recipe={recipe} day={day} onTimer={onTimer} /></>;
   return (
     <>
       <div className="recipe-tabs">
@@ -23,16 +25,22 @@ export function RecipeView({ name, recipe, day, onTimer }: { name: string; recip
   );
 }
 
-function Ingredients({ recipe }: { recipe: Recipe }) {
+/** The amount stands in its own column, so that the eye finds it from the stove. */
+function parts({ line, amount }: Recipe['ingredients'][number]): [string, string] {
+  return amount && line.startsWith(amount) && line.length > amount.length ? [amount, line.slice(amount.length).trim()] : ['', line];
+}
+
+function Ingredients({ recipe, title }: { recipe: Recipe; title?: boolean }) {
   return (
-    <section className="ingredients" aria-label="Ingredients">
-      {recipe.servings && <p className="quiet">{/^\d/.test(recipe.servings) ? `Serves ${recipe.servings.replace(/ servings?$/i, '')}` : recipe.servings}</p>}
+    <section className={title ? 'ingredients all' : 'ingredients'} aria-label="Ingredients">
+      {title && <h3 className="recipe-title">Ingredients</h3>}
+      {!title && recipe.servings && <p className="quiet">{/^\d/.test(recipe.servings) ? `Serves ${recipe.servings.replace(/ servings?$/i, '')}` : recipe.servings}</p>}
       {recipe.ingredients.length === 0 && <p className="quiet">No ingredients.</p>}
       <ul>
         {recipe.ingredients.map((item, i) => (
           <li key={i}>
-            {item.group && item.group !== recipe.ingredients[i - 1]?.group && <h3>{item.group}</h3>}
-            <p>{item.line}</p>
+            {item.group && item.group !== recipe.ingredients[i - 1]?.group && (title ? <h4>{item.group}</h4> : <h3>{item.group}</h3>)}
+            <p><b>{parts(item)[0]}</b>{' '}<span>{parts(item)[1]}</span></p>
           </li>
         ))}
       </ul>
@@ -66,7 +74,7 @@ function Steps({ name, recipe, day, onTimer }: { name: string; recipe: Recipe; d
         return (
           <li key={i}>
             <button className="check" role="checkbox" aria-checked={isDone} onClick={() => tick(i)}>
-              <span className="box" aria-hidden="true">{isDone && '✓'}</span>
+              <span className="box" aria-hidden="true">{isDone ? '✓' : i + 1}</span>
               <span className="text">{parts.map((part, n) => (part.bold ? <b key={n}>{part.text}</b> : part.text))}</span>
             </button>
             {timer

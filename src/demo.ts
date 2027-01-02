@@ -142,8 +142,12 @@ const lists: { [N in ListName]: Lists[N][] } = {
   notGoing: [],
   meals: [
     { id: 'm1', name: 'Tacos', link: 'https://example.com/tacos', removed: false, createdAt: 1 },
+    // No link and no recipe: a name from before the recipe bank, which the bank does not show.
     { id: 'm2', name: 'Pizza', link: '', removed: false, createdAt: 2 },
     { id: 'm3', name: 'Chicken and rice', link: 'https://example.com/chicken-and-rice', removed: false, createdAt: 3 },
+    // `&recipes` = a bank that is large enough for the search, in groups.
+    ...(asked('recipes') ? ([['Waffles', 'breakfast'], ['Egg muffins', 'breakfast'], ['Beef stew', 'mains'], ['Lasagna', 'mains'], ['Salmon and peas', 'mains'], ['Roast potatoes', 'sides'], ['Green beans', 'sides'], ['Tomato soup', 'soups'], ['Caesar salad', 'soups'], ['Banana bread', 'baking'], ['Fruit smoothie', 'snacks']] as const)
+      .map(([name, group], n) => ({ id: `b${n}`, name, group, link: `https://example.com/${n}`, removed: false, createdAt: 10 + n })) : []),
   ],
   recipes: [{
     id: 'm1', servings: '4 servings', link: 'https://example.com/tacos', checkedAt: 1,
@@ -165,7 +169,9 @@ const lists: { [N in ListName]: Lists[N][] } = {
       { text: 'Warm 12 corn tortillas in a dry pan, 30 seconds on each side.', minutes: null },
       { text: 'Fill the tortillas with beef, 1 cup cheese and 2 cups lettuce.', minutes: null },
     ],
-  }],
+  },
+  // For the search of the bank, which reads the ingredients too.
+  ...(asked('recipes') ? [{ id: 'b7', servings: '', link: 'https://example.com/7', checkedAt: 1, ingredients: [line('4 cups chicken stock', '4 cups', 'chicken stock'), line('1 can tomatoes', '1 can', 'tomatoes')], steps: [{ text: 'Simmer 15 minutes, then blend.', minutes: 15 }] }] : [])],
   recipeDrafts: [],
   notes: [{ id: 'n1', text: 'Wifi for guests is on the fridge.\nSpare key: ask next door.', updatedAt: 1 }],
 };
@@ -444,13 +450,15 @@ export const demo: Backend = {
     const startedAt = Date.now();
     await save({ state: 'reading', startedAt });
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (link.includes('blocked')) return save({ state: 'failed', startedAt, problem: 'This page cannot be read.' });
+    if (link.includes('blocked')) return save({ state: 'failed', startedAt, problem: 'This site does not let AI readers open its pages.' });
     if (text.includes('nothing')) return save({ state: 'failed', startedAt, problem: 'No recipe found in this text.' });
     // As the function does it: a page with "pho" in its link has no line to check.
     if (!link.includes('pho')) return save({ state: 'ready', startedAt, recipe: { ...READ, link } });
     await demo.addItem('recipes', { id, ...READ, ingredients: READ.ingredients.filter((i) => !i.check), link, checkedAt: 0 });
     await demo.removeItems('recipeDrafts', [id]);
-    if (lists.meals.find((m) => m.id === id)?.autoName) await demo.changeItem('meals', id, { name: 'Chicken pho', autoName: false });
+    const meal = lists.meals.find((m) => m.id === id);
+    if (meal?.autoName) await demo.changeItem('meals', id, { name: 'Chicken pho', autoName: false });
+    if (meal && !meal.group) await demo.changeItem('meals', id, { group: 'soups' });
   },
   watchTown(onChange) {
     notifyTown = onChange;

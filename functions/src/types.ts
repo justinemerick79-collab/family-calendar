@@ -93,6 +93,10 @@ export interface PlaceSearch { text: string; near?: { latitude: number; longitud
 /** `hasName` = a business or a sight. For a plain address, the name is only its first line. */
 export interface Place { id: string; name: string; area: string; hasName: boolean }
 
+/** The groups of the recipe bank, in the order of the screen. The reader picks one, and a parent can change it. */
+export const RECIPE_GROUPS = [['breakfast', 'Breakfast'], ['mains', 'Mains'], ['sides', 'Sides'], ['soups', 'Soups and salads'], ['baking', 'Baking and desserts'], ['snacks', 'Snacks and drinks'], ['other', 'Other']] as const;
+export type RecipeGroup = (typeof RECIPE_GROUPS)[number][0];
+
 /** `line` is what the page says. `amount` and `name` are its parts, for the grocery list. */
 interface Ingredient { group: string | null; line: string; amount: string | null; name: string }
 interface Step { text: string; minutes: number | null }

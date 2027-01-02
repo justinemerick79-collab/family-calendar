@@ -17,8 +17,11 @@ const strip = (app: App) => app.page.locator('.timers button');
 const meal = async (app: App, name: string, link?: string) => {
   await app.open();
   await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
-  await button(app, 'All meals').click();
+  await button(app, 'Recipes').click();
   await inSheet(app, name).click();
+  // The wall only reads and cooks.
+  if (app.isWall) return;
+  await inSheet(app, 'Change').click();
   if (link !== undefined) await app.sheet().last().getByLabel('Recipe link').fill(link);
 };
 const read = async (app: App) => {
@@ -171,7 +174,7 @@ test('the ticks stay for a reload and the recipe for a long wait, and after 4 ho
 test('a reading is checked, corrected and saved, and only then the steps show', async ({ app, page }) => {
   await meal(app, 'Chicken and rice');
   // The wall never gets or changes a recipe.
-  if (app.isWall) return expect(button(app, /recipe/i)).toHaveCount(0);
+  if (app.isWall) return expect(app.sheet().last().getByRole('button', { name: /recipe|change/i })).toHaveCount(0);
   await inSheet(app, 'Get recipe').click();
   await inSheet(app, 'Close').click();
   await expect(inSheet(app, 'Reading the recipe')).toBeVisible();
@@ -188,9 +191,8 @@ test('a reading is checked, corrected and saved, and only then the steps show', 
   await sheet.getByLabel('Step 4', { exact: true }).fill('Say thank you.');
   await sheet.getByLabel('Timer for step 4').fill('90');
   await inSheet(app, 'Save recipe').click();
-  await expect(inSheet(app, 'Change recipe')).toBeVisible();
-  await inSheet(app, 'Close').click();
-  await inSheet(app, 'Close').click();
+  await expect(inSheet(app, 'Ingredients and steps')).toBeVisible();
+  for (let i = 0; i < 3; i++) await inSheet(app, 'Close').click();
 
   await plan(app, 'Thu, Jan 14', 'Chicken and rice');
   await inSheet(app, 'Ingredients').click();
@@ -207,10 +209,9 @@ test('a recipe that needs a check has no steps yet, and Discard keeps the old on
   await page.clock.runFor(2000);
   await expect(app.sheet().last().getByLabel('Ingredient 1', { exact: true })).toHaveValue('6 bone-in chicken thighs');
   await inSheet(app, 'Discard').click();
-  await inSheet(app, 'Change recipe').click();
+  await inSheet(app, 'Ingredients and steps').click();
   await expect(app.sheet().last().getByLabel('Ingredient 1', { exact: true })).toHaveValue('1 pound ground beef');
-  await inSheet(app, 'Close').click();
-  await inSheet(app, 'Close').click();
+  for (let i = 0; i < 3; i++) await inSheet(app, 'Close').click();
   await inSheet(app, 'Chicken and rice').click();
   await read(app);
   for (let i = 0; i < 3; i++) await inSheet(app, 'Close').click();
@@ -220,13 +221,27 @@ test('a recipe that needs a check has no steps yet, and Discard keeps the old on
   await expect(inSheet(app, 'Ingredients')).toHaveCount(0);
 });
 
-test('a page that cannot be read: the pasted text works, and stays after an error', async ({ app, page }) => {
+/** Opens "+ Add recipe" in the recipe bank. */
+const adding = async (app: App, options = '') => {
+  await app.open(options);
+  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
+  await button(app, 'Recipes').click();
+  await inSheet(app, '+ Add recipe').click();
+};
+
+test('a link that a site does not let the reader open says why, and the pasted text works', async ({ app, page }) => {
   if (app.isWall) return;
-  // The link was typed a moment ago. "Get recipe" saves it first.
-  await meal(app, 'Pizza', 'example.com/blocked');
-  await read(app);
+  await adding(app);
+  // With a link, the link is the only field.
+  await expect(app.sheet().last().getByRole('textbox')).toHaveCount(1);
+  await app.sheet().last().getByLabel('Recipe link').fill('example.com/blocked');
+  await inSheet(app, 'Get recipe').click();
+  await expect(app.sheet().last().getByRole('heading', { name: 'Blocked' })).toBeVisible();
+  await page.clock.runFor(2000);
+  await expect(app.sheet().last().getByRole('list', { name: 'About this recipe' })).toContainText('Recipe not read');
+  await inSheet(app, 'Get recipe').click();
   const sheet = app.sheet().last();
-  await expect(sheet.getByRole('alert')).toHaveText('This page cannot be read.');
+  await expect(sheet.getByRole('alert')).toHaveText('This site does not let AI readers open its pages.');
   await axe(app);
   await sheet.getByLabel('Paste the recipe here').fill('nothing to eat');
   await inSheet(app, 'Read this text').click();
@@ -237,19 +252,104 @@ test('a page that cannot be read: the pasted text works, and stays after an erro
   await inSheet(app, 'Read this text').click();
   await page.clock.runFor(2000);
   await inSheet(app, 'Save recipe').click();
+  await expect(steps(app)).toBeVisible();
+  await inSheet(app, 'Change').click();
   await expect(app.sheet().last().getByLabel('Recipe link')).toHaveValue('https://example.com/blocked');
-  await expect(inSheet(app, 'Change recipe')).toBeVisible();
+  await expect(inSheet(app, 'Ingredients and steps')).toBeVisible();
 });
 
-test('the daily limit says so, and a meal with no link starts with pasted text', async ({ app }) => {
+test('the daily limit says so, and a recipe with no link starts with pasted text', async ({ app }) => {
   if (app.isWall) return;
-  await meal(app, 'Pizza', 'example.com/limit');
+  await adding(app);
+  await app.sheet().last().getByLabel('Recipe link').fill('example.com/limit');
+  await inSheet(app, 'Get recipe').click();
   await inSheet(app, 'Get recipe').click();
   await expect(app.sheet().last().getByRole('alert')).toContainText('enough for today');
   await inSheet(app, 'Close').click();
+  await inSheet(app, 'Change').click();
   await app.sheet().last().getByLabel('Recipe link').fill('');
   await inSheet(app, 'Get recipe').click();
   await expect(app.sheet().last().getByLabel('Paste the recipe here')).toBeVisible();
+});
+
+test('a new recipe from a link gets its name and its group from the reader, and a link is saved one time', async ({ app, page }) => {
+  if (app.isWall) return;
+  await adding(app);
+  await inSheet(app, 'Get recipe').isDisabled();
+  await app.sheet().last().getByLabel('Recipe link').fill('https://example.com/tacos');
+  await inSheet(app, 'Get recipe').click();
+  await expect(app.sheet().last().getByRole('alert')).toHaveText('This link is saved as Tacos.');
+  await app.sheet().last().getByLabel('Recipe link').fill('example.com/recipes/easy-pho-recipe');
+  await inSheet(app, 'Get recipe').click();
+  await page.clock.runFor(2000);
+  await expect(app.sheet().last().getByRole('heading', { name: 'Chicken pho' })).toBeVisible();
+  await expect(app.sheet().last().getByRole('list', { name: 'About this recipe' }).getByRole('listitem')).toHaveText(['Soups and salads', 'Serves 4', 'From example.com', 'Not checked']);
+  await expect(steps(app)).toBeVisible();
+  await inSheet(app, 'Close').click();
+  await expect(app.sheet().getByRole('region', { name: 'Soups and salads' }).getByRole('button')).toHaveText(['Chicken pho']);
+});
+
+test('a recipe by hand needs no connection, shows at once, and can be planned', async ({ app, context }) => {
+  if (app.isWall) return;
+  await adding(app);
+  await context.setOffline(true);
+  await inSheet(app, 'Write it myself').click();
+  const form = app.sheet().last();
+  await form.getByLabel('Name').fill('Pancakes');
+  await form.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'Breakfast' }).click();
+  await form.getByLabel(/^Ingredients/).fill('- 2 eggs\n- 1.5 cups flour');
+  await inSheet(app, 'Save recipe').isDisabled();
+  await form.getByLabel(/^Steps/).fill('1. Mix.\n2. Fry 2 minutes on each side.');
+  await inSheet(app, 'Save recipe').click();
+  const page = app.sheet().last();
+  await expect(page.getByRole('list', { name: 'About this recipe' }).getByRole('listitem')).toHaveText(['Breakfast']);
+  await expect(page.getByRole('region', { name: 'Ingredients' }).getByRole('listitem')).toHaveText(['2 eggs', '1.5 cups flour']);
+  await expect(steps(app).getByRole('listitem')).toHaveCount(2);
+  await inSheet(app, 'Plan for a day').click();
+  await expect(app.sheet().getByLabel('What is for dinner?')).toHaveValue('Pancakes');
+  await expect(app.sheet().getByText('Replaces Tacos')).toBeVisible();
+  await inSheet(app, 'Save').click();
+  await expect(app.page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: 'Today' })).toContainText('Pancakes');
+});
+
+test('a recipe shows its ingredients and its steps at once, and the wall only reads', async ({ app }) => {
+  await meal(app, 'Tacos');
+  if (!app.isWall) await inSheet(app, 'Close').click();
+  const page = app.sheet().last();
+  await expect(page.getByRole('region', { name: 'Ingredients' }).getByRole('listitem').first()).toHaveText('1 pound ground beef');
+  await expect(page.getByRole('region', { name: 'Ingredients' }).getByRole('listitem')).toHaveCount(8);
+  await expect(steps(app).getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByRole('group', { name: 'Recipe' })).toHaveCount(0);
+  await axe(app);
+  // A person can cook from here.
+  await box(app, 1).click();
+  await expect(box(app, 1)).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Change' })).toHaveCount(app.isWall ? 0 : 1);
+  await inSheet(app, 'Close').click();
+  await expect(inSheet(app, '+ Add recipe')).toHaveCount(app.isWall ? 0 : 1);
+  await expect(app.sheet().getByLabel('Search')).toHaveCount(0);
+});
+
+test('a large bank is in groups, the search reads names and ingredients, and a parent moves a recipe', async ({ app }) => {
+  await app.open('&recipes');
+  await app.page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Meals', exact: true }).click();
+  await button(app, 'Recipes').click();
+  const bank = app.sheet();
+  await expect(bank.getByRole('heading', { level: 3 })).toHaveText(['Breakfast2', 'Mains3', 'Sides2', 'Soups and salads2', 'Baking and desserts1', 'Snacks and drinks1', 'Other2']);
+  await bank.getByLabel('Search').fill('chick');
+  // "Tomato soup" has chicken stock.
+  await expect(bank.locator('.options button')).toHaveText(['Tomato soup', 'Chicken and rice']);
+  await bank.getByLabel('Search').fill('zzz');
+  await expect(bank.getByText('No recipe with these letters.')).toBeVisible();
+  await bank.getByLabel('Search').fill('taco');
+  if (app.isWall) return;
+  await inSheet(app, 'Tacos').click();
+  await inSheet(app, 'Change').click();
+  await app.sheet().last().getByRole('group', { name: 'Group' }).getByRole('button', { name: 'Mains' }).click();
+  await inSheet(app, 'Save').click();
+  await inSheet(app, 'Close').click();
+  await bank.getByLabel('Search').fill('');
+  await expect(bank.getByRole('region', { name: 'Mains' }).getByRole('button')).toHaveText(['Beef stew', 'Lasagna', 'Salmon and peas', 'Tacos']);
 });
 
 test('with no connection a person can cook and tick, and cannot get a recipe', async ({ app, page, context }) => {
@@ -304,18 +404,20 @@ test('a pasted link that needs a person says so, and keeps a name that came with
   await expect(day).toContainText('BlockedRecipe not read');
 });
 
-test('Save on a meal reads its link, also one that was saved before', async ({ app, page }) => {
+test('Save on a recipe reads its link, also one that was saved before', async ({ app, page }) => {
   if (app.isWall) return;
-  await meal(app, 'Pizza', 'https://example.com/pho');
+  await meal(app, 'Chicken and rice');
   await inSheet(app, 'Save').click();
-  await expect(inSheet(app, 'Pizza (reading the recipe)')).toBeVisible();
+  await inSheet(app, 'Close').click();
+  await expect(inSheet(app, 'Chicken and rice Reading the recipe')).toBeVisible();
+  await page.clock.runFor(2000);
+  await expect(inSheet(app, 'Chicken and rice Check the recipe')).toBeVisible();
+  await inSheet(app, 'Tacos').click();
+  await inSheet(app, 'Change').click();
+  await app.sheet().last().getByLabel('Recipe link').fill('https://example.com/pho');
+  await inSheet(app, 'Save').click();
   await page.clock.runFor(2000);
   // A person gave this name, so it stays.
-  await inSheet(app, 'Pizza').click();
-  await expect(inSheet(app, 'Change recipe')).toBeVisible();
-  await inSheet(app, 'Close').click();
-  await inSheet(app, 'Chicken and rice').click();
-  await inSheet(app, 'Save').click();
-  await page.clock.runFor(2000);
-  await expect(inSheet(app, 'Chicken and rice (check the recipe)')).toBeVisible();
+  await expect(app.sheet().last().getByRole('heading', { name: 'Tacos' })).toBeVisible();
+  await expect(app.sheet().last().getByRole('list', { name: 'About this recipe' })).toContainText('Not checked');
 });

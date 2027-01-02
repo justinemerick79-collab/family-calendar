@@ -5,7 +5,8 @@ import { DEFAULT_CATEGORIES } from './categories';
 import { addDays, addMonths, daysFrom, eventsOn, format, longDay, monthDays, toDay, weekRange, type Day } from './dates';
 import { DaySheet } from './DaySheet';
 import { DayView } from './DayView';
-import { AllMeals, DinnerPlan, DinnerSheet, MealLines } from './DinnerPlan';
+import { DinnerPlan, DinnerSheet, MealLines } from './DinnerPlan';
+import { RecipeBank } from './RecipeBank';
 import { dinnerName, type Dinner, type MealKind } from './dinners';
 import { EventSheet, LinkedSheet } from './EventSheet';
 import { isOut } from './linked';
@@ -46,7 +47,7 @@ import { SchoolContext, useSchools } from './useSchools';
 import { isWall } from './wall';
 import { WeekView } from './WeekView';
 
-type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent; isCopy?: boolean } | { kind: 'new'; day: Day; meal?: MealKind; at?: { time: string; people: string[] } } | { kind: 'dinner'; day: Day; meal: MealKind } | { kind: 'meals' } | { kind: 'settings' };
+type Open = { kind: 'day'; day: Day } | { kind: 'event'; event: CalEvent; isCopy?: boolean } | { kind: 'new'; day: Day; meal?: MealKind; named?: string; at?: { time: string; people: string[] } } | { kind: 'dinner'; day: Day; meal: MealKind } | { kind: 'meals'; id: string | null } | { kind: 'settings' };
 
 type View = 'day' | 'week' | 'month';
 const VIEWS: [View, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
@@ -112,9 +113,10 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
   // The chore time that the wall went to. The first move comes soon, and each later one after the normal wait.
   const [sentFor, setSentFor] = useState<string | null>(null);
   const onId = choreTime.on?.id ?? null;
-  const cooking = open?.kind === 'dinner';
+  // A recipe that is open in the bank is for cooking too.
+  const cooking = open?.kind === 'dinner' || (open?.kind === 'meals' && open.id !== null);
   useWhenLeft(isWall() && (cooking || !atHome || onlyId !== null || (view === 'day' && picked !== null)), cooking, toTasks && sentFor !== onId ? MINUTE : BACK_MS, useCallback(() => {
-    setOpen((last) => (last?.kind === 'dinner' ? null : last));
+    setOpen((last) => (last?.kind === 'dinner' || last?.kind === 'meals' ? null : last));
     if (toTasks) {
       setSection('lists');
       setList('chores');
@@ -239,7 +241,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           <header className="toolbar">
             <h1>Meals</h1>
             {nowBar}
-            <button onClick={() => setOpen({ kind: 'meals' })}>All meals</button>
+            <button onClick={() => setOpen({ kind: 'meals', id: null })}>Recipes</button>
             {sidebarButton}
           </header>
           {dinnerError}
@@ -304,6 +306,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
           near={weather.town ?? undefined}
           onTasks={() => { close(); go('chores'); }}
           asMeal={open.kind === 'new' ? open.meal : undefined}
+          mealName={open.kind === 'new' ? open.named : undefined}
           plan={dinners}
           recipes={recipes}
           run={run && {
@@ -331,7 +334,7 @@ export function FamilyCalendar({ backend }: { backend: Backend }) {
         setRemoved(dinner);
         dinners.clear(dinner);
       }} />}
-      {open?.kind === 'meals' && <AllMeals plan={dinners} recipes={recipes} onClose={close} />}
+      {open?.kind === 'meals' && <RecipeBank plan={dinners} recipes={recipes} today={today} openId={open.id} onOpen={(id) => setOpen({ kind: 'meals', id })} onTimer={setTimerOpen} onPlan={(named) => setOpen({ kind: 'new', day: today, meal: 'dinner', named })} onClose={close} />}
       {removed && <div className="undo over" role="status">Removed {dinnerName(removed, dinners.meals)}. <button onClick={() => { dinners.putBack(removed); setRemoved(null); }}>Undo</button></div>}
       {open?.kind === 'settings' && <SettingsSheet backend={backend} town={weather.town} night={night} holidays={holidays} schools={schools} linked={linked} season={season} categories={categories} look={choice} onLook={choose} onClose={close} />}
       {isWall() && <Keyboard />}

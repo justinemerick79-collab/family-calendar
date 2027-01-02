@@ -88,7 +88,7 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
   not in a function of its own. `readRecipe` stays alone, so that only it gets the AI key. The old names stay for one release, for a device with the old app. `google.ts` (pure) translates to and
   from Google's format; `types.ts` is shared with the app.
 - `src/backend.ts` is everything the screens need from outside: `live.ts` is the real one, `demo.ts` holds made-up events
-  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&school`, `&noschool`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids` (with `&five` for five children), `&household`, `&rewards`, `&meals`, and `&routines`).
+  in memory. Check screens without signing in at `/?demo` under `npm run dev` (`&wall` = wall mode, `&fail` = saves fail, `&notown` and `&noweather` for the weather, `&noholidays`, `&noplaces`, `&noaddress`, `&linked`, `&nolinked`, `&school`, `&noschool`, `&manylists`, `&coming`, with `&many` for more, `&nocoming`, `&choretime`, `&report`, `&kids` (with `&five` for five children), `&household`, `&rewards`, `&meals`, `&recipes`, and `&routines`).
   The demo is not in the production build.
 - Wall mode is a setting on the device (`src/wall.ts`): open the site once with `?wall`, or Settings > Use as the wall screen.
   It turns on the touch keyboard and the large date and time pickers.
@@ -195,6 +195,10 @@ npm run build && firebase deploy    # deploys hosting, functions and rules; refu
 - Meals (owner, 2027-01-01): on the screen a planned meal is a "meal" and a saved dish is a "recipe". In the code they are still `Dinner` and `Meal`, as in the data. A meal has a kind: breakfast, lunch, dinner or other,
   one of each for a day. A dinner is `dinners/{day}` with no `kind`, as before; the others are `dinners/{day}_{kind}` (`toDinner`). Words of your own ("Pizza take out") are saved on the day only, with no `mealId`, and never become a recipe;
   the form offers the last 8 again (`recentNames`). "Today" has a line only for a planned meal.
+- The recipe bank (owner, 2027-01-01): "Recipes" on the Meals screen (`src/RecipeBank.tsx`, rules in `src/recipes.ts`, pure). It lists only real recipes: a `Meal` with a link, a recipe or a reading that waits (`inBank`). A name with none is hidden, **never deleted**.
+  A recipe has a group (`RECIPE_GROUPS` in `functions/src/types.ts`): the reader gives it, and a group that a parent chose stays. From 12 recipes there is a search of names and ingredients. "+ Add recipe" is a link (its only field), pasted text, or typed by hand with no AI (`fromLines`).
+  A tap on a recipe shows its ingredients and steps on one page (`RecipeView` with `all`); a planned meal keeps the two tabs. The wall reads, cooks and plans from the bank, and adds or changes nothing.
+  A failed reading says why (`NOT_OPENED`, `STOPPED` and `whyFailed` in `functions/src/recipe.ts`), from the kind of failure only. The next step is always pasted text.
 - Dinners: the rules are in `src/dinners.ts` (pure), the data and changes in `src/useDinners.ts`. A new meal is made in the form for a new event, with "Event / Meal / Birthday" at the top (owner, 2026-12-28). `meals` are the saved ones; a removed meal is only marked, so its dinners keep the name. A dinner is not an
   event and is never in Google Calendar. The wall never opens a recipe link, because its browser has no way back.
 - Recipes: `readRecipe` in `functions/src/index.ts` sends the link or the pasted text to Claude Opus (owner's choice, 2026-12-22), and nothing else.

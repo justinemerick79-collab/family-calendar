@@ -1,12 +1,38 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { MAX_PASTE, READING_MS, type ReadRecipe, type ReadRequest, type RecipeDraft } from './types.js';
+import { MAX_PASTE, READING_MS, RECIPE_GROUPS, type ReadRecipe, type ReadRequest, type RecipeDraft, type RecipeGroup } from './types.js';
 
 export const DAILY_LIMIT = 10;
 const MAX_LINK = 250;
 const MAX_INGREDIENTS = 60;
 const MAX_STEPS = 40;
-const UNREADABLE = 'This page cannot be read.';
-export const NOT_AVAILABLE = 'The recipe reader is not available now. Try again later.';
+const UNREADABLE = 'This link cannot be read. Check the address.';
+const NOT_AVAILABLE = 'The recipe reader is not available now. Try again later.';
+const NOT_FINISHED = 'The recipe reader did not finish. Try again.';
+/** Why Anthropic could not open the page (owner, 2027-01-01: say exactly why). The answer to each is pasted text, never a way around a block. */
+const NOT_OPENED: Record<string, string> = {
+  url_not_allowed: 'This site does not let AI readers open its pages.',
+  url_not_accessible: 'The page did not open. It can need a sign-in or a payment, or the address is wrong.',
+  unsupported_content_type: 'This link is not a page with text. It can be a video, a picture or a file.',
+  content_too_large: 'This page is too long for the reader.',
+  url_too_long: 'This link is too long for the reader.',
+  too_many_requests: 'The page reader is busy. Try again in a minute.',
+  unavailable: 'The page reader is not available now. Try again in a minute.',
+};
+const STOPPED: Record<string, string> = {
+  refusal: 'Claude refused to read this recipe.',
+  max_tokens: 'This recipe is too long for the reader. Paste only the recipe.',
+  model_context_window_exceeded: 'This page is too long for the reader. Paste only the recipe.',
+};
+
+/** Why the call to Claude failed, from the kind of error only: its text can hold what the family pasted. */
+export function whyFailed(error: { name?: string; status?: number; type?: string | null }): string {
+  if (error.name === 'APIConnectionTimeoutError') return 'Claude did not answer in time. Try again, or paste only the recipe.';
+  if (error.status === 401 || error.status === 403) return 'The key of the recipe reader was refused. The owner must set a new one.';
+  if (error.status === 429) return 'The recipe reader got too many requests. Try again in a minute.';
+  if (error.type === 'billing_error') return 'The account of the recipe reader has no credit. The owner must add some.';
+  if (error.status === 529 || error.type === 'overloaded_error' || (error.status ?? 0) >= 500) return 'Claude is busy now. Try again in a few minutes.';
+  return error.name === 'APIConnectionError' ? 'The recipe reader could not reach Claude. Try again.' : NOT_AVAILABLE;
+}
 
 const text = { type: 'string' };
 const textOrNull = { type: ['string', 'null'] };
@@ -15,6 +41,7 @@ const list = (items: unknown) => ({ type: 'array', items });
 const RECIPE_FORM = form({
   found: { type: 'boolean' },
   title: text,
+  group: { type: 'string', enum: RECIPE_GROUPS.map(([id]) => id) },
   servings: textOrNull,
   ingredients: list(form({ group: textOrNull, line: text, amount: textOrNull, name: text })),
   steps: list(form({ text, minutes: { type: ['number', 'null'] } })),
@@ -22,6 +49,7 @@ const RECIPE_FORM = form({
 
 const INSTRUCTIONS = `Read the one recipe that the user gives, as a link or as pasted text. If there is more than one, take the main one. Return only what is there.
 "title" is a short name for the meal, 5 words maximum, as a family says it: "Chicken pho", not "The Best Easy Chicken Pho Recipe".
+"group" is the kind of dish: ${RECIPE_GROUPS.map(([id, name]) => `${id} (${name})`).join(', ')}. A dish for lunch or dinner is mains.
 Ingredients: "line" is the exact ingredient line. "group" is the heading above it, such as Sauce.
 Steps: write each step in your own short words, 25 words maximum, with its amounts, times and temperatures. When the recipe says "the remaining ingredients" or "all sauce ingredients", name each one with its amount, in two or more steps if needed. When an ingredient is listed twice, say which amount the step uses. Always keep each sign that food is done or safe, such as "cooked through".
 "minutes" is the waiting or cooking time in the step, or null if it has none. For a range such as 18 to 20 minutes, use the shorter time.
@@ -71,27 +99,32 @@ export function mayRead(used: number, draft: Partial<RecipeDraft> | undefined, n
   return used >= DAILY_LIMIT ? 'limit' : 'yes';
 }
 
-type Outcome = { problem: string } | { title: string; recipe: ReadRecipe };
+type Outcome = { problem: string } | { title: string; group: RecipeGroup; recipe: ReadRecipe };
 
 /** Turns the answer of the AI into a recipe to check, or into a message that a person can act on. */
 export function toOutcome(answer: Pick<Anthropic.Message, 'stop_reason' | 'content'>, { link, text: pasted }: { link: string; text: string }): Outcome {
   let page = pasted;
   if (link) {
     const fetched = answer.content.find((b) => b.type === 'web_fetch_tool_result')?.content;
-    if (fetched?.type !== 'web_fetch_result' || fetched.content.source.type !== 'text') return { problem: UNREADABLE };
+    if (fetched?.type === 'web_fetch_tool_result_error') return { problem: NOT_OPENED[fetched.error_code] ?? UNREADABLE };
+    // No page: never a recipe from the memory of the AI.
+    if (fetched?.type !== 'web_fetch_result') return { problem: STOPPED[answer.stop_reason ?? ''] ?? 'The reader did not open the page. Try again.' };
+    if (fetched.content.source.type !== 'text') return { problem: NOT_OPENED.unsupported_content_type! };
     page = fetched.content.source.data;
   }
   // A refusal, a cut-off answer and an answer in the wrong form save nothing.
   const found = answer.stop_reason === 'end_turn' ? parse(answer.content.filter((b) => b.type === 'text').at(-1)?.text) : null;
-  if (!found) return { problem: 'The recipe reader did not finish. Try again.' };
-  if (!found.found || !found.ingredients.length || !found.steps.length) return { problem: link ? 'No recipe found on this page.' : 'No recipe found in this text.' };
-  return { title: String(found.title ?? '').trim(), recipe: { ...compare(found, page), link } };
+  if (!found) return { problem: STOPPED[answer.stop_reason ?? ''] ?? NOT_FINISHED };
+  // Many sites build the recipe in the browser, and the reader gets the page before that.
+  if (!found.found || !found.ingredients.length || !found.steps.length) return { problem: link ? 'The reader found no recipe on this page. Some pages show the recipe only in a browser.' : 'No recipe found in this text.' };
+  const group = RECIPE_GROUPS.some(([id]) => id === found.group) ? found.group! : 'other';
+  return { title: String(found.title ?? '').trim(), group, recipe: { ...compare(found, page), link } };
 }
 
 /** The owner's rule: a recipe is saved by itself, unless a line has a mark or it would replace a recipe. */
 export const needsCheck = ({ ingredients, steps }: ReadRecipe, hasOld: boolean) => hasOld || [...ingredients, ...steps].some((x) => x.check);
 
-type Found = { found: boolean; title?: string; servings: string | null; ingredients: ReadRecipe['ingredients']; steps: ReadRecipe['steps'] };
+type Found = { found: boolean; title?: string; group?: RecipeGroup; servings: string | null; ingredients: ReadRecipe['ingredients']; steps: ReadRecipe['steps'] };
 function parse(json: string | undefined): Found | null {
   try {
     const found = JSON.parse(json ?? '') as Found;

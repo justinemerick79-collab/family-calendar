@@ -11,7 +11,7 @@ import { HOLIDAYS_URL, readHolidays } from './holidays.js';
 import { hasFixedIds, readLinkedCalendar } from './linkedCalendar.js';
 import { isTimeZone } from './repeat.js';
 import { addressUrl, SEARCH_URL, toAddress, toPlaces, toSearch } from './places.js';
-import { checkRequest, mayRead, needsCheck, NOT_AVAILABLE, toOutcome, toRequest } from './recipe.js';
+import { checkRequest, mayRead, needsCheck, toOutcome, toRequest, whyFailed } from './recipe.js';
 import { freeName, READING_MS, type PlaceSearch, type ReadRequest, type RecipeDraft, type SaveRequest } from './types.js';
 
 initializeApp();
@@ -342,7 +342,7 @@ export const readRecipe = onCall({ secrets: [anthropicKey], timeoutSeconds: READ
       await save({ state: 'failed', problem: outcome.problem });
       return { ok: false };
     }
-    const { title, recipe } = outcome;
+    const { title, group, recipe } = outcome;
     const meals = getFirestore().collection('meals');
     const saved = getFirestore().doc(`recipes/${input.mealId}`);
     await getFirestore().runTransaction(async (change) => {
@@ -351,16 +351,22 @@ export const readRecipe = onCall({ secrets: [anthropicKey], timeoutSeconds: READ
       else change.set(saved, { ...recipe, checkedAt: 0 }).delete(draft);
       // A name that a person typed stays.
       const meal = all.docs.find((d) => d.id === input.mealId);
-      if (title && meal?.get('autoName')) {
-        const others = all.docs.filter((d) => d !== meal).map((d) => String(d.get('name')));
-        change.update(meal.ref, { name: freeName(title, source.link, others), autoName: false });
-      }
+      if (!meal) return;
+      const others = all.docs.filter((d) => d !== meal).map((d) => String(d.get('name')));
+      change.update(meal.ref, {
+        ...(title && meal.get('autoName') && { name: freeName(title, source.link, others), autoName: false }),
+        // A group that a parent chose stays too.
+        ...(!meal.get('group') && { group }),
+      });
     });
     return { ok: true };
   } catch (error) {
     // Only the kind of failure: the full error can hold the text that the family pasted.
-    logger.error('Recipe reader failed', error instanceof Anthropic.APIError ? { status: error.status, type: error.type } : { name: (error as Error).name });
-    await save({ state: 'failed', problem: NOT_AVAILABLE });
+    // The SDK gives its errors no name of their own.
+    const name = error instanceof Anthropic.APIConnectionTimeoutError ? 'APIConnectionTimeoutError' : error instanceof Anthropic.APIConnectionError ? 'APIConnectionError' : (error as Error).name;
+    const kind = { name, ...(error instanceof Anthropic.APIError && { status: error.status, type: error.type }) };
+    logger.error('Recipe reader failed', kind);
+    await save({ state: 'failed', problem: whyFailed(kind) });
     return { ok: false };
   }
 });

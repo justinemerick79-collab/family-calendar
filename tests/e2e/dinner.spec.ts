@@ -1,5 +1,6 @@
 import { expect, test, type App } from './app';
 
+// "Pizza" is a name from before the recipe bank: it has no link and no recipe, so the bank does not show it.
 // The demo has Tacos today (Wednesday, January 13), Pizza on Friday and Leftovers on Saturday. Tacos has a link.
 const line = (app: App) => app.page.locator('.sidebar .dinner-line');
 const row = (app: App, day: string) => app.page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: day });
@@ -17,7 +18,7 @@ const add = async (app: App, name: string) => {
   await expect(app.sheet()).toHaveCount(0);
 };
 const meals = async (app: App) => {
-  await app.page.getByRole('button', { name: 'All meals' }).click();
+  await app.page.getByRole('button', { name: 'Recipes', exact: true }).click();
   return app.sheet().last();
 };
 
@@ -75,7 +76,7 @@ test('the same name makes no second meal, and a fixed choice makes none', async 
   await tap(app, 'Sun, Jan 17');
   await add(app, 'eating out');
   await expect(row(app, 'Sun, Jan 17')).toContainText('Eating out');
-  await expect((await meals(app)).locator('.options button')).toHaveText(['Chicken and rice', 'Pizza', 'Tacos']);
+  await expect((await meals(app)).locator('.options button')).toHaveText(['Chicken and rice', 'Tacos']);
 });
 
 test('"+ Add" can plan a dinner, says what it replaces, and makes no event', async ({ app, page }) => {
@@ -134,45 +135,52 @@ test('Remove can be undone, and the bar is in sight', async ({ app, page }) => {
   await expect(row(app, 'Today')).toContainText('Tacos');
 });
 
-test('a removed meal is no choice, keeps its dinner, and can come back', async ({ app }) => {
+test('a removed recipe is no choice, keeps its meal, and can come back', async ({ app }) => {
   await start(app);
   let all = await meals(app);
-  await all.getByRole('button', { name: 'Pizza' }).click();
-  if (app.isWall) return expect(app.sheet().last().getByRole('button', { name: 'Remove meal' })).toHaveCount(0);
-  await press(app, 'Remove meal');
-  await expect(all.getByRole('button', { name: 'Pizza' })).toHaveCount(0);
+  await all.getByRole('button', { name: 'Tacos' }).click();
+  if (app.isWall) return expect(app.sheet().last().getByRole('button', { name: 'Change' })).toHaveCount(0);
+  await press(app, 'Change');
+  await press(app, 'Remove recipe');
+  await expect(app.sheet().last().getByRole('list', { name: 'About this recipe' })).toContainText('Removed');
   await press(app, 'Close');
-  await expect(row(app, 'Fri, Jan 15')).toContainText('Pizza');
+  await expect(all.getByRole('button', { name: 'Tacos' })).toHaveCount(0);
+  await press(app, 'Close');
+  await expect(row(app, 'Today')).toContainText('Tacos');
   await tap(app, 'Thu, Jan 14');
-  await expect(app.sheet().getByRole('button', { name: 'Pizza' })).toHaveCount(0);
+  await expect(app.sheet().getByRole('button', { name: 'Tacos' })).toHaveCount(0);
   await press(app, 'Close');
   all = await meals(app);
   await press(app, 'Show removed');
-  await press(app, 'Pizza (removed)');
+  await press(app, 'Tacos (removed)');
+  await press(app, 'Change');
   await press(app, 'Bring back');
-  await expect(all.getByRole('button', { name: 'Pizza', exact: true })).toBeVisible();
+  await press(app, 'Close');
+  await expect(all.getByRole('button', { name: 'Tacos', exact: true })).toBeVisible();
 });
 
-test('a meal gets a new name on its dinners, and only a safe link of a web page', async ({ app }) => {
+test('a recipe gets a new name on its meals, and only a safe link of a web page', async ({ app }) => {
+  if (app.isWall) return;
   await start(app);
   await (await meals(app)).getByRole('button', { name: 'Tacos' }).click();
+  await press(app, 'Change');
   const sheet = app.sheet().last();
-  await sheet.getByLabel('Meal').fill('Pizza');
+  await sheet.getByLabel('Name').fill('Pizza');
   await press(app, 'Save');
-  await expect(sheet.getByRole('alert')).toContainText('already a meal');
-  await sheet.getByLabel('Meal').fill('Fish tacos');
+  await expect(sheet.getByRole('alert')).toContainText('already a recipe');
+  await sheet.getByLabel('Name').fill('Fish tacos');
   await sheet.getByLabel('Recipe link').fill('javascript:alert(1)');
   await press(app, 'Save');
   await expect(sheet.getByRole('alert')).toContainText('https');
   await expect(sheet.getByLabel('Recipe link')).toHaveValue('javascript:alert(1)');
   await sheet.getByLabel('Recipe link').fill('example.com/fish');
   await press(app, 'Save');
+  await expect(app.sheet().last().getByRole('link', { name: 'Open recipe' })).toHaveAttribute('href', 'https://example.com/fish');
+  await press(app, 'Close');
   await press(app, 'Close');
   await expect(row(app, 'Today')).toContainText('Fish tacos');
   await tap(app, 'Today');
-  const link = app.sheet().getByRole('link', { name: 'Open recipe' });
-  if (app.isWall) await expect(link).toHaveCount(0);
-  else await expect(link).toHaveAttribute('href', 'https://example.com/fish');
+  await expect(app.sheet().getByRole('link', { name: 'Open recipe' })).toHaveAttribute('href', 'https://example.com/fish');
 });
 
 test('dinner is there for one person, with no connection, and after midnight', async ({ app, page, context }) => {
@@ -221,7 +229,7 @@ test('a day shows each planned meal in the order of the day, and words of their 
   await press(app, 'Pizza take out');
   await press(app, 'Save');
   await expect(row(app, 'Thu, Jan 14').getByRole('button')).toHaveText(['BreakfastBagels', 'LunchPizza take out', '+ Add meal']);
-  await expect((await meals(app)).locator('.options button')).toHaveText(['Chicken and rice', 'Pizza', 'Tacos']);
+  await expect((await meals(app)).locator('.options button')).toHaveText(['Chicken and rice', 'Tacos']);
 });
 
 test('a full day has no button for one more, and "Change" replaces one meal', async ({ app }) => {

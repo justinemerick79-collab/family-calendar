@@ -121,7 +121,7 @@ for (const look of ['light', 'dark'] as const) test(`has no accessibility failur
   await page.getByRole('region', { name: 'Meals' }).getByRole('group', { name: 'Today' }).getByRole('button').first().click();
   await check('dinner sheet');
   await app.sheet().getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'All meals' }).click();
+  await page.getByRole('button', { name: 'Recipes', exact: true }).click();
   await app.sheet().getByRole('button', { name: 'Tacos' }).click();
   await check('meal');
   await page.keyboard.press('Escape');
